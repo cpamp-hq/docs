@@ -2,7 +2,7 @@
 
 ## v2 Beta：Embedded 与 External
 
-v2 Beta 的完整模式不等同于 1.x 的单 Manager 部署。v2 仅支持 **CPA v8**（拒绝低于 v8 的版本，也不承诺未来主版本）：内置官方 CPA 固定为 **`v8.0.55`**；External 目标要求 CPA v8 且最低为 **`v8.0.55`**，仍需通过实际资格检查。1.x 直升基线是精确的 **`v1.14.10`**，且正向 Managed 升级来源（`upgrade cpa-import`）在停机导入前也须已升级到 CPA v8（不仅目标为 v8），见 [升级与回滚](../operations/update.md)。
+v2 Beta 的完整模式不等同于 1.x 的单 Manager 部署。v2 仅支持 **CPA v8**（拒绝低于 v8 的版本，也不承诺未来主版本）：内置官方 CPA 固定为 **`v8.0.55`**；External 目标要求 CPA v8 且最低为 **`v8.0.55`**，仍需通过实际资格检查。1.x 直升来源须为受支持的 **`v1.14.x`**（推荐从 **`v1.14.10`** 升级，由离线预检校验物理 schema 与语义 profile 后放行，而非仅接受精确的 `v1.14.10` 字串），且正向 Managed 升级来源（`upgrade cpa-import`）在停机导入前也须已升级到 CPA v8（不仅目标为 v8），见 [升级与回滚](../operations/update.md)。
 
 | 模式 | 谁运行 CPA | CPAMP 边界 |
 | --- | --- | --- |

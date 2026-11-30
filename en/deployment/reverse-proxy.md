@@ -101,7 +101,7 @@ Minimum for HTTP usage queue:
 v6.10.8+
 ```
 
-## Docker Compose example
+## Docker Compose example (1.x Stable two-container)
 
 The example assumes:
 
@@ -373,6 +373,8 @@ ports:
 ```
 
 ## CPAMP first setup (1.x Stable)
+
+For v2 Beta, do not use this `/management.html` first-setup flow; run host `cpa-manager-plus initialize` and complete the browser Handoff wizard as described in [v2 Docker deployment](./docker.md).
 
 Open:
 

@@ -101,7 +101,7 @@ HTTP 用量队列最低要求：
 v6.10.8+
 ```
 
-## Docker Compose 示例
+## Docker Compose 示例（1.x Stable 双容器）
 
 下面示例假设：
 
@@ -370,6 +370,8 @@ ports:
 ```
 
 ## CPAMP 首次 setup（1.x Stable）
+
+v2 Beta 请勿使用本节的 `/management.html` 首次 setup 流程；请按[v2 Docker 部署](./docker.md)运行宿主 `cpa-manager-plus initialize` 并完成浏览器 Handoff 初始化。
 
 访问：
 

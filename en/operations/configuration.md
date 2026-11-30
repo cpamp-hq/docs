@@ -25,9 +25,11 @@ Native package defaults:
 ./data/data.key
 ```
 
-## Admin Key
+## Admin Key (1.x Stable startup env vars)
 
-Full Docker and native Manager Server modes use a `cpamp_...` admin key for login.
+The `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` startup variables and one-time log-generated key flow below apply to **1.x Stable**; **v2 Beta** uses the host `cpa-manager-plus initialize` Handoff URL to set the Admin Key in the browser wizard (see [v2 Docker deployment](../deployment/docker.md)).
+
+1.x Stable Full Docker and native Manager Server modes use a `cpamp_...` admin key for login.
 
 Configure it with:
 
@@ -41,6 +43,8 @@ If it is not configured, the first startup generates a random admin key and prin
 ## CPA Management Key
 
 CPAMP uses the CPA Management Key to access the CPA management API.
+
+The `install-cpamp.sh` one-time `CPA_UPSTREAM_URL` / `CPA_MANAGEMENT_KEY` import flow and manual env-var compatibility behavior below apply to **1.x Stable**; **v2 Beta** configures New Managed, Adopt, or External CPA connections through the `cpa-manager-plus initialize` browser Handoff wizard (for 1.x-to-v2 upgrades, see [Upgrade and Rollback](./update.md)).
 
 Where it is stored depends on the configuration source:
 
