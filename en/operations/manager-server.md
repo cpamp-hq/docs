@@ -1,4 +1,8 @@
-# Manager Server guide
+# Manager Server guide (1.x Stable reference)
+
+::: warning 1.x Stable reference
+The `:18317/management.html` first-setup flow, single-process environment variables, and `/usage-service/*` / `/v0/management/*` runtime endpoints on this page are a **1.x Stable** reference. For **v2 Beta**, start with [How CPAMP works with CPA](../guide/runtime-model.md) for the single-image/Native Launcher topology, host `initialize` Handoff, and committed control/inference prefix boundaries.
+:::
 
 Manager Server is the backend for the full CPAMP experience. In 1.x Stable it hosts the `management.html` panel; in v2 Beta it hosts the console, whose browser entry is the **Control Base Path** committed at setup or upgrade (new installations pre-fill a 16-character CSPRNG prefix instead of defaulting to `/console`, existing `/console` deployments keep `/console`, and frontend APIs live at `<control-prefix>/api/v2/*`; Managed model traffic uses its committed inference prefix or explicit shared prefix). v2 does not serve `/management.html` (404). It stores local SQLite data, consumes the CPA usage queue through the collector, and protects management capabilities with the CPAMP Admin Key.
 
@@ -68,7 +72,7 @@ CPA still runs separately. CPAMP does not bundle CPA.
 
 :::
 
-## First setup and login
+## First setup and login (1.x Stable)
 
 On first startup, CPAMP needs an admin key. You can provide one:
 
@@ -193,7 +197,7 @@ Still managed by CPA:
 
 Saving CPAMP configuration does not rewrite the full CPA `config.yaml`.
 
-## Environment variables
+## Environment variables (1.x Stable)
 
 | Variable                                | Default                                                     | Description                                                                                                                                                                                                                        |
 | --------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -307,9 +311,9 @@ See the [July 10, 2026 Performance Optimization Report](./performance-optimizati
 
 When `USAGE_QUOTA_COOLDOWN_ENABLED`, `USAGE_ACCOUNT_ACTIONS_ENABLED`, or `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE` is set through the environment, the matching panel switch is shown as environment-sourced and locked. Remove the environment variable and restart Manager Server if you want the setting to be editable from the panel.
 
-::: details Advanced: runtime endpoints
+::: details Advanced: runtime endpoints (1.x Stable)
 
-## Runtime endpoints
+## Runtime endpoints (1.x Stable)
 
 | Endpoint                                                         | Purpose                                                                                                      |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

@@ -92,7 +92,7 @@ Linux host CPA + Docker CPAMP needs `--add-host=host.docker.internal:host-gatewa
 
 Inside a Docker container, `127.0.0.1` means the container itself.
 
-If CPA runs on a Linux host and CPAMP runs in Docker:
+If CPA runs on a Linux host and CPAMP (1.x Stable) runs in Docker (for v2 Beta, use an immutable version/digest-pinned image such as `seakee/cpa-manager-plus:2.0.0-beta.1-full@sha256:...` with the single `cpamp-data:/data` volume):
 
 ```bash
 docker run -d \
@@ -159,7 +159,7 @@ After setup, Manager Server endpoints require:
 Authorization: Bearer <CPAMP_ADMIN_KEY>
 ```
 
-Examples:
+1.x Stable examples (in v2 Beta, management APIs live under your committed `<control-prefix>/api/v2/*`):
 
 ```bash
 curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
@@ -240,7 +240,7 @@ curl -X PUT \
   http://<cpa-address>:8317/v0/management/usage-statistics-enabled
 ```
 
-Check Manager Server status:
+Check 1.x Stable Manager Server status (in v2 Beta, check the console System Status view or `<control-prefix>/api/v2/*`):
 
 ```bash
 curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
@@ -340,23 +340,26 @@ Do not create a duplicate key or send a blind `PUT`. In v2, a key is verified ac
 
 Most likely `/data` was not mounted, or Plus started with a new empty volume.
 
-Correct:
+Correct (1.x Stable example; v2 Beta single-image uses `-v cpamp-data:/data`):
 
 ```bash
 -v cpa-manager-plus-data:/data
 ```
 
-Wrong:
+Wrong (missing `/data` mount and using the floating `:latest` tag):
 
 ```bash
 docker run seakee/cpa-manager-plus:latest
 ```
 
-After migration from old CPA-Manager, be careful with volume names:
+Do not use floating tags such as `:latest`, `:full`, or `:slim` in production or v2 Beta deployments; v2 Beta requires immutable version/digest-pinned references (such as `seakee/cpa-manager-plus:2.0.0-beta.1-full@sha256:...`, or `2.0.0-beta.1@sha256:...` for `slim`) with the single persistent `cpamp-data:/data` volume.
+
+Watch volume names across versions and legacy migrations:
 
 ```text
-old common volume: cpa-manager-data
-Plus examples:     cpa-manager-plus-data
+old CPA-Manager volume:   cpa-manager-data
+1.x Stable example:       cpa-manager-plus-data
+v2 Beta single-image:     cpamp-data
 ```
 
 If you expect old data, mount the old volume or copy the old data.

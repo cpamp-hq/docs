@@ -92,7 +92,7 @@ Linux 宿主机 CPA + Docker CPAMP 需要加 `--add-host=host.docker.internal:ho
 
 Docker 容器里的 `127.0.0.1` 指容器自身。
 
-如果 CPA 跑在 Linux 宿主机，CPAMP 跑在 Docker：
+如果 CPA 跑在 Linux 宿主机，CPAMP（1.x Stable）跑在 Docker（v2 Beta 请改用不可变版本/摘要标签如 `seakee/cpa-manager-plus:2.0.0-beta.1-full@sha256:...` 与单一 `/data` 卷 `cpamp-data:/data`）：
 
 ```bash
 docker run -d \
@@ -159,7 +159,7 @@ setup 后，Manager Server 接口需要：
 Authorization: Bearer <CPAMP_ADMIN_KEY>
 ```
 
-示例：
+1.x Stable 示例（v2 Beta 管理 API 位于已提交控制前缀下的 `<control-prefix>/api/v2/*`）：
 
 ```bash
 curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
@@ -240,7 +240,7 @@ curl -X PUT \
   http://<cpa-address>:8317/v0/management/usage-statistics-enabled
 ```
 
-检查 Manager Server 状态：
+检查 1.x Stable Manager Server 状态（v2 Beta 请在控制台系统运行状态页或 `<control-prefix>/api/v2/*` 查看）：
 
 ```bash
 curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
@@ -340,23 +340,26 @@ v2 Beta：在安装未完成或旧 Managed 实例尚未完成一次性推理前�
 
 通常是 `/data` 没挂载，或 Plus 启动到了新的空 volume。
 
-正确：
+正确（1.x Stable 示例；v2 Beta 单镜像使用 `-v cpamp-data:/data`）：
 
 ```bash
 -v cpa-manager-plus-data:/data
 ```
 
-错误：
+错误（未挂载 `/data` 且使用浮动标签 `:latest`）：
 
 ```bash
 docker run seakee/cpa-manager-plus:latest
 ```
 
-从旧 CPA-Manager 迁移时尤其要注意 volume 名：
+生产与 v2 Beta 部署不要使用 `:latest`、`:full`、`:slim` 等浮动标签；v2 Beta 须固定为不可变版本/摘要引用（例如 `seakee/cpa-manager-plus:2.0.0-beta.1-full@sha256:...`，或 `slim` 对应的 `2.0.0-beta.1@sha256:...`），并始终挂载单一持久化卷 `cpamp-data:/data`。
+
+区分版本与旧项目的 volume 命名：
 
 ```text
-旧项目常见 volume: cpa-manager-data
-Plus 示例 volume:   cpa-manager-plus-data
+旧 CPA-Manager 常见 volume:   cpa-manager-data
+CPAMP 1.x Stable 示例 volume: cpa-manager-plus-data
+CPAMP v2 Beta 单镜像 volume:   cpamp-data
 ```
 
 如果期望看到旧数据，应挂载旧 volume 或复制旧数据。

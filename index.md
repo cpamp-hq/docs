@@ -38,7 +38,7 @@ import homePreview from './images/home-zh.webp';
       <li><a href="./guide/choosing-a-panel.html">选择轻量面板或完整模式</a></li>
       <li><a href="./guide/getting-started.html">快速开始</a></li>
       <li><a href="./deployment/cpa-panel.html">安装轻量面板</a></li>
-      <li><a href="./deployment/installer.html">安装完整模式</a></li>
+      <li><a href="./deployment/docker.html">安装完整模式（v2 Beta）</a></li>
     </ul>
   </section>
   <section class="cpamp-doc-card">

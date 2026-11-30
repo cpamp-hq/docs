@@ -24,37 +24,52 @@ Log in with the CPA Management Key. See [Install Lightweight Panel](../deploymen
 
 ## Path 2: Install Full Mode
 
-Full Mode runs Manager Server for request history, cost analytics, server-side inspection, and automation. The installer is the recommended path for most users:
+v2 Beta Full Mode runs as a unified stack (`cpamp-launcher` supervises Runtime Supervisor, Manager, Ingress, and optional managed CPA internally, exposing only port `18317` and a single `/data` volume). Most deployments should use [v2 Docker deployment](../deployment/docker.md); on `linux/amd64` hosts without Docker, use [Native Packages](../deployment/native.md). Upgrading an existing 1.x deployment is an offline migration rather than an in-place image swap; see [Upgrade CPAMP](../operations/update.md).
+
+Shortest single-image Docker installation (you can also use a published version- and digest-pinned image such as `seakee/cpa-manager-plus:<semver>-full@sha256:<digest>`, or `<semver>@sha256:<digest>` for `slim`):
+
+1. Build the `full` target from the repository root (bundling pinned official CPA `v8.0.55`) and run the container with `--stop-timeout 150` and your real `CPAMP_PUBLIC_ORIGIN` (prefer an `https://` origin behind a configured TLS reverse proxy for production or remote access; see [Reverse Proxy](../deployment/reverse-proxy.md)):
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/seakee/CPA-Manager-Plus/main/bin/install-cpamp.sh
-bash install-cpamp.sh
+docker build --target full \
+  --build-arg VERSION=dev \
+  --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" \
+  -t cpa-manager-plus:full-local .
+docker run -d \
+  --name cpa-manager-plus \
+  --stop-timeout 150 \
+  -p 18317:18317 \
+  -v cpamp-data:/data \
+  -e CPAMP_PUBLIC_ORIGIN='https://cpamp.example.com' \
+  cpa-manager-plus:full-local
 ```
 
-In the installer:
+2. Run the one-shot host-authorized `initialize` command to print the short-lived claim path:
 
-1. Install scope: choose “CPA + CPAMP” if CPA is not installed, or “CPAMP only” if CPA already runs.
-2. Deployment method: prefer Docker, or choose a native package when Docker is not used.
-3. Review the summary and confirm deployment.
+```bash
+docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus initialize
+```
 
-After installation, open (1.x Stable):
+3. Append the entire output to `CPAMP_PUBLIC_ORIGIN` and open it in a browser:
 
 ```text
-http://<host>:18317/management.html
+https://cpamp.example.com/.well-known/cpamp-bootstrap/ui#handoff=...
 ```
 
-Log in with the CPAMP Admin Key saved or printed by the installer. See [Install Full Mode](../deployment/installer.md) for details.
+4. In the browser wizard, set your **CPAMP Admin Key**, configure the **Control Base Path** and (for Managed/Adopt) **Inference Base Path** (pre-filled with independent 16-character CSPRNG prefixes instead of `/console`, customizable or re-randomized separately, or explicitly opted into sharing; External configures only the Control prefix), choose **New Managed**, **Adopt**, or **External**, and complete qualification. For New Managed, save the one-time **Client API Key** displayed on completion.
+5. After setup completes, open `<CPAMP_PUBLIC_ORIGIN>/<control-prefix>` and sign in with your Admin Key. If you forget your committed prefixes later, inspect them read-only from the host:
 
-`bin/install-cpamp.sh` installs 1.x Stable by default, using the `:18317/management.html` entry above. For **v2 Beta**, install from [v2 Docker](../deployment/docker.md) or the [linux/amd64 native package](../deployment/native.md): run `cpa-manager-plus initialize` on the host, open the claim URL in a browser to set your Admin Key, and configure the access prefixes (the wizard pre-fills separate 16-character CSPRNG Control and Managed Inference prefixes rather than defaulting to `/console`, lets you customize or randomize each independently, and requires explicit opt-in to share one prefix; External configures only the Control prefix while clients keep calling the External CPA's real URL). `:18317/management.html` returns 404 in v2. To migrate an existing 1.x deployment, follow [Upgrade CPAMP](../operations/update.md).
+```bash
+docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus access show
+```
 
 ## First CPA connection
 
-If the installer did not save a CPA connection, enter these values when Full Mode opens for the first time:
+Choose the connection mode inside the `initialize` Handoff wizard (v2 supports the CPA v8 major only):
 
-1. CPAMP Admin Key.
-2. CPA URL, for example `http://cli-proxy-api:8317`.
-3. CPA Management Key.
-4. Keep request monitoring in the default automatic mode.
+1. **New Managed**: `full` images bundle pinned official CPA `v8.0.55` (`slim` images download or upload the pinned artifact in the wizard) and connect internally without manually entering a CPA URL or CPA Management Key.
+2. **Adopt**: imports an existing network CPA v8 (`network_existing`) into managed runtime after passing wizard qualification.
+3. **External**: connects an independently operated CPA v8 by entering its URL and CPA Management Key in the wizard and passing v8 qualification; model clients continue calling the External CPA's actual URL directly.
 
 ## Confirm that it works
 
@@ -66,8 +81,8 @@ If the installer did not save a CPA connection, enter these values when Full Mod
 
 ### Full Mode
 
-- 1.x Stable: you can log in to `:18317/management.html` with the CPAMP Admin Key.
-- v2 Beta: open the control prefix committed during setup or upgrade (existing `/console` deployments keep `/console`; if an older Managed v2 instance lacks an inference prefix, sign in to complete the one-time inference prefix step first) and sign in with your Admin Key; `:18317/management.html` returning 404 is expected. Managed clients call `<origin><inference-prefix>` followed by the protocol path (such as `<origin><inference-prefix>/v1` for OpenAI and `<origin><inference-prefix>` for Claude/Gemini native routes), whereas External clients keep calling the External CPA's actual URL, always with a separate Client API Key; see [Client Configuration](../gateway/clients.md).
+- Open the control prefix committed during setup or upgrade (existing `/console` deployments keep `/console`; if an older Managed v2 instance lacks an inference prefix, sign in to complete the one-time inference prefix step first) and sign in with your Admin Key; `/management.html` returning 404 is expected.
+- Managed clients call `<origin><inference-prefix>` followed by the protocol path (such as `<origin><inference-prefix>/v1` for OpenAI and `<origin><inference-prefix>` for Claude/Gemini native routes), whereas External clients keep calling the External CPA's actual URL, always with a separate Client API Key; see [Client Configuration](../gateway/clients.md).
 - Dashboard shows that CPA is connected.
 - Monitoring shows an event after a real request passes through CPA.
 - Usage Analytics shows the corresponding tokens and estimated cost.
@@ -80,4 +95,8 @@ If Full Mode opens but has no request data, see [Monitoring Has No Data](../trou
 - Log in or import accounts: [OAuth Login](../manual/oauth.md) and [Accounts](../manual/accounts.md)
 - Configure clients: [Client Configuration](../gateway/clients.md)
 - Upgrade and back up: [Upgrade CPAMP](../operations/update.md) and [Backup and Restore](../operations/backup.md)
-- Maintain deployment manually: [Docker Deployment](../deployment/docker.md) or [Native Packages](../deployment/native.md)
+- Review full deployment options: [Docker Deployment](../deployment/docker.md) or [Native Packages](../deployment/native.md)
+
+## 1.x (before upgrading)
+
+`bin/install-cpamp.sh` installs or maintains **1.x Stable** only (with the panel at `http://<host>:18317/management.html`); it never installs v2 Beta and cannot migrate 1.x data to v2. If you are still operating 1.x Stable or preparing a 1.x instance before upgrading, see [One-Click Installer (1.x)](../deployment/installer.md), [Quick Start (1.x Stable)](https://cpamp-docs.seakee.dev/en/guide/getting-started.html), and [Upgrade CPAMP](../operations/update.md).

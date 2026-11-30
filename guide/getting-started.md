@@ -24,37 +24,52 @@ http://<cpa-host>:8317/management.html
 
 ## 路线二：安装完整模式
 
-完整模式会运行 Manager Server，提供请求历史、成本分析、服务端巡检和自动化。大多数用户建议使用安装向导：
+v2 Beta 完整模式使用单一集成栈（`cpamp-launcher` 在内部统一监管 Runtime Supervisor、Manager、Ingress 与可选托管 CPA，对外只暴露 `18317` 端口与单一 `/data` 数据卷）。大多数环境建议使用 [v2 单镜像 Docker 部署](../deployment/docker.md)；`linux/amd64` 主机不使用 Docker 时可使用 [原生包部署](../deployment/native.md)。从既有 1.x 升级不属于原地覆盖，请按[更新与升级](../operations/update.md)执行离线迁移。
+
+Docker 单镜像最短安装流程（也可改用带固定版本与摘要的已发布镜像标签，如 `seakee/cpa-manager-plus:<semver>-full@sha256:<digest>` 或 `slim` 版 `<semver>@sha256:<digest>`）：
+
+1. 在源码仓库根目录构建 `full` 目标（内置固定官方 CPA `v8.0.55`），并带上 `--stop-timeout 150` 与真实的 `CPAMP_PUBLIC_ORIGIN` 启动容器（生产或跨网访问请先配好 TLS 反向代理并使用 `https://` Origin，见[反向代理](../deployment/reverse-proxy.md)）：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/seakee/CPA-Manager-Plus/main/bin/install-cpamp.sh
-bash install-cpamp.sh
+docker build --target full \
+  --build-arg VERSION=dev \
+  --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" \
+  -t cpa-manager-plus:full-local .
+docker run -d \
+  --name cpa-manager-plus \
+  --stop-timeout 150 \
+  -p 18317:18317 \
+  -v cpamp-data:/data \
+  -e CPAMP_PUBLIC_ORIGIN='https://cpamp.example.com' \
+  cpa-manager-plus:full-local
 ```
 
-在向导中选择：
+2. 在宿主机执行一次性授权命令 `initialize`，获取短期认领片段：
 
-1. 安装范围：没有 CPA 时选择“CPA + CPAMP”；已有 CPA 时选择“仅 CPAMP”。
-2. 部署方式：优先选择 Docker；不使用 Docker 时选择原生包。
-3. 确认安装摘要后开始部署。
+```bash
+docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus initialize
+```
 
-安装完成后打开（1.x Stable）：
+3. 将输出完整拼到 `CPAMP_PUBLIC_ORIGIN` 后在浏览器打开：
 
 ```text
-http://<host>:18317/management.html
+https://cpamp.example.com/.well-known/cpamp-bootstrap/ui#handoff=...
 ```
 
-使用安装器保存或输出的 CPAMP 管理员密钥登录。详细说明见 [安装完整模式](../deployment/installer.md)。
+4. 在浏览器向导中设置 **CPAMP Admin Key**，配置**控制入口前缀**与（Managed/Adopt 所需的）**推理前缀**（向导默认预填两套独立 16 位随机前缀而不再默认 `/console`，可各自自定义、重新随机或显式确认共用入口；External 只配置控制前缀），选择 **New Managed**、**Adopt** 或 **External** 并完成资格验证；New Managed 完成后请立即保存页面一次性展示的首把 **Client API Key**。
+5. 初始化完成后，打开已提交的 `<CPAMP_PUBLIC_ORIGIN>/<control-prefix>` 并使用 Admin Key 登录。如果之后忘记接入前缀，可在宿主机只读查询：
 
-`bin/install-cpamp.sh` 默认安装 1.x Stable，入口就是上面的 `:18317/management.html`。**v2 Beta** 请按 [v2 Docker](../deployment/docker.md) 或 [linux/amd64 原生包](../deployment/native.md) 安装：通过宿主命令 `cpa-manager-plus initialize` 获取认领链接并在浏览器完成向导（设置 Admin Key、配置独立随机生成的控制入口前缀与 Managed 推理前缀——新安装不再默认 `/console`，也可各自自定义或显式确认共用入口；External 只设控制前缀且客户端直连外部 CPA 真实地址）。`:18317/management.html` 在 v2 返回 404；若是从 1.x 离线升级，请先阅读[更新与升级](../operations/update.md)。
+```bash
+docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus access show
+```
 
 ## 首次连接 CPA
 
-如果安装器没有预先保存 CPA 连接，首次打开完整模式时按页面提示填写：
+在 `initialize` Handoff 向导中选择适合当前拓扑的模式完成 CPA 连接（v2 仅支持 CPA v8 主版本）：
 
-1. CPAMP 管理员密钥。
-2. CPA 地址，例如 `http://cli-proxy-api:8317`。
-3. CPA Management Key。
-4. 请求监控保持默认自动模式。
+1. **New Managed**：`full` 镜像内置官方固定版本 `v8.0.55`（`slim` 镜像可在向导内下载或上传固定版本产物），向导自动完成内部连接，无需手工填写 CPA 地址与 CPA Management Key。
+2. **Adopt**：接管网络中已运行的 CPA v8（`network_existing`），在向导中提交目标地址与凭据并通过资格校验后导入托管。
+3. **External**：连接外部独立运维的 CPA v8，在向导中填写外部 CPA 地址与 CPA Management Key 并通过 v8 资格校验；模型客户端仍直连外部 CPA 的真实地址。
 
 ## 如何确认安装成功
 
@@ -66,8 +81,8 @@ http://<host>:18317/management.html
 
 ### 完整模式
 
-- 1.x Stable：可以用 CPAMP 管理员密钥登录 `:18317/management.html`。
-- v2 Beta：打开安装或升级时提交的控制入口前缀（先前已提交 `/console` 的旧实例继续使用 `/console`；若为旧 Managed 实例升级后缺少推理前缀，登录后先完成一次性推理前缀补全）并用 Admin Key 登录；`:18317/management.html` 返回 404 属于预期。Managed 客户端请求发往 `<origin><inference-prefix>` + 协议路径（例如 OpenAI `<origin><inference-prefix>/v1`，Claude/Gemini `<origin><inference-prefix>`），External 客户端继续使用外部 CPA 的真实地址，均使用独立的 Client API Key，详情见[客户端接入](../gateway/clients.md)。
+- 打开安装或升级时提交的控制入口前缀（先前已提交 `/console` 的旧实例继续使用 `/console`；若为旧 Managed 实例升级后缺少推理前缀，登录后先完成一次性推理前缀补全）并用 Admin Key 登录；`/management.html` 返回 404 属于预期。
+- Managed 客户端请求发往 `<origin><inference-prefix>` + 协议路径（例如 OpenAI `<origin><inference-prefix>/v1`，Claude/Gemini `<origin><inference-prefix>`），External 客户端继续使用外部 CPA 的真实地址，均使用独立的 Client API Key，详情见[客户端接入](../gateway/clients.md)。
 - 仪表盘显示 CPA 已连接。
 - 发送一条真实请求后，请求监控出现记录。
 - 用量分析可以看到对应的 Token 和成本估算。
@@ -80,4 +95,8 @@ http://<host>:18317/management.html
 - 登录或导入账号：[OAuth 登录](../manual/oauth.md)和[凭证管理](../manual/accounts.md)
 - 配置客户端：[客户端接入](../gateway/clients.md)
 - 更新和备份：[更新 CPAMP](../operations/update.md)和[备份与恢复](../operations/backup.md)
-- 手动维护部署：[Docker 部署](../deployment/docker.md)或[原生包部署](../deployment/native.md)
+- 查看完整部署参数：[Docker 部署](../deployment/docker.md)或[原生包部署](../deployment/native.md)
+
+## 1.x（升级前）
+
+`bin/install-cpamp.sh` 始终只安装或维护 **1.x Stable**（面板入口为 `http://<host>:18317/management.html`），不会安装 v2 Beta，也不能把 1.x 数据迁移到 v2。如果你仍在维护 1.x Stable 或准备先整理 1.x 基线再升级，请参阅 [1.x 一键安装脚本](../deployment/installer.md)、[快速开始（1.x Stable）](https://cpamp-docs.seakee.dev/guide/getting-started.html) 与 [v2 升级指南](../operations/update.md)。

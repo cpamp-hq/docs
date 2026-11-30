@@ -1,4 +1,8 @@
-# Manager Server 指南
+# Manager Server 指南（1.x Stable 参考）
+
+::: warning 本页主要面向 1.x Stable 参考
+下文的 `:18317/management.html` 首次 setup、单进程环境变量与 `/usage-service/*`、`/v0/management/*` 运行时接口属于 **1.x Stable** 参考。如果你部署或运维 **v2 Beta**，请先阅读 [CPAMP 与 CPA 如何协作](../guide/runtime-model.md) 了解单镜像/Native Launcher、Host `initialize` Handoff 与控制/推理前缀边界。
+:::
 
 Manager Server 是完整 CPAMP 体验的后端。1.x Stable 中它托管 `management.html` 面板；v2 Beta 中它托管控制台，浏览器入口是安装或升级时提交的**控制入口前缀（Control Base Path）**（新安装预填 16 位加密随机前缀而不再默认 `/console`，先前已提交 `/console` 的旧实例保持 `/console`，前端 API 位于 `<控制前缀>/api/v2/*`；Managed 模型入口使用独立提交的推理前缀或显式确认的共用前缀）。v2 不提供 `/management.html`（访问返回 404）。它保存本地 SQLite，用采集器消费 CPA 用量队列，并用 CPAMP 管理员密钥保护管理能力。
 
@@ -66,7 +70,7 @@ CPA 仍然需要单独运行，CPAMP 不包含 CPA 本体。
 
 :::
 
-## 首次 setup 与登录
+## 首次 setup 与登录（1.x Stable）
 
 首次启动时，CPAMP 需要管理员密钥。可以显式提供：
 
@@ -191,7 +195,7 @@ Manager Server 管理：
 
 保存 CPAMP 配置不会重写完整 CPA `config.yaml`。
 
-## 常用环境变量
+## 常用环境变量（1.x Stable）
 
 | 变量                                    | 默认值                                                      | 说明                                                                                                                                                       |
 | --------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -305,9 +309,9 @@ Manager Server 在整个生命周期内都会持有 `<数据库绝对路径>.man
 
 如果 `USAGE_QUOTA_COOLDOWN_ENABLED`、`USAGE_ACCOUNT_ACTIONS_ENABLED` 或 `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE` 由环境变量设置，面板中的对应开关会显示为环境变量来源并被锁定。要改成面板可编辑，需要移除环境变量并重启 Manager Server。
 
-::: details 高级：运行时接口
+::: details 高级：运行时接口（1.x Stable）
 
-## 运行时接口
+## 运行时接口（1.x Stable）
 
 | Endpoint                                                         | 用途                                                     |
 | ---------------------------------------------------------------- | -------------------------------------------------------- |

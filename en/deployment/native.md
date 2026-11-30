@@ -1,4 +1,4 @@
-# Native packages
+# Native packages (v2 Beta: linux/amd64 only)
 
 ## v2 Beta: linux/amd64 only
 
@@ -299,7 +299,9 @@ sudo systemctl start cpa-manager-plus
 
 Upgrades do not require manual SQLite migration. Compatible migrations run automatically at startup.
 
-## Verification
+## Verification (1.x Stable)
+
+The commands below apply to **1.x Stable** (`/usage-service/info` and root `/status` are 1.x endpoints; for v2 Beta, verify `/health` returns `200`, sign in at your committed `<control-prefix>` console, and test model requests through `<inference-prefix>/v1/models` or the External CPA):
 
 ```bash
 curl http://127.0.0.1:18317/health

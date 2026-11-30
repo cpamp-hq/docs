@@ -25,9 +25,11 @@ Docker 默认路径：
 ./data/data.key
 ```
 
-## 管理员密钥
+## 管理员密钥（1.x Stable 启动环境变量）
 
-完整 Docker / 原生 Manager Server 模式使用 `cpamp_...` 管理员密钥登录。
+以下 `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` 及首次启动在日志生成随机密钥的行为属于 **1.x Stable** 兼容方式；**v2 Beta** 请使用宿主机命令 `cpa-manager-plus initialize` 获取 Handoff 链接，并在浏览器向导中设置管理员密钥（见[v2 Docker 部署](../deployment/docker.md)）。
+
+1.x Stable 完整 Docker / 原生 Manager Server 模式使用 `cpamp_...` 管理员密钥登录。
 
 可通过以下方式配置：
 
@@ -41,6 +43,8 @@ Docker 默认路径：
 ## CPA Management Key
 
 CPA Management Key 用于访问 CPA 管理接口。
+
+下文关于 `install-cpamp.sh` 一次性导入 `CPA_UPSTREAM_URL` / `CPA_MANAGEMENT_KEY` 及手动环境变量兼容方式的说明适用于 **1.x Stable**；**v2 Beta** 通过 `cpa-manager-plus initialize` Handoff 在浏览器完成 New Managed、Adopt 或 External CPA 连接配置（从 1.x 迁移请见[更新与升级](./update.md)）。
 
 它的保存位置取决于配置来源：
 

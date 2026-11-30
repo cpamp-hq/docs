@@ -1,4 +1,4 @@
-# 原生包部署
+# 原生包部署（v2 Beta 仅支持 linux/amd64）
 
 ## v2 Beta：仅 linux/amd64
 
@@ -297,7 +297,9 @@ sudo systemctl start cpa-manager-plus
 
 升级不会要求手动迁移 SQLite。程序启动时会自动执行兼容迁移。
 
-## 验证
+## 验证（1.x Stable）
+
+以下命令适用于 **1.x Stable**（`/usage-service/info` 与根路径 `/status` 为 1.x 接口；v2 Beta 请验证 `/health` 返回 `200`、登录已提交的 `<control-prefix>` 控制台，并通过 `<inference-prefix>/v1/models` 或外部 CPA 实测模型请求）：
 
 ```bash
 curl http://127.0.0.1:18317/health

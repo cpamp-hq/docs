@@ -38,7 +38,7 @@ import homePreview from '../images/home.webp';
       <li><a href="./guide/choosing-a-panel.html">Choose the Lightweight Panel or Full Mode</a></li>
       <li><a href="./guide/getting-started.html">Quick start</a></li>
       <li><a href="./deployment/cpa-panel.html">Install the Lightweight Panel</a></li>
-      <li><a href="./deployment/installer.html">Install Full Mode</a></li>
+      <li><a href="./deployment/docker.html">Install Full Mode (v2 Beta)</a></li>
     </ul>
   </section>
   <section class="cpamp-doc-card">
