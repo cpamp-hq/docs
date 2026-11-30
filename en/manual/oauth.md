@@ -2,6 +2,8 @@
 
 OAuth Login adds or reauthorizes accounts. It answers "how do I get a usable credential saved?" Account enablement, batch maintenance, and status decisions belong in [Accounts](./accounts.md).
 
+Open the [OAuth Login Demo](https://cpamp-demo.seakee.dev/v2/oauth) to inspect fictional login entries, remote callback handling, and Vertex import controls without starting a real authorization.
+
 ## Available entries
 
 The page shows login methods based on CPA and plugin capabilities. Common entries include:

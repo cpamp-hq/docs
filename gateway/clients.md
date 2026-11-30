@@ -2,6 +2,8 @@
 
 客户端只使用普通 **Client API Key** 与对应模型网关地址。不要把 CPAMP **Admin Key**（仅用于登录控制台与 `/api/v2/*`）或 **CPA Management Key**（仅由 Manager 服务端管理 CPA）填进任何模型客户端。在 1.x 和 v2 **External**（连接外部 CPA）模式下，不要把模型客户端指向 CPAMP，CPAMP 不承接 External 模型的转发或改道。
 
+打开 [API 密钥演示](https://cpamp-demo.seakee.dev/v2/api-keys)可以查看虚构的客户端密钥、接入地址和激活状态，不会修改真实 CPA。
+
 ::: tip 按部署形态区分接入地址（v2 Beta vs 1.x）
 
 - **v2 Beta Managed（New Managed / Adopt / Upgrade Managed）**：客户端必须使用在向导（或升级/一次性补全）中提交的 **推理前缀（Inference Base Path）**，拼接原始协议路径（CPAMP Ingress 会在内部剥离一次推理前缀，**不支持**不带前缀的 `/v1/*` 或根路径 `/` 回退；容器内 `8317` 也不对外开放）：

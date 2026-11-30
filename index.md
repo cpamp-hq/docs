@@ -16,7 +16,7 @@ hero:
       link: /guide/choosing-a-panel
     - theme: alt
       text: 在线演示
-      link: https://cpamp-demo.seakee.dev/
+      link: https://cpamp-demo.seakee.dev/v2/
 ---
 
 <script setup>
@@ -93,4 +93,4 @@ import homePreview from './images/home-zh.webp';
 
 在线演示只用于浏览使用虚构数据的界面，不是部署或运行模式，也不能连接、管理或监控真实 CPA。
 
-[打开在线演示](https://cpamp-demo.seakee.dev/)
+[打开在线演示](https://cpamp-demo.seakee.dev/v2/)

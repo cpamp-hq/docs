@@ -16,7 +16,7 @@ hero:
       link: /en/guide/choosing-a-panel
     - theme: alt
       text: Live demo
-      link: https://cpamp-demo.seakee.dev/
+      link: https://cpamp-demo.seakee.dev/v2/
 ---
 
 <script setup>
@@ -93,4 +93,4 @@ import homePreview from '../images/home.webp';
 
 The Live Demo only previews the interface with fictional data. It is not a deployment or runtime mode and cannot connect to, manage, or monitor a real CPA instance.
 
-[Open Live Demo](https://cpamp-demo.seakee.dev/)
+[Open Live Demo](https://cpamp-demo.seakee.dev/v2/)
