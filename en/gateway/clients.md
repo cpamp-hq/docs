@@ -2,6 +2,8 @@
 
 Clients use only a regular **Client API Key** and the matching model gateway endpoint. Never put the CPAMP **Admin Key** (for Console login and `/api/v2/*`) or **CPA Management Key** (used server-side by Manager to manage CPA) into any model client. In 1.x, or v2 **External** mode, do not point model clients at CPAMP—CPAMP does not proxy or reroute External model traffic.
 
+Open the [API Keys Demo](https://cpamp-demo.seakee.dev/v2/api-keys) to inspect fictional client API keys, access endpoints, and activation state without modifying a real CPA instance.
+
 ::: tip Base URL by deployment mode (v2 Beta vs 1.x)
 
 - **v2 Beta Managed (`New Managed` / `Adopt` / `Upgrade Managed`)**: clients must use the **Inference Base Path** (`<inference-prefix>`) committed during setup, upgrade, or one-time completion, followed by the original protocol path (CPAMP Ingress strips `<inference-prefix>` once internally; unprefixed `/v1/*` and `/` fallbacks are **never** allowed, and internal port `8317` is not exposed):

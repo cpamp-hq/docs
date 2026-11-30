@@ -12,7 +12,7 @@ const versionNav = (english: boolean): DefaultTheme.NavItem => ({
 });
 
 const homeUrl = (english: boolean) => (english ? 'https://cpamp.seakee.dev/' : 'https://cpamp.seakee.dev/zh/');
-const demoUrl = 'https://cpamp-demo.seakee.dev/';
+const demoUrl = 'https://cpamp-demo.seakee.dev/v2/';
 
 const zhNav: DefaultTheme.NavItem[] = [
   { text: '指南', link: '/guide/getting-started', activeMatch: '^/(guide|deployment)/' },
@@ -304,7 +304,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/">在线演示</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · 基于 MIT 许可证发布',
+            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/v2/">在线演示</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · 基于 MIT 许可证发布',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {
@@ -341,7 +341,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/">Live demo</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · Released under the MIT License',
+            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/v2/">Live demo</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · Released under the MIT License',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {

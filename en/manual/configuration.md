@@ -2,6 +2,8 @@
 
 Configuration changes connections, request monitoring, and CPA system settings. Use [AI Providers](./ai-providers.md) to add model services, and use [OAuth Login](./oauth.md) or [Accounts](./accounts.md) to add accounts.
 
+Open the [Gateway Configuration Demo](https://cpamp-demo.seakee.dev/v2/gateway) to inspect fictional CPA gateway settings, routing strategy, and plugin runtime controls without changing real configuration.
+
 | What you want to do                     | Area to use                              |
 | --------------------------------------- | ---------------------------------------- |
 | Change common CPA settings              | Visual configuration                     |

@@ -4,6 +4,8 @@
 
 日志内容请看 [日志查看](./logs.md)。请求、成本和账号状态请分别看 [请求监控](./monitoring.md)、[用量分析](./usage-analytics.md) 和 [凭证管理](./accounts.md)。
 
+打开[系统信息演示](https://cpamp-demo.seakee.dev/v2/system)可以浏览虚构的连接状态、版本信息和可用模型列表。
+
 ## 主要内容
 
 - **快速链接**：打开主仓库、Web UI 仓库和文档入口。
