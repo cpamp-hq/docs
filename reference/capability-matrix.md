@@ -1,9 +1,9 @@
 ---
-title: CPA Manager Plus 能力矩阵
+title: CPAMP 能力矩阵
 description: 对比 CPAMP 轻量面板和完整模式支持的管理、监控、成本、配额、巡检与插件能力，并选择 Docker 或原生包安装完整模式。
 ---
 
-# CPA Manager Plus 能力矩阵
+# CPAMP 能力矩阵
 
 本页用于确认不同使用方式支持哪些功能，以及不同 Provider 能提供哪些状态证据。未知或缺失字段会按未知处理，不会被当作健康、无限额度或成功。
 

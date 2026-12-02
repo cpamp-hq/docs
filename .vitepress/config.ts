@@ -48,8 +48,9 @@ const zhSidebar: DefaultTheme.Sidebar = [
     text: '安装部署',
     items: [
       { text: channel.beta ? '安装 v2 Beta（Docker）' : 'Docker 部署', link: '/deployment/docker' },
+      ...(channel.beta ? [{ text: 'Docker 宿主目录存储', link: '/deployment/host-bind-storage' }] : []),
       { text: '原生包部署', link: '/deployment/native' },
-      { text: '原生包后台控制', link: '/deployment/native-background-control' },
+      { text: '原生包后台控制（1.x）', link: '/deployment/native-background-control' },
       { text: '反向代理', link: '/deployment/reverse-proxy' },
       { text: '安装轻量面板', link: '/deployment/cpa-panel' },
       { text: channel.beta ? '1.x 一键安装器（旧）' : '一键安装器', link: '/deployment/installer' },
@@ -114,8 +115,9 @@ const enSidebar: DefaultTheme.Sidebar = [
     text: 'Install and deploy',
     items: [
       { text: channel.beta ? 'Install v2 Beta (Docker)' : 'Docker deployment', link: '/en/deployment/docker' },
+      ...(channel.beta ? [{ text: 'Host bind storage', link: '/en/deployment/host-bind-storage' }] : []),
       { text: 'Native packages', link: '/en/deployment/native' },
-      { text: 'Native background control', link: '/en/deployment/native-background-control' },
+      { text: 'Native background control (1.x)', link: '/en/deployment/native-background-control' },
       { text: 'Reverse proxy', link: '/en/deployment/reverse-proxy' },
       { text: 'Install the Lightweight Panel', link: '/en/deployment/cpa-panel' },
       { text: channel.beta ? 'One-click installer (1.x legacy)' : 'One-click installer', link: '/en/deployment/installer' },
@@ -216,13 +218,13 @@ const commonThemeConfig: DefaultTheme.Config = {
       },
     },
   },
-  logo: { light: '/brand/logo.svg', dark: '/brand/logo-white.svg', alt: 'CPA Manager Plus' },
+  logo: { light: '/brand/logo.svg', dark: '/brand/logo-white.svg', alt: 'CPAMP' },
   siteTitle: 'Docs',
-  socialLinks: [{ icon: 'github', link: 'https://github.com/seakee/CPA-Manager-Plus' }],
+  socialLinks: [{ icon: 'github', link: 'https://github.com/cpamp-hq/cpamp' }],
 };
 
 export default defineConfig({
-  title: 'CPA Manager Plus Docs',
+  title: 'CPAMP Docs',
   description:
     'CPA and CLIProxyAPI management panel documentation for request monitoring, usage analytics, cost, quota, account health, plugins, deployment, and operations.',
   base: channel.base,
@@ -234,13 +236,13 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/x-icon', href: `${channel.base}favicon.ico`, sizes: '16x16 32x32 48x48' }],
     ['link', { rel: 'apple-touch-icon', href: `${channel.base}apple-touch-icon.png`, sizes: '180x180' }],
     ['meta', { name: 'theme-color', content: '#005cff' }],
-    ['meta', { property: 'og:site_name', content: 'CPA Manager Plus Docs' }],
+    ['meta', { property: 'og:site_name', content: 'CPAMP Docs' }],
     ...(channel.beta ? ([['meta', { name: 'robots', content: 'noindex' }]] as const) : []),
   ],
   sitemap: channel.beta ? undefined : { hostname: 'https://cpamp-docs.seakee.dev/' },
   transformPageData(pageData, { siteConfig }) {
     const isEnglish = pageData.relativePath.startsWith('en/');
-    const siteTitle = 'CPA Manager Plus';
+    const siteTitle = 'CPAMP';
     const title = pageData.title ? `${pageData.title} | ${siteTitle}` : siteTitle;
     const description =
       pageData.description ||
@@ -275,7 +277,7 @@ export default defineConfig({
       ['meta', { property: 'og:image', content: ogImage }],
       ['meta', { property: 'og:image:width', content: '1200' }],
       ['meta', { property: 'og:image:height', content: '630' }],
-      ['meta', { property: 'og:image:alt', content: 'CPA Manager Plus dashboard' }],
+      ['meta', { property: 'og:image:alt', content: 'CPAMP dashboard' }],
       ['meta', { property: 'og:locale', content: isEnglish ? 'en_US' : 'zh_CN' }],
       ['meta', { name: 'twitter:image', content: ogImage }],
       ...alternates.map(([hreflang, href]) => ['link', { rel: 'alternate', hreflang, href }] as [string, Record<string, string>])
@@ -286,7 +288,7 @@ export default defineConfig({
     root: {
       label: '简体中文',
       lang: 'zh-CN',
-      title: 'CPA Manager Plus',
+      title: 'CPAMP',
       description:
         'CPA / CLIProxyAPI 管理面板使用文档：网关配置、请求监控、成本分析、配额、账号健康、插件、部署与运维。',
       themeConfig: {
@@ -304,7 +306,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/v2/">在线演示</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · 基于 MIT 许可证发布',
+            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/v2/">在线演示</a> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · 基于 MIT 许可证发布',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {
@@ -323,7 +325,7 @@ export default defineConfig({
       label: 'English',
       lang: 'en-US',
       link: '/en/',
-      title: 'CPA Manager Plus',
+      title: 'CPAMP',
       description:
         'CPA / CLIProxyAPI management panel docs for gateway configuration, request monitoring, cost analytics, quota, account health, plugins, deployment, and operations.',
       themeConfig: {
@@ -341,7 +343,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/v2/">Live demo</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · Released under the MIT License',
+            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/v2/">Live demo</a> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · Released under the MIT License',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {

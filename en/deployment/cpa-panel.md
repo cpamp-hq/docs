@@ -1,11 +1,11 @@
 ---
 title: CPAMP Lightweight Panel
-description: Let CPA host CPA Manager Plus directly on port 8317 as a lightweight enhanced alternative to the official Management Center, without Manager Server.
+description: Let CPA host CPAMP directly on port 8317 as a lightweight enhanced alternative to the official Management Center, without Manager Server.
 ---
 
 # CPAMP Lightweight Panel
 
-The CPAMP Lightweight Panel is hosted directly by CPA and replaces the official Management Center UI with CPA Manager Plus. It requires no Manager Server, SQLite database, additional container, or new port, making it suitable when you want a different management UI without a heavier deployment.
+The CPAMP Lightweight Panel is hosted directly by CPA and replaces the official Management Center UI with CPAMP. It requires no Manager Server, SQLite database, additional container, or new port, making it suitable when you want a different management UI without a heavier deployment.
 
 ## Shortest installation path
 
@@ -63,7 +63,7 @@ remote-management:
   disable-auto-update-panel: false
 
   # Download management.html from CPAMP Releases.
-  panel-github-repository: 'https://github.com/seakee/CPA-Manager-Plus'
+  panel-github-repository: 'https://github.com/cpamp-hq/cpamp'
 ```
 
 `allow-remote: true` exposes the remote Management API. Use it only on a trusted network, through a VPN, or behind a protected reverse proxy. Do not expose the management port and key to an untrusted network.
@@ -88,7 +88,7 @@ CPA looks for an asset named `management.html` in `releases/latest` of the confi
 
 With `disable-auto-update-panel: false`, CPA periodically checks for a newer panel. If an upgrade still shows the old interface:
 
-1. Confirm that `panel-github-repository` still points to CPA Manager Plus.
+1. Confirm that `panel-github-repository` still points to CPAMP.
 2. Stop CPA.
 3. Remove the cached panel from the `static/` folder next to CPA's `config.yaml`:
 
@@ -119,14 +119,14 @@ Automatic updates through `panel-github-repository` use `releases/latest`, not a
 
 Install the v2 Beta panel manually, retaining the cache location and automatic-update settings below:
 
-1. Download `management.html` from an actually published v2 Beta prerelease and compare it with that release's `checksums.txt`. Stable URL: `https://github.com/seakee/CPA-Manager-Plus/releases/latest/download/management.html`. Beta template: `https://github.com/seakee/CPA-Manager-Plus/releases/download/v2.0.0-beta.X/management.html`; replace `X` with an actually published number.
+1. Download `management.html` from an actually published v2 Beta prerelease and compare it with that release's `checksums.txt`. Stable URL: `https://github.com/cpamp-hq/cpamp/releases/latest/download/management.html`. Beta template: `https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.X/management.html`; replace `X` with an actually published number.
 2. Set `disable-auto-update-panel: true` in CPA `config.yaml`. Otherwise CPA overwrites the manually placed file with the 1.x panel from `releases/latest`.
 3. Stop CPA, copy the file to `management.html` in the `static/` folder next to CPA's `config.yaml`, and start CPA.
 4. Open `http://<cpa-host>:8317/management.html` and log in with the CPA Management Key.
 
 To return to the 1.x panel, delete `static/management.html`, set `disable-auto-update-panel` back to `false`, and restart CPA.
 
-External Full Mode is not this backend-free lightweight panel: it needs Manager while the operator independently runs, upgrades, and backs up external CPA. CPAMP does not take over its host lifecycle; see [Runtime Model](../guide/runtime-model.md). v2 Embedded instead delivers the full console through the digest-pinned `seakee/cpa-manager-plus` single image (`slim` or `full` variant; see [v2 Docker Installation](./docker.md)); copying only `management.html` does not upgrade Full Web. See [Releases and Licensing](../reference/releases.md) for current project MIT, official CPA MIT, and image third-party notice inspection paths.
+External Full Mode is not this backend-free lightweight panel: it needs Manager while the operator independently runs, upgrades, and backs up external CPA. CPAMP does not take over its host lifecycle; see [Runtime Model](../guide/runtime-model.md). v2 Embedded instead delivers the full console through the digest-pinned `seakee/cpamp` single image (`slim` or `full` variant; see [v2 Docker Installation](./docker.md)); copying only `management.html` does not upgrade Full Web. See [Releases and Licensing](../reference/releases.md) for current project MIT, official CPA MIT, and image third-party notice inspection paths.
 
 
 ## Lightweight Panel capabilities

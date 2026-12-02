@@ -25,9 +25,15 @@ Native package defaults:
 ./data/data.key
 ```
 
+## v2 environment variables
+
+Use `CPAMP_CONFIG`, `CPAMP_ADMIN_KEY` / `CPAMP_ADMIN_KEY_FILE`, `CPAMP_DATA_KEY` / `CPAMP_DATA_KEY_FILE` / `CPAMP_DATA_KEY_PATH`, `CPAMP_PPROF_ADDR`, `CPAMP_UPDATE_INDEX_URL`, and `CPAMP_PREFLIGHT_TIMEOUT`. For these renamed settings, v2 reads `CPAMP_*` first and falls back to `CPA_MANAGER_*` when the corresponding new variable is unset. Do not maintain both sets; set the initial Admin Key for Fresh deployments in the browser wizard.
+
+The native systemd service reads its deployment environment from `/opt/cpamp/cpamp.env`. In Docker bind mode, `CPAMP_DATA_DIR` is the **Compose host path**, not the container data path, which remains `/data`. See [Host bind storage](../deployment/host-bind-storage.md).
+
 ## Admin Key (1.x Stable startup env vars)
 
-The `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` startup variables and one-time log-generated key flow below apply to **1.x Stable**; **v2 Beta** uses the host `cpa-manager-plus initialize` Handoff URL to set the Admin Key in the browser wizard (see [v2 Docker deployment](../deployment/docker.md)).
+The `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` startup variables and one-time log-generated key flow below apply to **1.x Stable**; **v2 Beta** uses the host `cpamp initialize` Handoff URL to set the Admin Key in the browser wizard (see [v2 Docker deployment](../deployment/docker.md)).
 
 1.x Stable Full Docker and native Manager Server modes use a `cpamp_...` admin key for login.
 
@@ -44,7 +50,7 @@ If it is not configured, the first startup generates a random admin key and prin
 
 CPAMP uses the CPA Management Key to access the CPA management API.
 
-The `install-cpamp.sh` one-time `CPA_UPSTREAM_URL` / `CPA_MANAGEMENT_KEY` import flow and manual env-var compatibility behavior below apply to **1.x Stable**; **v2 Beta** configures New Managed, Adopt, or External CPA connections through the `cpa-manager-plus initialize` browser Handoff wizard (for 1.x-to-v2 upgrades, see [Upgrade and Rollback](./update.md)).
+The `install-cpamp.sh` one-time `CPA_UPSTREAM_URL` / `CPA_MANAGEMENT_KEY` import flow and manual env-var compatibility behavior below apply to **1.x Stable**; **v2 Beta** configures New Managed, Adopt, or External CPA connections through the `cpamp initialize` browser Handoff wizard (for 1.x-to-v2 upgrades, see [Upgrade and Rollback](./update.md)).
 
 Where it is stored depends on the configuration source:
 

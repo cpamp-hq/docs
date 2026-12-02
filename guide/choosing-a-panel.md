@@ -33,7 +33,7 @@ CPA / CLIProxyAPI 用户不只有“官方面板或部署一套完整系统”�
 CPAMP 轻量面板使用同一个 CPA 端口和 Management API，用 CPAMP 的导航、表单、卡片与信息组织替代官方界面。
 
 - 同样不需要 Manager Server、SQLite 或额外容器。
-- 只需把 CPA 的 `panel-github-repository` 指向 CPA Manager Plus。
+- 只需把 CPA 的 `panel-github-repository` 指向 CPAMP。
 - 保留 CPA 原生的配置管理、认证文件、OAuth、Quota、日志和插件工作流。
 - 适合不喜欢官方 UI，但仍希望保持单进程、单端口部署的用户。
 

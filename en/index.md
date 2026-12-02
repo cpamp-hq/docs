@@ -1,10 +1,10 @@
 ---
 layout: home
 title: Documentation
-description: Documentation for CPA Manager Plus, the self-hosted CPA / CLIProxyAPI management panel — installation, request monitoring, cost analytics, quotas, account health and operations.
+description: Documentation for CPAMP, the self-hosted CPA / CLIProxyAPI management panel — installation, request monitoring, cost analytics, quotas, account health and operations.
 
 hero:
-  name: CPA Manager Plus
+  name: CPAMP
   text: Documentation
   tagline: Install, operate and troubleshoot the self-hosted management panel for CPA / CLIProxyAPI.
   actions:
@@ -24,7 +24,7 @@ import homePreview from '../images/home.webp';
 </script>
 
 <figure class="cpamp-home-preview">
-  <img :src="homePreview" alt="CPA Manager Plus dashboard screenshot" />
+  <img :src="homePreview" alt="CPAMP dashboard screenshot" />
   <figcaption>CPA / CLIProxyAPI gateway management, request monitoring, cost analytics, and account health in one self-hosted panel.</figcaption>
 </figure>
 

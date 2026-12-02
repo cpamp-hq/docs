@@ -2,36 +2,36 @@
 
 ## v2 Beta: linux/amd64 only
 
-The first v2 Beta native asset is **`cpa-manager-plus-native-v2_<ver>_linux_amd64.tar.gz`**. Download it manually from the matching GitHub Prerelease and verify it against that release's `checksums.txt`. Do not derive a v2 download URL from the 1.x `cpa-manager-plus_<ver>_<os>_<arch>` names. v2 Beta ships **no** `darwin_amd64`, `darwin_arm64`, `linux_arm64`, `windows_amd64`, or `windows_arm64` native packages. Those platforms can stay on 1.x Stable or use [Embedded Beta](./docker.md) on a Docker host meeting the `linux/amd64` requirement. External is a CPA operating mode, not a native package for unsupported platforms.
+The first v2 Beta native asset is **`cpamp-native-v2_<ver>_linux_amd64.tar.gz`**. Download it manually from the matching GitHub Prerelease and verify it against that release's `checksums.txt`. Do not derive a v2 download URL from the 1.x `cpa-manager-plus_<ver>_<os>_<arch>` names. v2 Beta ships **no** `darwin_amd64`, `darwin_arm64`, `linux_arm64`, `windows_amd64`, or `windows_arm64` native packages. Those platforms can stay on 1.x Stable or use [Embedded Beta](./docker.md) on a Docker host meeting the `linux/amd64` requirement. External is a CPA operating mode, not a native package for unsupported platforms.
 
 ### Package contents and process boundary
 
 Unlike the 1.x single-binary package below, v2 includes:
 
-- `bin/cpa-manager-plus`, `bin/cpa-manager-plus-ingress`, `bin/cpa-manager-plus-runtime-supervisor`, and `bin/cli-proxy-api` (pinned official CPA `v8.0.55`).
-- `cpa-manager-plus-launcher` (at the root and in `bin/`), `cpa-manager-plusctl`, and `cpa-manager-plus.service`.
+- `bin/cpamp`, `bin/cpamp-ingress`, `bin/cpamp-runtime-supervisor`, and `bin/cli-proxy-api` (pinned official CPA `v8.0.55`).
+- `cpamp-native-launcher` (at the root and in `bin/`), `cpampctl`, and `cpamp.service`.
 - `share/cpamp/runtime/cpa-artifact.json`, `share/cpamp/runtime/config.seed.yaml`, root `LICENSE`, and `share/licenses/cli-proxy-api/LICENSE`.
 - `data/`, `run/`, and `logs/`; Manager defaults to `data/usage.sqlite` and `data/data.key`, Runtime to `data/runtime/`. Backups must also include SQLite WAL/SHM, `usage-archives/` when present, and Runtime state; see [Backup and Restore](../operations/backup.md).
 
-The launcher manages Runtime Supervisor, Manager, and Ingress, with CPA managed by Runtime. Starting only the Manager binary does not start this stack. The launcher runs as root and only the CPA child drops to a dedicated identity; `cpa-manager-plusctl install` creates `cpamp-cpa` and the isolated directory layout. Do not use the 1.x single-process systemd example below for v2.
+The launcher manages Runtime Supervisor, Manager, and Ingress, with CPA managed by Runtime. Starting only the Manager binary does not start this stack. The launcher runs as root and only the CPA child drops to a dedicated identity; `cpampctl install` creates `cpamp-cpa` and the isolated directory layout. Do not use the 1.x single-process systemd example below for v2.
 
 ### Install and claim
 
-Extract into a fixed directory (the example uses `/opt/cpa-manager-plus`, directly containing `bin/` and the control script, not another nested archive directory). From that directory:
+Extract into a fixed directory (the example uses `/opt/cpamp`, directly containing `bin/` and the control script, not another nested archive directory). From that directory:
 
 ```bash
-sudo ./cpa-manager-plusctl install --home /opt/cpa-manager-plus
-sudo env USAGE_DATA_DIR=/opt/cpa-manager-plus/data \
-  ./bin/cpa-manager-plus initialize
+sudo ./cpampctl install --home /opt/cpamp
+sudo env USAGE_DATA_DIR=/opt/cpamp/data \
+  ./bin/cpamp initialize
 ```
 
-Keep the short-lived `/.well-known/cpamp-bootstrap/ui#handoff=...` output private (neither Admin Key, Client Key, nor CPA Management Key plaintext is printed to logs or placed in URLs); it is neither a log entry nor an Admin Key. The generated systemd unit reads **`<home>/cpa-manager-plus.env`**, `/opt/cpa-manager-plus/cpa-manager-plus.env` in this example. Create/edit it without discarding existing settings, and restrict it to root ownership and mode `0600`:
+Keep the short-lived `/.well-known/cpamp-bootstrap/ui#handoff=...` output private (neither Admin Key, Client Key, nor CPA Management Key plaintext is printed to logs or placed in URLs); it is neither a log entry nor an Admin Key. The generated systemd unit reads **`<home>/cpamp.env`**, `/opt/cpamp/cpamp.env` in this example. Create/edit it without discarding existing settings, and restrict it to root ownership and mode `0600`:
 
 ```bash
-sudo touch /opt/cpa-manager-plus/cpa-manager-plus.env
-sudo chown root:root /opt/cpa-manager-plus/cpa-manager-plus.env
-sudo chmod 0600 /opt/cpa-manager-plus/cpa-manager-plus.env
-sudoedit /opt/cpa-manager-plus/cpa-manager-plus.env
+sudo touch /opt/cpamp/cpamp.env
+sudo chown root:root /opt/cpamp/cpamp.env
+sudo chmod 0600 /opt/cpamp/cpamp.env
+sudoedit /opt/cpamp/cpamp.env
 ```
 
 Set the real public origin in that file, for example a domain with a configured TLS reverse proxy:
@@ -43,11 +43,11 @@ CPAMP_PUBLIC_ORIGIN=https://cpamp.example.com
 Prefer HTTPS, with a correctly configured proxy/certificate and the example replaced by your reachable domain. Plain HTTP is only for trusted local/isolated test networks, not for sending Handoff, Admin Key, or Client Key across untrusted networks. Restart the service to apply environment-file changes (`restart` also starts it initially):
 
 ```bash
-sudo systemctl restart cpa-manager-plus.service
-sudo systemctl status cpa-manager-plus.service
+sudo systemctl restart cpamp.service
+sudo systemctl status cpamp.service
 ```
 
-Append the entire Handoff path to the public origin in a browser, set an Admin Key, and configure the access prefixes—new installations pre-fill separate 16-character CSPRNG prefixes instead of a fixed `/console` default, allow independent custom paths or independent re-randomization, and require an explicit confirmation to share one prefix (External sets only the control prefix and clients call the External CPA's actual URL directly). Then select New Managed / Adopt / External and complete qualification (v2 supports CPA v8 only—bundled `v8.0.55`, rejecting `< 8` without promising future major versions; public Fresh Adopt admits only network-existing CPA v8 `network_existing` and refuses `legacy_managed`; External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification). For New Managed, save the one-time Client Key shown on completion and verify a model request through `<origin><inference-prefix>/v1` (OpenAI) or `<origin><inference-prefix>` (Claude/Gemini native); keep Admin Key and Client Key strictly separate. After installation, later logins open the committed control prefix (for example `https://cpamp.example.com/<your-control-prefix>`, with frontend API `<control-prefix>/api/v2/*`; existing v2 installations that committed `/console` keep it, and old Managed instances without an inference prefix complete it once after signing in without falling back to `/` or unprefixed `/v1`). Ordinary patches preserve committed prefixes with no generic editor or env-var second authority. v2 does not serve `/management.html`, which returns 404. If behind a reverse proxy, forward complete prefixed paths without double-stripping and support SSE and WebSocket ([Reverse Proxy](./reverse-proxy.md)). Stop the entire service before reissuing `initialize`, resetting Admin, backing up, or migrating; do not run systemd and `cpa-manager-plusctl start` concurrently. Existing 1.x users must follow the [v1.14.10 offline migration and rollback procedure](../operations/update.md) (Managed upgrade sources must also already run CPA v8 before stopping for `cpa-import`, and upgrade verification configures access prefixes and opens at the committed control prefix rather than `/management.html`); never start v2 directly against the old data directory.
+Append the entire Handoff path to the public origin in a browser, set an Admin Key, and configure the access prefixes—new installations pre-fill separate 16-character CSPRNG prefixes instead of a fixed `/console` default, allow independent custom paths or independent re-randomization, and require an explicit confirmation to share one prefix (External sets only the control prefix and clients call the External CPA's actual URL directly). Then select New Managed / Adopt / External and complete qualification (v2 supports CPA v8 only—bundled `v8.0.55`, rejecting `< 8` without promising future major versions; public Fresh Adopt admits only network-existing CPA v8 `network_existing` and refuses `legacy_managed`; External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification). For New Managed, save the one-time Client Key shown on completion and verify a model request through `<origin><inference-prefix>/v1` (OpenAI) or `<origin><inference-prefix>` (Claude/Gemini native); keep Admin Key and Client Key strictly separate. After installation, later logins open the committed control prefix (for example `https://cpamp.example.com/<your-control-prefix>`, with frontend API `<control-prefix>/api/v2/*`; existing v2 installations that committed `/console` keep it, and old Managed instances without an inference prefix complete it once after signing in without falling back to `/` or unprefixed `/v1`). Ordinary patches preserve committed prefixes with no generic editor or env-var second authority. v2 does not serve `/management.html`, which returns 404. If behind a reverse proxy, forward complete prefixed paths without double-stripping and support SSE and WebSocket ([Reverse Proxy](./reverse-proxy.md)). Stop the entire service before reissuing `initialize`, resetting Admin, backing up, or migrating; do not run systemd and `cpampctl start` concurrently. Existing 1.x users must follow the [v1.14.10 offline migration and rollback procedure](../operations/update.md) (Managed upgrade sources must also already run CPA v8 before stopping for `cpa-import`, and upgrade verification configures access prefixes and opens at the committed control prefix rather than `/management.html`); never start v2 directly against the old data directory.
 
 Check Native licensing using the actual package's `LICENSE` and `share/licenses/cli-proxy-api/LICENSE`. Container third-party inventory and Provenance paths do not apply to Native; see [Releases and Licensing](../reference/releases.md).
 
@@ -94,7 +94,7 @@ v6.10.8+
 
 ## Download
 
-Download the package for your platform from [GitHub Releases](https://github.com/seakee/CPA-Manager-Plus/releases/latest).
+Download the package for your platform from [GitHub Releases](https://github.com/cpamp-hq/cpamp/releases/latest).
 
 Common package names:
 
@@ -214,7 +214,7 @@ Create `/etc/systemd/system/cpa-manager-plus.service`:
 
 ```ini
 [Unit]
-Description=CPA Manager Plus Manager Server
+Description=CPAMP Manager Server
 After=network-online.target
 Wants=network-online.target
 

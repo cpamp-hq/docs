@@ -6,9 +6,11 @@
 This section covers v2 single-image deployment. The existing 1.x single-service and separate CPA examples below remain **1.x Stable** instructions; `bin/install-cpamp.sh` also still installs 1.x by default. Do not mount an existing 1.x volume directly into v2: the default 1.x upgrade runs `bin/upgrade-cpamp-v2.sh` from the same v2 version and completes the wizard in the browser; see [Upgrade and Rollback](../operations/update.md).
 :::
 
+Use `seakee/cpamp` or `ghcr.io/cpamp-hq/cpamp` and pin the digest of a published image for production. Transitional Beta aliases on the old Docker Hub repository do not replace 1.x `:latest`; see [Releases and image channels](../reference/releases.md).
+
 ### Build targets: `full` vs `slim`
 
-The root `Dockerfile` provides two targets sharing byte-identical `cpamp-launcher`, `cpamp-runtime-supervisor`, `cpa-manager-plus`, and `cpamp-ingress` binaries:
+The root `Dockerfile` provides two targets sharing byte-identical `cpamp-launcher`, `cpamp-runtime-supervisor`, `cpamp`, and `cpamp-ingress` binaries:
 
 | Target | Bundled components | Current S1 support |
 | --- | --- | --- |
@@ -25,14 +27,14 @@ Inside the single container, `cpamp-launcher` supervises `Runtime Supervisor` (`
 docker build --target full \
   --build-arg VERSION=dev \
   --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" \
-  -t cpa-manager-plus:full-local .
+  -t cpamp:full-local .
 docker run -d \
-  --name cpa-manager-plus \
+  --name cpamp \
   -p 18317:18317 \
   -v cpamp-data:/data \
   --stop-timeout 150 \
   -e CPAMP_PUBLIC_ORIGIN='https://cpamp.example.com' \
-  cpa-manager-plus:full-local
+  cpamp:full-local
 ```
 
 **Option 2: `docker compose`**
@@ -45,19 +47,23 @@ docker compose config
 docker compose up -d --build
 ```
 
-Preserve the single-container security boundary: no Docker socket mount, privileged mode, host networking, or published internal loopback ports; do not use `--pid=host`, `--pid=container:...`, `--init`, or Compose `pid:` / `init: true`, and do not mount `/proc` with `hidepid` (`cpamp-launcher` must run as PID 1 in a private container PID namespace with an unfiltered `/proc` procfs view, and container UID `10001` is reserved for the managed CPA process). Back up the `/data` volume as a complete unit; see [Backup and Restore](../operations/backup.md). Configure graceful drain duration via `CPAMP_DRAIN_TIMEOUT` (default `90s`) and ensure `--stop-timeout` / `stop_grace_period >= CPAMP_DRAIN_TIMEOUT + 60s` (default `150s`).
+Preserve the single-container security boundary: no Docker socket mount, privileged mode, host networking, or published internal loopback ports; do not use `--pid=host`, `--pid=container:...`, `--init`, or Compose `pid:` / `init: true`, and do not mount `/proc` with `hidepid` (`cpamp-launcher` must run as PID 1 in a private container PID namespace with an unfiltered `/proc` procfs view, and container UID `10001` is reserved for the managed CPA process). Back up the `/data` mount as a complete unit; see [Backup and Restore](../operations/backup.md). Configure graceful drain duration via `CPAMP_DRAIN_TIMEOUT` (default `90s`) and ensure `--stop-timeout` / `stop_grace_period >= CPAMP_DRAIN_TIMEOUT + 60s` (default `150s`).
+
+The `cpamp-data` named volume is the default. For direct access on the Docker host, opt in to [host bind storage](./host-bind-storage.md). Use that deployment’s Compose files, project, and env file for all subsequent commands.
+
+The v2 `/health` response identifies the service as `"cpamp"`. A passing health check does not replace initialization and routing verification below.
 
 ### Initialize and claim the installation
 
 Configure the real public origin reachable from the deployment environment. **Prefer an HTTPS origin behind a configured TLS reverse proxy**, for example `https://cpamp.example.com`; replace it with your actual domain and configure the proxy/certificate first. Plain HTTP is only for trusted local/isolated test networks, never for sending Handoff, Admin Key, or Client Key over untrusted networks. Set `CPAMP_PUBLIC_PORT` as well if the host port differs. The origin is not CPA's internal URL.
 
 ```bash
-docker compose exec -T -u 10002:10002 cpa-manager-plus cpa-manager-plus initialize
+docker compose exec -T -u 10002:10002 cpamp cpamp initialize
 # Or when started via docker run:
-# docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus initialize
+# docker exec -u 10002:10002 cpamp cpamp initialize
 ```
 
-`initialize` is a one-shot host-authorized operation. It prints `/.well-known/cpamp-bootstrap/ui#handoff=...` (only the claim fragment—never Admin Key, Client Key, or CPA Management Key secrets in URLs or logs). Append the **entire output, including the fragment**, to your public origin and open it in a browser. This short-lived claim credential must not enter screenshots or service logs. To reissue/resume, stop the writable Manager first, run `docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpa-manager-plus cpa-manager-plus initialize`, then `up -d` again; do not delete the database to reset installation.
+`initialize` is a one-shot host-authorized operation. It prints `/.well-known/cpamp-bootstrap/ui#handoff=...` (only the claim fragment—never Admin Key, Client Key, or CPA Management Key secrets in URLs or logs). Append the **entire output, including the fragment**, to your public origin and open it in a browser. This short-lived claim credential must not enter screenshots or service logs. To reissue/resume, stop the writable Manager first, run `docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp cpamp initialize`, then `up -d` again; do not delete the database to reset installation.
 
 In the browser, set and save the CPAMP Admin Key, then configure access prefixes and the installation mode (new v2 installations no longer default to a fixed `/console` path):
 
@@ -74,7 +80,7 @@ After the wizard completes, sign in at the root of the committed **control prefi
 Use **Copy access details (no keys)** on the completion page. If you lose the address later, run this on the Docker host, replacing `<container>` with the name of the running v2 container:
 
 ```bash
-docker exec -u 10002:10002 <container> cpa-manager-plus access show
+docker exec -u 10002:10002 <container> cpamp access show
 ```
 
 The command prints the console root URL, management API base, and either the Managed inference base or the configured direct External CPA address (if the External CPA address was changed in console settings after an upgrade, the command omits the stale upgrade-time URL and prints the generic direct-External-CPA notice `External CPA: use the directly reachable CPA address; no local inference prefix.`; check the current connection in console settings). `active in Ingress` means the private Ingress route matches the committed configuration; it does not attest inference backend health. `saved; not confirmed active` means only that the route was saved. If `CPAMP_PUBLIC_ORIGIN` is unset, the command prints relative paths unless you pass `--origin 'https://cpamp.example.com'`.
@@ -436,7 +442,7 @@ If the monitoring page is empty, continue with [Request Monitoring Troubleshooti
 
 ## What changed from CPA-Manager
 
-Old CPA-Manager Docker docs used `seakee/cpa-manager` and described an external Usage Service for a CPA-hosted panel. In CPA Manager Plus:
+Old CPA-Manager Docker docs used `seakee/cpa-manager` and described an external Usage Service for a CPA-hosted panel. In CPAMP 1.x Stable:
 
 - Image is `seakee/cpa-manager-plus`.
 - Container is usually named `cpa-manager-plus`.

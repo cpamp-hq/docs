@@ -1,6 +1,6 @@
 # Native background control
 
-Native release packages include small control scripts for running CPA Manager Plus in the background without keeping a terminal open.
+The background scripts, runtime files, and environment variables on this page are for **1.x Stable** only. v2 Beta ships Linux `amd64` packages only: install the service with `cpampctl install --home /opt/cpamp`, then use `systemctl` and `journalctl -u cpamp.service` to manage the service and logs. See [v2 native deployment](./native.md).
 
 Use the script from the extracted native package directory.
 

@@ -1,6 +1,6 @@
 ---
 title: AI 提供商管理
-description: 在 CPA Manager Plus 中管理 Gemini、Codex、Claude、Vertex、xAI 和 OpenAI-compatible Provider，配置优先级、权重、模型、代理、Header 与密钥测试。
+description: 在 CPAMP 中管理 Gemini、Codex、Claude、Vertex、xAI 和 OpenAI-compatible Provider，配置优先级、权重、模型、代理、Header 与密钥测试。
 ---
 
 # AI 提供商管理

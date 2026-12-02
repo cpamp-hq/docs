@@ -1,6 +1,6 @@
 ---
 title: 账号巡检（Codex / xAI）
-description: 使用 CPA Manager Plus 在本地或 Manager Server 定时巡检 Codex 和 xAI 账号，查看配额、凭证、workspace、billing 证据与安全动作。
+description: 使用 CPAMP 在本地或 Manager Server 定时巡检 Codex 和 xAI 账号，查看配额、凭证、workspace、billing 证据与安全动作。
 ---
 
 # 账号巡检（Codex / xAI）

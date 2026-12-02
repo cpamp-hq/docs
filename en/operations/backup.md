@@ -4,14 +4,14 @@ CPAMP keeps request history, configuration, and encrypted credentials on the hos
 
 ## Persistent layout and required backup set
 
-v2 Beta upgrades offline from **`v1.14.10`** and supports **CPA v8** only (rejecting releases below v8 without promising future major versions: Embedded pins **`v8.0.55`**, External requires CPA v8 at **`v8.0.55`** or newer within v8 plus actual qualification, and Managed upgrade sources must also already run CPA v8 before `cpa-import`). A backup does not authorize migration: follow [Upgrade Preflight and Reconciliation](./update.md). The v2 single image persists all state inside one named volume `cpamp-data` (mounted at `/data`), which must be backed up as a complete set:
+All Docker v2 persistent state lives under `/data` in the container. The default is the `cpamp-data` named volume; [single-directory host bind storage](../deployment/host-bind-storage.md) is optional. Backups do not replace [upgrade preflight and reconciliation](./update.md) for 1.x sources. Back up this complete set:
 
 `cpamp-data` is a Compose logical volume key, not a fixed Docker volume name. Without an explicit name override, Docker uses `<project>_cpamp-data`. The commands below reuse the same Compose project to avoid creating an empty volume with plain `docker run -v cpamp-data:/data`; inspect the running container's actual `.Mounts` with `docker inspect` before mounting a volume directly.
 
 - **Manager state (`10002:10002`)**: `/data/usage.sqlite`, `/data/usage.sqlite-wal`, `/data/usage.sqlite-shm`, `/data/usage.sqlite-journal` when present, `/data/usage.sqlite.manager.lock`, `/data/data.key` (`0600`), `/data/usage-archives/` when present (including raw request archives and manifests; SQLite alone is insufficient), automatic slot/schema snapshot directories under `/data/backups/` when present, and `/data/upgrade-backup/` when upgraded from 1.x.
 - **Embedded Runtime and control-plane slot state (`/data/runtime`, root `0:0`)**: `/data/runtime/.cpamp-v8-bootstrap` (`0:0`), `/data/runtime/cpamp/` when present (`0:0`, holding Ed25519-verified control-plane `slots/<ver>/` and `slot-state.json`), `/data/runtime/supervisor/` (`0:10001`, including `operations.sqlite`, WAL/SHM, Managed `destination/`, verified CPA artifacts under `artifacts/cpa/`, and `active/cpa/selection-provenance.json`), and `/data/runtime/gateway/` (`10001:10001`, including `config.yaml`, singular `auth/`, `logs/`, and `plugins/` when present). Copying CPA `config.yaml` alone is insufficient.
 - **Runtime transport secret (`0:10002`)**: `/data/runtime-secret/token` (`0640`).
-- **Deployment configuration**: the digest-pinned `docker-compose.yml` (`seakee/cpa-manager-plus:<tag>@sha256:<digest>`), `CPAMP_PUBLIC_ORIGIN`, custom environment settings, and reverse-proxy configuration. Encrypt backup archives and restrict access.
+- **Deployment configuration**: the digest-pinned `docker-compose.yml` (`seakee/cpamp:<tag>@sha256:<digest>`), `CPAMP_PUBLIC_ORIGIN`, custom environment settings, and reverse-proxy configuration. Encrypt backup archives and restrict access.
 
 ## Why data.key is required
 
@@ -33,7 +33,7 @@ From the `docker-compose.yml` directory and the same project, run the following 
   printf 'Backup directory: %s\n' "$BACKUP_DIR"
   docker compose stop
   docker compose run --rm --no-deps -u 0:0 \
-    -v "$BACKUP_DIR":/backup --entrypoint sh cpa-manager-plus -ec '
+    -v "$BACKUP_DIR":/backup --entrypoint sh cpamp -ec '
       set -C
       tar --numeric-owner -czpf - -C /data . > /backup/cpamp-data.tgz
       gzip -t /backup/cpamp-data.tgz
@@ -44,6 +44,9 @@ From the `docker-compose.yml` directory and the same project, run the following 
 ```
 
 The final `up -d` runs only after the archive write, gzip integrity check, and tar directory read all succeed. On any failure, retain the directory/error, leave services stopped, resolve the cause, and use a fresh backup directory rather than overwriting a partial archive. The commands reuse the Digest-pinned single image; no other process may write the original volume while offline.
+
+For bind storage, use the original deployment’s `-f docker-compose.bind.yml`, `--env-file`, project name, and handoff override (if any) with every `docker compose` command above. Alternatively, stop all writers and archive the entire `CPAMP_DATA_DIR` directly on the Docker host. Preserve hidden files, including `.cpamp-storage-id`, numeric UID/GID, and permissions; save the Compose configuration and its matching env file separately. Do not copy individual SQLite files while the service is running.
+
 
 ## Restore into a new volume proven empty
 
@@ -81,17 +84,17 @@ YAML
   fi
   docker compose stop
   docker volume create "$RESTORE_DATA_VOLUME"
-  restore_compose run --rm --no-deps -u 0:0 --entrypoint sh cpa-manager-plus -ec '
+  restore_compose run --rm --no-deps -u 0:0 --entrypoint sh cpamp -ec '
     entries="$(find /data -mindepth 1 -maxdepth 1 -print -quit)"
     test -z "$entries"
   '
   restore_compose run --rm --no-deps -u 0:0 -v "$BACKUP_DIR":/backup:ro \
-    --entrypoint sh cpa-manager-plus -ec '
+    --entrypoint sh cpamp -ec '
       gzip -t /backup/cpamp-data.tgz
       tar -tzf /backup/cpamp-data.tgz > /dev/null
     '
   restore_compose run --rm --no-deps -u 0:0 -v "$BACKUP_DIR":/backup:ro \
-    --entrypoint tar cpa-manager-plus --numeric-owner -xzpf /backup/cpamp-data.tgz -C /data
+    --entrypoint tar cpamp --numeric-owner -xzpf /backup/cpamp-data.tgz -C /data
   restore_compose up -d
 )
 ```
@@ -100,12 +103,16 @@ The restore project starts only after the empty-volume check, archive validation
 
 Preserve archived numeric owners, permissions, and directory isolation (`/data/runtime` root `0:0`, Manager files `10002:10002`, Gateway `10001:10001`); never run `chown -R` across `/data` to a single UID. Verify Admin login, CPA connection, Client Key, history/coverage, and Gateway; `/health` alone is insufficient. A 1.x rollback uses the original pre-migration 1.x volume, never v2 archives or restored volumes.
 
+## Restore into a new host directory
+
+Stop the original instance but retain its directory. Choose a different, empty directory and verify it with `cpamp-launcher storage-check --require-empty` as described in [host bind preflight](../deployment/host-bind-storage.md), without initializing a new identity. Extract the validated full `/data` archive offline, preserving numeric UID/GID, permissions, and `.cpamp-storage-id`. Point `CPAMP_DATA_DIR` at the restored directory. If identity was pinned, verify the backup’s `CPAMP_STORAGE_ID` using `storage-check --expect-storage-id` before starting. Start with the saved image digest, Compose configuration, and env file; verify login, CPA, history, and Gateway as for a named-volume restore. Do not let the original and restored instances consume the same CPA queue.
+
 ## Scope of offline Manager snapshots (`manager-data-snapshot`)
 
 With the service stopped, `manager-data-snapshot` snapshots the database, WAL/SHM, rollback journal, and `data.key`, with an integrity manifest. It **does not include `usage.sqlite.manager.lock`, `usage-archives/`, custom configuration, `/data/runtime`, `/data/runtime-secret`, or external CPA**, so it does not replace a full backup. Fresh's non-empty `usage.sqlite.manager.lock` holds an admission receipt bound to the database identity; never remove it, empty it, or substitute a different installation's file. Restoring only a Manager snapshot into a new directory cannot restore a Fresh instance. For whole-instance recovery, use the same full-volume archive described above to restore that receipt, archive shards, and Runtime state together. The following commands are only offline database snapshots while retaining the original instance's other state. Run from the v2 native package root (the snapshot directory must not already exist):
 
 ```bash
-sudo ./bin/cpa-manager-plus manager-data-snapshot create \
+sudo ./bin/cpamp manager-data-snapshot create \
   --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" \
   --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
@@ -113,12 +120,12 @@ sudo ./bin/cpa-manager-plus manager-data-snapshot create \
 Only when restoring:
 
 ```bash
-sudo ./bin/cpa-manager-plus manager-data-snapshot restore \
+sudo ./bin/cpamp manager-data-snapshot restore \
   --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" \
   --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-A held lock refuses the command: stop the actual service first. After `docker compose stop`, Docker can run `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpa-manager-plus cpa-manager-plus manager-data-snapshot ...` (with a host directory writable by UID `10002`), naming `/data/usage.sqlite`, `/data/data.key`, and a non-existent snapshot subdirectory. A full Native backup/restore also includes the same backup's `data/runtime/` and secrets in `run/`, preserving ownership/permissions.
+A held lock refuses the command: stop the actual service first. After `docker compose stop`, Docker can run `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpamp cpamp manager-data-snapshot ...` (with a host directory writable by UID `10002`), naming `/data/usage.sqlite`, `/data/data.key`, and a non-existent snapshot subdirectory. A full Native backup/restore also includes the same backup's `data/runtime/` and secrets in `run/`, preserving ownership/permissions.
 
 For External, the operator separately backs up/restores CPA configuration, OAuth credentials, and process state. Manager snapshots do not back up the remote host. Configuration-only export is not a complete v2 upgrade path.
 
@@ -130,16 +137,16 @@ Run `restore-pre-migrate` (which requires an explicit `--confirm` flag) only whe
 
 ```bash
 docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpa-manager-plus \
-  cpa-manager-plus restore-pre-migrate --latest --db-path /data/usage.sqlite \
+docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
+  cpamp restore-pre-migrate --latest --db-path /data/usage.sqlite \
   --data-key-path /data/data.key --confirm
 ```
 
 For the Linux `amd64` native package, stop the `systemd` service first (replace `--latest` with `--snapshot-dir <absolute-path>` to target a specific snapshot directory):
 
 ```bash
-sudo systemctl stop cpa-manager-plus.service
-sudo ./bin/cpa-manager-plus restore-pre-migrate --latest \
+sudo systemctl stop cpamp.service
+sudo ./bin/cpamp restore-pre-migrate --latest \
   --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm
 ```
 

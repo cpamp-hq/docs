@@ -58,11 +58,11 @@ v2 Beta 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口
 ```text
 Browser
   -> https://your-domain.com
-      -> /management.html       -> CPA Manager Plus :18317
-      -> /usage-service/*       -> CPA Manager Plus :18317
-      -> /v0/management/*       -> CPA Manager Plus :18317
-      -> /v0/resource/plugins/* -> CPA Manager Plus :18317
-      -> /v8/management/config/api-keys[/*] -> CPA Manager Plus :18317
+      -> /management.html       -> CPAMP :18317
+      -> /usage-service/*       -> CPAMP :18317
+      -> /v0/management/*       -> CPAMP :18317
+      -> /v0/resource/plugins/* -> CPAMP :18317
+      -> /v8/management/config/api-keys[/*] -> CPAMP :18317
       -> /v8/management/*（其余）             -> 404（不转发）
       -> /v1/*, /backend-api/*  -> CPA :8317
       -> fallback               -> CPA :8317
@@ -76,7 +76,7 @@ CPA 与 CPAMP 是两个服务。常见端口：
 
 ```text
 CPA / CLI Proxy API: 8317
-CPA Manager Plus:    18317
+CPAMP:    18317
 ```
 
 CPA 配置中至少需要开启：
@@ -155,7 +155,7 @@ services:
 
 ## Nginx HTTP 示例
 
-以下完整拆分示例面向 **1.x Stable** 的 `/management.html` 面板。若部署 **v2 Beta**，请勿复用这里的 `location = / { return 302 /management.html; }` 或 1.x 路径拆分——下面是一份可直接作为最小 `nginx.conf` 使用的 **v2 Beta 自包含完整示例**（`events` + `http` 作用域内的 `map $http_upgrade $connection_upgrade`、`upstream cpamp` 与 `server` 均在同一配置中定义，不会出现未定义变量 `$connection_upgrade`；若采用 `conf.d/*.conf` 拆分目录，请把 `map` 留在 `nginx.conf` 的 `http {}` 块，并把 `upstream` 与 `server` 放入 `conf.d/`；若 Nginx 与 CPAMP 在同一 Docker Compose 网络中，将 `127.0.0.1:18317` 改为 `cpa-manager-plus:18317`）：
+以下完整拆分示例面向 **1.x Stable** 的 `/management.html` 面板。若部署 **v2 Beta**，请勿复用这里的 `location = / { return 302 /management.html; }` 或 1.x 路径拆分——下面是一份可直接作为最小 `nginx.conf` 使用的 **v2 Beta 自包含完整示例**（`events` + `http` 作用域内的 `map $http_upgrade $connection_upgrade`、`upstream cpamp` 与 `server` 均在同一配置中定义，不会出现未定义变量 `$connection_upgrade`；若采用 `conf.d/*.conf` 拆分目录，请把 `map` 留在 `nginx.conf` 的 `http {}` 块，并把 `upstream` 与 `server` 放入 `conf.d/`；若 Nginx 与 CPAMP 在同一 Docker Compose 网络中，将 `127.0.0.1:18317` 改为 `cpamp:18317`）：
 
 ```nginx
 # v2 Beta 最小完整 nginx.conf（map 位于 http 作用域，支持 SSE 与 WebSocket，保留原始编码 URI）
@@ -170,7 +170,7 @@ http {
     }
 
     upstream cpamp {
-        server 127.0.0.1:18317; # Docker Compose 同网络部署请改为 cpa-manager-plus:18317
+        server 127.0.0.1:18317; # Docker Compose 同网络部署请改为 cpamp:18317
     }
 
     server {
@@ -251,7 +251,7 @@ server {
         return 302 /management.html;
     }
 
-    # ===== CPA Manager Plus =====
+    # ===== CPAMP =====
 
     location = /management.html { proxy_pass http://cpamp; }
     location = /health          { proxy_pass http://cpamp; }
@@ -371,7 +371,7 @@ ports:
 
 ## CPAMP 首次 setup（1.x Stable）
 
-v2 Beta 请勿使用本节的 `/management.html` 首次 setup 流程；请按[v2 Docker 部署](./docker.md)运行宿主 `cpa-manager-plus initialize` 并完成浏览器 Handoff 初始化。
+v2 Beta 请勿使用本节的 `/management.html` 首次 setup 流程；请按[v2 Docker 部署](./docker.md)运行宿主 `cpamp initialize` 并完成浏览器 Handoff 初始化。
 
 访问：
 

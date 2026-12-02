@@ -1,6 +1,6 @@
 ---
 title: CPA 用量与成本分析
-description: 使用 CPA Manager Plus 按模型、账号、API Key、Provider、项目和时间范围分析请求、Token、缓存、成本、延迟与失败。
+description: 使用 CPAMP 按模型、账号、API Key、Provider、项目和时间范围分析请求、Token、缓存、成本、延迟与失败。
 ---
 
 # CPA 用量与成本分析

@@ -1,6 +1,6 @@
 ---
 title: CPA 插件管理与插件商店
-description: 使用 CPA Manager Plus 安装、选择版本、启用、配置和排查 CPA 插件，包括 GitHub Release、prerelease、手动 tag、沙箱化插件页面与主题同步协议。
+description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA 插件，包括 GitHub Release、prerelease、手动 tag、沙箱化插件页面与主题同步协议。
 ---
 
 # CPA 插件管理与插件商店

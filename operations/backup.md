@@ -4,14 +4,14 @@ CPAMP 的请求历史、配置和加密凭证都在本机。备份时最容易�
 
 ## 持久化目录与必备备份项
 
-v2 Beta 从 **`v1.14.10`** 离线升级，且仅支持 **CPA v8**（拒绝低于 v8 的版本，也不承诺未来主版本：Embedded 固定 **`v8.0.55`**，External 要求 CPA v8 且最低 **`v8.0.55`** 并通过真实资格检查，Managed 升级来源在执行 `cpa-import` 前也须先为 CPA v8）；备份不是迁移授权，迁移仍须通过 [升级预检与对账](./update.md)。v2 单镜像将全部持久化状态保存在单一命名卷 `cpamp-data`（容器内 `/data`），备份时必须成套保留：
+Docker v2 的全部持久化状态均位于容器内的 `/data`。默认使用 `cpamp-data` 命名卷，也可选择[单一宿主目录](../deployment/host-bind-storage.md)。从 1.x 升级仍须通过[升级预检与对账](./update.md)；备份不能代替该流程。请成套保留下列内容：
 
 `cpamp-data` 是 Compose 逻辑卷键，不是固定的 Docker 卷名；未覆盖卷名时实际名称为 `<project>_cpamp-data`。以下命令始终复用同一 Compose 项目，避免用裸 `docker run -v cpamp-data:/data` 误建空卷；需要直接挂卷时，先用运行容器的 `docker inspect` 核对实际 `.Mounts`。
 
 - **Manager 数据（`10002:10002`）**：`/data/usage.sqlite`、`/data/usage.sqlite-wal`、`/data/usage.sqlite-shm`、`/data/usage.sqlite-journal`（存在时）、`/data/usage.sqlite.manager.lock`、`/data/data.key`（`0600`）、`/data/usage-archives/`（存在时；含原始请求归档与清单，不可只备份 SQLite）、自动槽位/跨代迁移快照目录 `/data/backups/`（存在时）以及升级生成的 `/data/upgrade-backup/`（存在时）。
 - **Embedded Runtime 与控制面槽位状态（`/data/runtime`，根属主 `0:0`）**：`/data/runtime/.cpamp-v8-bootstrap`（`0:0`）、`/data/runtime/cpamp/`（存在时，`0:0`，含已验签控制面槽位 `slots/<ver>/` 与 `slot-state.json`）、`/data/runtime/supervisor/`（`0:10001`，含 `operations.sqlite`、WAL/SHM、Managed 目标的 `destination/`、CPA 制品 `artifacts/cpa/` 及 `active/cpa/selection-provenance.json`）和 `/data/runtime/gateway/`（`10001:10001`，含 `config.yaml`、单数 `auth/`、`logs/` 与存在时的 `plugins/`）。不要只复制 CPA `config.yaml`。
 - **Runtime 传输密钥（`0:10002`）**：`/data/runtime-secret/token`（`0640`）。
-- **部署配置**：固定摘要的 `docker-compose.yml`（`seakee/cpa-manager-plus:<tag>@sha256:<digest>`）、`CPAMP_PUBLIC_ORIGIN`、自定义环境变量与反向代理配置。备份归档应加密存储并限制访问权限。
+- **部署配置**：固定摘要的 `docker-compose.yml`（`seakee/cpamp:<tag>@sha256:<digest>`）、`CPAMP_PUBLIC_ORIGIN`、自定义环境变量与反向代理配置。备份归档应加密存储并限制访问权限。
 
 ## 为什么必须备份 data.key
 
@@ -33,7 +33,7 @@ Manager 保存的 CPA Management Key 使用 `data.key` 加密后写入 SQLite：
   printf 'Backup directory: %s\n' "$BACKUP_DIR"
   docker compose stop
   docker compose run --rm --no-deps -u 0:0 \
-    -v "$BACKUP_DIR":/backup --entrypoint sh cpa-manager-plus -ec '
+    -v "$BACKUP_DIR":/backup --entrypoint sh cpamp -ec '
       set -C
       tar --numeric-owner -czpf - -C /data . > /backup/cpamp-data.tgz
       gzip -t /backup/cpamp-data.tgz
@@ -44,6 +44,9 @@ Manager 保存的 CPA Management Key 使用 `data.key` 加密后写入 SQLite：
 ```
 
 只有归档写入、gzip 完整性检查及 tar 目录读取全部成功，才会运行最后的 `up -d`。任一步失败时保留目录及错误信息，服务保持停止，排除原因后重新创建新的备份目录；不在半成品目录重写归档。命令复用已固定 Digest 的单镜像，离线期间不能有其他进程写入原卷。
+
+使用宿主目录时，以上各处 `docker compose` 都要带原部署的 `-f docker-compose.bind.yml`、`--env-file`、项目名及交接覆盖文件（如有）；或者在 Docker 宿主机停止全部写入后直接归档整个 `CPAMP_DATA_DIR`。保留所有隐藏文件（包括 `.cpamp-storage-id`）、数字 UID/GID 和权限，另行保存 Compose 配置及匹配的环境文件。不要在服务运行时复制 SQLite 文件。
+
 
 ## 恢复到全新、已核对为空的数据卷
 
@@ -81,17 +84,17 @@ YAML
   fi
   docker compose stop
   docker volume create "$RESTORE_DATA_VOLUME"
-  restore_compose run --rm --no-deps -u 0:0 --entrypoint sh cpa-manager-plus -ec '
+  restore_compose run --rm --no-deps -u 0:0 --entrypoint sh cpamp -ec '
     entries="$(find /data -mindepth 1 -maxdepth 1 -print -quit)"
     test -z "$entries"
   '
   restore_compose run --rm --no-deps -u 0:0 -v "$BACKUP_DIR":/backup:ro \
-    --entrypoint sh cpa-manager-plus -ec '
+    --entrypoint sh cpamp -ec '
       gzip -t /backup/cpamp-data.tgz
       tar -tzf /backup/cpamp-data.tgz > /dev/null
     '
   restore_compose run --rm --no-deps -u 0:0 -v "$BACKUP_DIR":/backup:ro \
-    --entrypoint tar cpa-manager-plus --numeric-owner -xzpf /backup/cpamp-data.tgz -C /data
+    --entrypoint tar cpamp --numeric-owner -xzpf /backup/cpamp-data.tgz -C /data
   restore_compose up -d
 )
 ```
@@ -100,12 +103,16 @@ YAML
 
 保留归档中的数字属主、权限及目录隔离（`/data/runtime` 根为 `0:0`、Manager 文件为 `10002:10002`、Gateway 为 `10001:10001`），切勿对 `/data` 递归 `chown -R` 为单一用户身份。核对 Admin 登录、CPA 连接、Client Key、历史/coverage 与 Gateway；`/health` 单独成功不代表全部恢复。回退 1.x 必须使用迁移前的原 1.x 卷，不能使用 v2 归档或恢复卷。
 
+## 恢复到新的宿主目录
+
+停止原实例并保留原目录。选择另一处空目录，先按[宿主目录预检](../deployment/host-bind-storage.md)用 `cpamp-launcher storage-check --require-empty` 验证文件系统（此时不初始化存储身份）。离线解开已验证的完整 `/data` 归档，保留原数字 UID/GID、权限和 `.cpamp-storage-id`。将 `CPAMP_DATA_DIR` 改为恢复目录；如已固定存储身份，启动前用 `storage-check --expect-storage-id` 核对备份中的 `CPAMP_STORAGE_ID`。使用保留的镜像摘要、Compose 配置与环境文件启动，执行与命名卷恢复相同的登录、CPA、历史及 Gateway 验证。不要让原实例与恢复实例同时处理同一 CPA 队列。
+
 ## Manager 离线快照（`manager-data-snapshot`）的边界
 
 `manager-data-snapshot` 在停止服务后为数据库、WAL/SHM、rollback journal 和 `data.key` 创建带完整性清单的快照；**不包含 `usage.sqlite.manager.lock`、`usage-archives/`、自定义配置、`/data/runtime`、`/data/runtime-secret` 或外部 CPA**，不能替代全量备份。Fresh 的非空 `usage.sqlite.manager.lock` 保存与数据库身份绑定的准入凭据，不能删除、清空或用其他安装的文件替代；仅在新目录恢复 Manager 快照不足以恢复 Fresh 实例。整实例恢复请使用上文同次全卷归档，以一并恢复该凭据、归档分片及 Runtime 状态。下面的命令只用于保留原实例其他状态的离线数据库快照；在原生 v2 包根目录执行（快照目录必须尚不存在）：
 
 ```bash
-sudo ./bin/cpa-manager-plus manager-data-snapshot create \
+sudo ./bin/cpamp manager-data-snapshot create \
   --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" \
   --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
@@ -113,12 +120,12 @@ sudo ./bin/cpa-manager-plus manager-data-snapshot create \
 只有需要恢复时才运行：
 
 ```bash
-sudo ./bin/cpa-manager-plus manager-data-snapshot restore \
+sudo ./bin/cpamp manager-data-snapshot restore \
   --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" \
   --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-锁被占用时命令拒绝，先停止实际服务。Docker 可在 `docker compose stop` 后使用同一 Compose 的 `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpa-manager-plus cpa-manager-plus manager-data-snapshot ...`（确保宿主机挂载目录对 UID `10002` 可写），指定 `/data/usage.sqlite`、`/data/data.key` 和尚不存在的快照子目录。Native 完整备份/恢复还要包括同次的 `data/runtime/` 及 `run/` 中的 secret，保留属主/权限。
+锁被占用时命令拒绝，先停止实际服务。Docker 可在 `docker compose stop` 后使用同一 Compose 的 `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpamp cpamp manager-data-snapshot ...`（确保宿主机挂载目录对 UID `10002` 可写），指定 `/data/usage.sqlite`、`/data/data.key` 和尚不存在的快照子目录。Native 完整备份/恢复还要包括同次的 `data/runtime/` 及 `run/` 中的 secret，保留属主/权限。
 
 External 的 CPA 配置、OAuth 凭证及进程由操作者独立备份/恢复；Manager 快照不会备份远端主机。只保留配置的导出也不是 v2 完整升级路径。
 
@@ -130,16 +137,16 @@ External 的 CPA 配置、OAuth 凭证及进程由操作者独立备份/恢复�
 
 ```bash
 docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpa-manager-plus \
-  cpa-manager-plus restore-pre-migrate --latest --db-path /data/usage.sqlite \
+docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
+  cpamp restore-pre-migrate --latest --db-path /data/usage.sqlite \
   --data-key-path /data/data.key --confirm
 ```
 
 Linux `amd64` 原生包在停止 `systemd` 服务后执行（如需指定特定快照目录，将 `--latest` 替换为 `--snapshot-dir <绝对路径>`）：
 
 ```bash
-sudo systemctl stop cpa-manager-plus.service
-sudo ./bin/cpa-manager-plus restore-pre-migrate --latest \
+sudo systemctl stop cpamp.service
+sudo ./bin/cpamp restore-pre-migrate --latest \
   --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm
 ```
 

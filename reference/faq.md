@@ -1,6 +1,6 @@
 # 常见问题
 
-CPA Manager Plus 的完整监控和分析能力来自 Manager Server。旧 CPA-Manager 通过 External Usage Service 接入用量服务的工作流不适用于 Plus。
+CPAMP 通过 Manager Server 提供完整监控和分析能力，不支持旧 CPA-Manager 通过 External Usage Service 接入用量服务的工作流。
 
 CPAMP 的统计和监控能力来自 Manager Server，浏览器入口按版本区分：
 
@@ -92,7 +92,7 @@ Linux 宿主机 CPA + Docker CPAMP 需要加 `--add-host=host.docker.internal:ho
 
 Docker 容器里的 `127.0.0.1` 指容器自身。
 
-如果 CPA 跑在 Linux 宿主机，CPAMP（1.x Stable）跑在 Docker（v2 Beta 请改用不可变版本/摘要标签如 `seakee/cpa-manager-plus:2.0.0-beta.1-full@sha256:...` 与单一 `/data` 卷 `cpamp-data:/data`）：
+如果 CPA 跑在 Linux 宿主机且使用 **1.x Stable** 的 CPAMP Docker 部署，可用下方示例。v2 应按 [v2 单镜像部署](../deployment/docker.md)配置 External 模式，不要只改下方示例的镜像标签：
 
 ```bash
 docker run -d \
@@ -136,7 +136,7 @@ wget -qO- http://host.docker.internal:8317/healthz
 
 先停止 Manager Server 并备份数据目录，然后按 [重置管理员密钥](../operations/reset-admin-key.md) 执行。
 
-### 启动或导入提示 CPA 连接记录冲突怎么办？
+### 启动或导入提示 CPA 连接记录冲突怎么办（1.x Stable）？
 
 该提示表示连接解析器无法从 SQLite 中的历史记录安全得出唯一连接，通常是没有完整 authority 的 partial 记录彼此冲突。完整的 `manager_config_v1` 始终优先；它与过期的旧 `setup` 不一致时会保留 manager 并 canonicalize setup，不需要修复；完整且兼容的旧 setup 也可以补全 partial manager。若确实收到无法解析的冲突错误，先停止 Manager Server，确认正确的 CPA URL 与 CPA Management Key，然后显式修复：
 
@@ -338,7 +338,7 @@ v2 Beta：在安装未完成或旧 Managed 实例尚未完成一次性推理前�
 
 ### Docker 重建后数据没了
 
-通常是 `/data` 没挂载，或 Plus 启动到了新的空 volume。
+通常是 `/data` 没挂载，或 CPAMP 启动时使用了错误的空目录或卷。
 
 正确（1.x Stable 示例；v2 Beta 单镜像使用 `-v cpamp-data:/data`）：
 
@@ -352,7 +352,7 @@ v2 Beta：在安装未完成或旧 Managed 实例尚未完成一次性推理前�
 docker run seakee/cpa-manager-plus:latest
 ```
 
-生产与 v2 Beta 部署不要使用 `:latest`、`:full`、`:slim` 等浮动标签；v2 Beta 须固定为不可变版本/摘要引用（例如 `seakee/cpa-manager-plus:2.0.0-beta.1-full@sha256:...`，或 `slim` 对应的 `2.0.0-beta.1@sha256:...`），并始终挂载单一持久化卷 `cpamp-data:/data`。
+v2 Beta 应使用固定版本和摘要（例如 `seakee/cpamp:2.0.0-beta.1-full@sha256:...`），而不是 `:latest`、`:full`、`:slim` 等浮动标签。默认将持久化卷 `cpamp-data` 挂载到 `/data`，也可选择[宿主目录存储](../deployment/host-bind-storage.md)。
 
 区分版本与旧项目的 volume 命名：
 
@@ -362,7 +362,7 @@ CPAMP 1.x Stable 示例 volume: cpa-manager-plus-data
 CPAMP v2 Beta 单镜像 volume:   cpamp-data
 ```
 
-如果期望看到旧数据，应挂载旧 volume 或复制旧数据。
+要恢复同一 v2 实例，请核对实际挂载与备份，勿误用新建空卷。不要将任何 1.x 数据卷直接挂到 v2；请按[升级文档](../operations/update.md)迁移。
 
 ### 为什么备份需要 data.key？
 
@@ -402,7 +402,7 @@ v2 Beta:      https://<cpamp-host>/<control-prefix>   （安装或升级时提�
 
 ```yaml
 remote-management:
-  panel-github-repository: 'https://github.com/seakee/CPA-Manager-Plus'
+  panel-github-repository: 'https://github.com/cpamp-hq/cpamp'
 ```
 
 如果新面板仍未加载，清理 CPA 缓存的面板文件，然后重新载入或重启 CPA：

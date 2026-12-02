@@ -2,9 +2,11 @@
 
 ## v2 Beta prerelease channel and assets
 
-v2 Beta is a **Prerelease**, not Stable. `releases/latest`, automatic 1.x panel updates, and the default installer remain on **1.x Stable**. Select the matching Beta from [All Releases](https://github.com/seakee/CPA-Manager-Plus/releases) only after the maintainer actually publishes it; this page does not assert publication or authorize production migration. Do not use floating Beta tags or replace Embedded Full Web with the Beta single-file panel.
+v2 Beta is a **Prerelease**, not Stable. `releases/latest`, automatic 1.x panel updates, and the default installer remain on **1.x Stable**. Select the matching Beta from [All Releases](https://github.com/cpamp-hq/cpamp/releases) only after the maintainer actually publishes it; this page does not assert publication or authorize production migration. Do not use floating Beta tags or replace Embedded Full Web with the Beta single-file panel.
 
-Current source provides single-image `slim` / `full` build targets: `slim` acquires digest-pinned official CPA `v8.0.55` in the wizard, while `full` bundles the same CPA. These are build capabilities, **not proof of published single-image releases, rolling tags, or multi-architecture availability**. Choose local tags such as `cpa-manager-plus:full-local` / `slim-local` when building from source instead of overwriting local 1.x `:latest`. The source `docker-compose.yml` is not a downloadable release asset; see [v2 Docker Installation](../deployment/docker.md) for deployment examples.
+The primary v2 repositories are `seakee/cpamp` (Docker Hub) and `ghcr.io/cpamp-hq/cpamp` (GHCR). During the dual-track Beta transition, the old Docker Hub repository `seakee/cpa-manager-plus` receives identical-digest aliases at publication for `2.0.0-beta.1`, `2.0.0-beta.1-full`, `beta`, and `beta-full`. **These do not overwrite 1.x `seakee/cpa-manager-plus:latest` or `:1.14`.** The 1.x GHCR repository remains `ghcr.io/seakee/cpa-manager-plus`. Deploy from a primary repository using a fixed version and digest, not a rolling alias.
+
+Current source provides single-image `slim` / `full` build targets: `slim` acquires digest-pinned official CPA `v8.0.55` in the wizard, while `full` bundles the same CPA. These are build capabilities, **not proof of published single-image releases, rolling tags, or multi-architecture availability**. Choose local tags such as `cpamp:full-local` / `slim-local` when building from source instead of overwriting local 1.x `:latest`. The source `docker-compose.yml` is not a downloadable release asset; see [v2 Docker Installation](../deployment/docker.md) for deployment examples.
 
 Current release workflows permit only explicitly opted-in v2 **`DRY_RUN=true`** rehearsals by default; live publication and channel-index writes remain behind a maintainer gate. `update-contract.mjs` pins the target platform to **`linux/amd64`** and unifies single-image Docker roles onto prefixless `<semver>` (`slim`, such as `2.0.0-beta.1`) and `<semver>-full` (`full`, such as `2.0.0-beta.1-full`), strictly preserving 1.x `:latest`, `:preview`, `:1`, and `:1.x` tags. Before installing, verify that the Release's `@sha256` image digests, platform, and Compose template match.
 
@@ -12,7 +14,7 @@ The v2 Beta release bundle defines the following assets:
 
 | File | Purpose |
 | --- | --- |
-| `cpa-manager-plus-native-v2_<tag>_linux_amd64.tar.gz` | linux/amd64 Native; `<tag>` includes its `v` prefix; no v2 macOS, Windows, or linux/arm64 native packages |
+| `cpamp-native-v2_<tag>_linux_amd64.tar.gz` | linux/amd64 Native; `<tag>` includes its `v` prefix; no v2 macOS, Windows, or linux/arm64 native packages |
 | `cpamp-slot_<tag>_linux_amd64.tar.gz` | Offline Ed25519-signed control-plane slot archive (emitted from `v2.0.0-beta.1` when the signing key is configured and required from `v2.0.0-beta.2` onward; contains `slot-manifest.json` and `slot-manifest.json.sig` verified by `cpamp-launcher` against embedded root key `cpamp-root-2026-01`) |
 | `management.html` | Independent CPA lightweight panel, not Embedded Full Web |
 | `docker-compose.v2-embedded.yml` | Generated single-image Embedded Compose template, not the repository's source `docker-compose.yml` |
@@ -22,12 +24,12 @@ The v2 Beta release bundle defines the following assets:
 
 The v2 Beta `release-info.json` contract uses `schema_version: 2`, `minimum_direct_upgrade_version: v1.14.10`, and `minimum_cpa_version: v8.0.55`. Update discovery is physically split across two channel indexes: 1.x exclusively uses `update-index.json` (`schema_version: 1`) and `stable-version.txt`, while v2 publishes to **`update-index-v2.json`** (`schema_version: 2`, carrying a monotonic `revision`, `channels.beta`, and `release_info_sha256`). See [Native Deployment](../deployment/native.md) and [Lightweight Panel](../deployment/cpa-panel.md) for Native and Stable/Beta panel download details.
 
-**Strict isolation between 1.x and v2 in-app updates:** 1.x instances read `update-index.json` only and never display or install v2 Beta releases even on the `beta` channel; migrating from 1.x requires [Offline Preflight, Copy-In, and Reconciliation](../operations/update.md). Running v2 instances read `update-index-v2.json` and ship from `v2.0.0-beta.1` onward with built-in one-click Ed25519-verified slot updates, 60-second Trial Watchdog rollback, and `:full` bundled CPA baseline adoption alongside variant-matched `@sha256` Docker commands and `cpa-manager-plusctl upgrade` guidance (see [Updating an existing v2 installation](../operations/update.md#updating-an-existing-v2-installation-signed-slot-self-updates-manual-upgrades-and-cpa-baselines)).
+**Strict isolation between 1.x and v2 in-app updates:** 1.x instances read `update-index.json` only and never display or install v2 Beta releases even on the `beta` channel; migrating from 1.x requires [Offline Preflight, Copy-In, and Reconciliation](../operations/update.md). Running v2 instances read `update-index-v2.json` and ship from `v2.0.0-beta.1` onward with built-in one-click Ed25519-verified slot updates, 60-second Trial Watchdog rollback, and `:full` bundled CPA baseline adoption alongside variant-matched `@sha256` Docker commands and `cpampctl upgrade` guidance (see [Updating an existing v2 installation](../operations/update.md#updating-an-existing-v2-installation-signed-slot-self-updates-manual-upgrades-and-cpa-baselines)).
 
 ### Current source changes (unreleased)
 
 - Fresh installation and upgrade completion screens can copy access details without keys, and read-only [`access show`](../deployment/docker.md#recover-a-forgotten-access-prefix) recovers a forgotten prefix without rerunning migration.
-- Single-image `update-index-v2.json` channel isolation, signed-slot `unix.Exec` self-updates with 60-second watchdog rollback, SQLite `upgrade_schema_meta` downgrade fences and `restore-pre-migrate`, `seed-lineage.json` verification, bundled CPA `adopt-baseline`, and atomic `cpa-manager-plusctl upgrade` are merged on `v2`.
+- Single-image `update-index-v2.json` channel isolation, signed-slot `unix.Exec` self-updates with 60-second watchdog rollback, SQLite `upgrade_schema_meta` downgrade fences and `restore-pre-migrate`, `seed-lineage.json` verification, bundled CPA `adopt-baseline`, and atomic `cpampctl upgrade` are merged on `v2`.
 
 ## Current licensing and inspectable files
 
@@ -48,21 +50,21 @@ The v2 Beta `release-info.json` contract uses `schema_version: 2`, `minimum_dire
 
 Single-image (`role: "cpamp"`) `<component>` directories are `manager`, `web`, `ingress`, `runtime-supervisor`, `base-image` (Alpine), and `glibc-runtime` (Debian `libc6`/`libgcc-s1`/`gcc-12-base` runtime libraries required by the official CPA binary). Go/Web collect original texts. Alpine base-image coverage is installed APK license metadata and available packaged notices; `glibc-runtime` uses the corresponding Debian copyright files. `VERIFIED_LICENSE_COLLECTION` is not legal approval and does not turn metadata-only coverage into complete original-text coverage.
 
-Inspect from the running single-image `docker-compose.yml` directory (public build data, not runtime secrets):
+Use the running instance’s Compose project, including its original Compose files, env file, and overrides if using bind storage. These commands print public build data, not runtime secrets:
 
 ```bash
-docker compose exec -T cpa-manager-plus \
+docker compose exec -T cpamp \
   cat /usr/local/share/licenses/cpamp/LICENSE
 # full variant only (bundled CPA license):
-docker compose exec -T cpa-manager-plus \
+docker compose exec -T cpamp \
   cat /usr/local/share/licenses/cli-proxy-api/LICENSE
-docker compose exec -T cpa-manager-plus \
+docker compose exec -T cpamp \
   cat /usr/local/share/cpamp/runtime/cpa-artifact.json
-docker compose exec -T cpa-manager-plus \
+docker compose exec -T cpamp \
   cat /usr/local/share/cpamp/release/third-party-inventory.txt
-docker compose exec -T cpa-manager-plus \
+docker compose exec -T cpamp \
   cat /usr/local/share/licenses/manager/inventory.json
-docker compose exec -T cpa-manager-plus \
+docker compose exec -T cpamp \
   cat /usr/local/share/cpamp/provenance.json
 ```
 
@@ -86,7 +88,7 @@ The Native package carries CPAMP's root `LICENSE` (and `share/licenses/cpamp/LIC
 
 ## Related operations
 
-- Migration from 1.x (compatible `v1.14.x` sources) and rollback: [Upgrade CPA Manager Plus](../operations/update.md)
+- Migration from 1.x (compatible `v1.14.x` sources) and rollback: [Upgrade CPAMP](../operations/update.md)
 - Full offline `/data` volume backup and restore: [Backup and Restore](../operations/backup.md)
 - Replace a forgotten administrator credential: [Reset Admin Key](../operations/reset-admin-key.md)
 - CPA lightweight panel cache clearing and manual Beta placement: [Updates and Cache](../deployment/cpa-panel.md#updates-and-cache)

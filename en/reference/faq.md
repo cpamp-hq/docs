@@ -1,6 +1,6 @@
 # FAQ
 
-CPA Manager Plus provides full monitoring and analytics through Manager Server. The old CPA-Manager workflow that attached an External Usage Service is not supported in Plus.
+CPAMP provides full monitoring and analytics through Manager Server. It does not support the old CPA-Manager workflow that attached an External Usage Service.
 
 The CPAMP analytics browser entry depends on the version:
 
@@ -92,7 +92,7 @@ Linux host CPA + Docker CPAMP needs `--add-host=host.docker.internal:host-gatewa
 
 Inside a Docker container, `127.0.0.1` means the container itself.
 
-If CPA runs on a Linux host and CPAMP (1.x Stable) runs in Docker (for v2 Beta, use an immutable version/digest-pinned image such as `seakee/cpa-manager-plus:2.0.0-beta.1-full@sha256:...` with the single `cpamp-data:/data` volume):
+For **1.x Stable** CPAMP in Docker with CPA on the Linux host, use the example below. For v2, follow the [single-image deployment guide](../deployment/docker.md) and configure External mode instead of swapping the image tag in this example:
 
 ```bash
 docker run -d \
@@ -136,7 +136,7 @@ Do not mix these keys. CPA connections saved through setup or the panel are encr
 
 Stop Manager Server, back up the data directory, then follow [Reset Admin Key](../operations/reset-admin-key.md).
 
-### Startup or import reports conflicting CPA connection records
+### Startup or import reports conflicting CPA connection records (1.x Stable)
 
 The message means the connection resolver cannot safely derive one connection from the historical SQLite rows, usually because partial records without a complete authority conflict. A complete `manager_config_v1` always wins; if it differs from stale legacy `setup`, Manager keeps the manager connection and canonicalizes setup without repair. A complete compatible legacy setup can also complete a partial manager row. If the resolver reports an unresolvable conflict, stop Manager Server, confirm the correct CPA URL and CPA Management Key, then repair explicitly:
 
@@ -204,7 +204,7 @@ CPA URL
 CPA Management Key
 ```
 
-Do not look for the old "External Usage Service" setting in Plus.
+CPAMP does not use the old External Usage Service setting.
 
 ### What if the monitoring page is empty?
 
@@ -338,7 +338,7 @@ Do not create a duplicate key or send a blind `PUT`. In v2, a key is verified ac
 
 ### Docker rebuild lost data
 
-Most likely `/data` was not mounted, or Plus started with a new empty volume.
+Most likely `/data` was not mounted, or CPAMP started with the wrong empty volume or directory.
 
 Correct (1.x Stable example; v2 Beta single-image uses `-v cpamp-data:/data`):
 
@@ -352,7 +352,7 @@ Wrong (missing `/data` mount and using the floating `:latest` tag):
 docker run seakee/cpa-manager-plus:latest
 ```
 
-Do not use floating tags such as `:latest`, `:full`, or `:slim` in production or v2 Beta deployments; v2 Beta requires immutable version/digest-pinned references (such as `seakee/cpa-manager-plus:2.0.0-beta.1-full@sha256:...`, or `2.0.0-beta.1@sha256:...` for `slim`) with the single persistent `cpamp-data:/data` volume.
+Use a version- and digest-pinned image for v2 Beta (for example, `seakee/cpamp:2.0.0-beta.1-full@sha256:...`), not floating tags like `:latest`, `:full`, or `:slim`. Mount the default persistent `cpamp-data` volume at `/data`, or opt in to [host bind storage](../deployment/host-bind-storage.md).
 
 Watch volume names across versions and legacy migrations:
 
@@ -362,7 +362,7 @@ old CPA-Manager volume:   cpa-manager-data
 v2 Beta single-image:     cpamp-data
 ```
 
-If you expect old data, mount the old volume or copy the old data.
+To recover the same v2 instance, verify its actual mount and backup rather than creating another empty volume. Never mount a 1.x data volume directly into v2; follow the [upgrade guide](../operations/update.md).
 
 ### Why do backups need data.key?
 
@@ -402,7 +402,7 @@ Check that CPA configuration points at this project:
 
 ```yaml
 remote-management:
-  panel-github-repository: 'https://github.com/seakee/CPA-Manager-Plus'
+  panel-github-repository: 'https://github.com/cpamp-hq/cpamp'
 ```
 
 If the new panel still does not load, clear CPA's cached panel file and reload or restart CPA:

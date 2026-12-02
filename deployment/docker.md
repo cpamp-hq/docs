@@ -6,9 +6,11 @@
 本节面向 v2 单镜像部署。下文原有的 1.x 单服务或独立 CPA Compose 示例仍属 **1.x 稳定线**说明；`bin/install-cpamp.sh` 默认也仍安装 1.x。切勿把 1.x 数据卷直接挂进 v2：从 1.x 升级默认运行与所选 v2 版本同版的 `bin/upgrade-cpamp-v2.sh`，再在浏览器完成升级向导，见[升级与回滚](../operations/update.md)。
 :::
 
+镜像使用 `seakee/cpamp` 或 `ghcr.io/cpamp-hq/cpamp`，生产部署请固定已发布镜像的摘要。旧 Docker Hub 仓库上的 Beta 过渡别名不会覆盖 1.x `:latest`，见[发布与镜像通道](../reference/releases.md)。
+
 ### 镜像构建目标：`full` 与 `slim`
 
-根 `Dockerfile` 提供两个构建目标（共享完全一致的 `cpamp-launcher`、`cpamp-runtime-supervisor`、`cpa-manager-plus` 与 `cpamp-ingress` 二进制）：
+根 `Dockerfile` 提供两个构建目标（共享完全一致的 `cpamp-launcher`、`cpamp-runtime-supervisor`、`cpamp` 与 `cpamp-ingress` 二进制）：
 
 | 构建目标 | 内置组件 | 当前支持范围 |
 | --- | --- | --- |
@@ -25,14 +27,14 @@ v2 在单个容器内由 `cpamp-launcher` 统一拉起并监管 `Runtime Supervi
 docker build --target full \
   --build-arg VERSION=dev \
   --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" \
-  -t cpa-manager-plus:full-local .
+  -t cpamp:full-local .
 docker run -d \
-  --name cpa-manager-plus \
+  --name cpamp \
   -p 18317:18317 \
   -v cpamp-data:/data \
   --stop-timeout 150 \
   -e CPAMP_PUBLIC_ORIGIN='https://cpamp.example.com' \
-  cpa-manager-plus:full-local
+  cpamp:full-local
 ```
 
 **方式二：`docker compose`**
@@ -45,19 +47,23 @@ docker compose config
 docker compose up -d --build
 ```
 
-请保持单容器拓扑边界：不要挂载 Docker socket、启用 `privileged`、使用 `network_mode: host` 或将内部回环端口发布到宿主机；禁止使用 `--pid=host`、`--pid=container:...`、`--init` 或在 Compose 中配置 `pid:` / `init: true`，且不要对 `/proc` 挂载 `hidepid`（`cpamp-launcher` 必须作为独立容器 PID 命名空间的 PID 1 运行并拥有未过滤的 `/proc` 视图，且容器内 UID `10001` 专供受管 CPA 进程使用）。备份与恢复只需完整保留 `/data` 命名卷，详见[备份与恢复](../operations/backup.md)。可通过 `CPAMP_DRAIN_TIMEOUT`（默认 `90s`）调整停机排空超时，并必须满足 `--stop-timeout` / `stop_grace_period >= CPAMP_DRAIN_TIMEOUT + 60s`（默认 `150s`）。
+请保持单容器拓扑边界：不要挂载 Docker socket、启用 `privileged`、使用 `network_mode: host` 或将内部回环端口发布到宿主机；禁止使用 `--pid=host`、`--pid=container:...`、`--init` 或在 Compose 中配置 `pid:` / `init: true`，且不要对 `/proc` 挂载 `hidepid`（`cpamp-launcher` 必须作为独立容器 PID 命名空间的 PID 1 运行并拥有未过滤的 `/proc` 视图，且容器内 UID `10001` 专供受管 CPA 进程使用）。备份时应完整保留 `/data` 挂载中的数据，详见[备份与恢复](../operations/backup.md)。可通过 `CPAMP_DRAIN_TIMEOUT`（默认 `90s`）调整停机排空超时，并必须满足 `--stop-timeout` / `stop_grace_period >= CPAMP_DRAIN_TIMEOUT + 60s`（默认 `150s`）。
+
+命名卷 `cpamp-data` 是默认存储。若需要在 Docker 宿主机上直接管理目录，请使用可选的 [Docker 宿主目录存储](./host-bind-storage.md)；后续命令都必须沿用该实例的 Compose 文件、项目与环境文件。
+
+`/health` 在 v2 返回的 `service` 为 `"cpamp"`。健康探测不能代替下文的初始化和路由验证。
 
 ### 初始化与认领
 
 配置实际外部访问 Origin。**生产或跨网访问应配置受控 TLS 反向代理并使用 `https://` Origin**（如 `https://cpamp.example.com`，请替换为你的真实域名并先配好反代与证书）；明文 `http://` 仅适用于本机或受控隔离测试网，切勿在不可信网络明文传输 Handoff、Admin Key 或 Client Key。若宿主机映射端口不同，请同步设置 `CPAMP_PUBLIC_PORT`。该地址不是 CPA 内部地址。
 
 ```bash
-docker compose exec -T -u 10002:10002 cpa-manager-plus cpa-manager-plus initialize
+docker compose exec -T -u 10002:10002 cpamp cpamp initialize
 # 若使用 docker run 启动：
-# docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus initialize
+# docker exec -u 10002:10002 cpamp cpamp initialize
 ```
 
-`initialize` 是一次性宿主授权命令，输出形如 `/.well-known/cpamp-bootstrap/ui#handoff=...`（只包含认领片段，不向 URL 或日志输出 Admin Key、Client Key 或 CPA Management Key）。将**包含 `#handoff=...` 在内的完整输出**拼到 `CPAMP_PUBLIC_ORIGIN` 后在浏览器打开；该短时认领凭证不得贴入截图或日志。若需重发或恢复认领，先停写库进程，再执行 `docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpa-manager-plus cpa-manager-plus initialize`，随后重新 `up -d`；禁止删库重来。
+`initialize` 是一次性宿主授权命令，输出形如 `/.well-known/cpamp-bootstrap/ui#handoff=...`（只包含认领片段，不向 URL 或日志输出 Admin Key、Client Key 或 CPA Management Key）。将**包含 `#handoff=...` 在内的完整输出**拼到 `CPAMP_PUBLIC_ORIGIN` 后在浏览器打开；该短时认领凭证不得贴入截图或日志。若需重发或恢复认领，先停写库进程，再执行 `docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp cpamp initialize`，随后重新 `up -d`；禁止删库重来。
 
 在浏览器中先设置并保存 CPAMP Admin Key，再完成访问前缀与安装模式配置（新安装不再使用固定的 `/console` 默认值）：
 
@@ -74,7 +80,7 @@ New Managed 完成后会在完成页**一次性展示**安装生成的首把 Cli
 完成页提供 **复制接入信息（不含密钥）**。如果之后找不到地址，在 Docker 宿主机查询正在运行的 v2 容器（把 `<容器名>` 替换成实际名称）：
 
 ```bash
-docker exec -u 10002:10002 <容器名> cpa-manager-plus access show
+docker exec -u 10002:10002 <容器名> cpamp access show
 ```
 
 命令打印控制台根地址、管理 API 基址，以及 Managed 推理基址或已配置的外部 CPA 直连地址（若升级后在控制台中变更了外部 CPA 地址，命令会省略升级时的旧地址，改为输出通用的直连外部 CPA 提示 `External CPA: use the directly reachable CPA address; no local inference prefix.`，请在控制台设置中查看当前连接）。`active in Ingress` 表示私有 Ingress 路由与已提交配置一致，不代表推理后端健康；`saved; not confirmed active` 仅表示已保存，不要当作已生效地址。若未配置 `CPAMP_PUBLIC_ORIGIN`，命令会输出相对路径，也可以加 `--origin 'https://cpamp.example.com'` 指定公开 origin。
@@ -436,7 +442,7 @@ databaseMaintenance.offlineJobs
 
 ## 相比旧 CPA-Manager 的变化
 
-旧 CPA-Manager Docker 文档使用 `seakee/cpa-manager`，并描述了 CPA 面板外接 Usage Service。CPA Manager Plus 中：
+旧 CPA-Manager Docker 文档使用 `seakee/cpa-manager`，并描述了 CPA 面板外接 Usage Service。与旧项目相比，CPAMP 1.x Stable 的变化如下：
 
 - 镜像变为 `seakee/cpa-manager-plus`。
 - 容器通常命名为 `cpa-manager-plus`。

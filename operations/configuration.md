@@ -25,9 +25,15 @@ Docker 默认路径：
 ./data/data.key
 ```
 
+## v2 环境变量
+
+优先使用 `CPAMP_CONFIG`、`CPAMP_ADMIN_KEY` / `CPAMP_ADMIN_KEY_FILE`、`CPAMP_DATA_KEY` / `CPAMP_DATA_KEY_FILE` / `CPAMP_DATA_KEY_PATH`、`CPAMP_PPROF_ADDR`、`CPAMP_UPDATE_INDEX_URL` 和 `CPAMP_PREFLIGHT_TIMEOUT`。对于这些已重命名的设置，v2 优先读取 `CPAMP_*`，仅在未设置对应新变量时回退读取 `CPA_MANAGER_*`。不需要同时维护两套变量；Fresh 实例仍在浏览器向导设置管理员密钥。
+
+原生 systemd 服务从 `/opt/cpamp/cpamp.env` 读取部署环境。Docker 宿主目录模式中的 `CPAMP_DATA_DIR` 是 **Compose 宿主路径**，容器内数据路径仍为 `/data`。见[宿主目录部署](../deployment/host-bind-storage.md)。
+
 ## 管理员密钥（1.x Stable 启动环境变量）
 
-以下 `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` 及首次启动在日志生成随机密钥的行为属于 **1.x Stable** 兼容方式；**v2 Beta** 请使用宿主机命令 `cpa-manager-plus initialize` 获取 Handoff 链接，并在浏览器向导中设置管理员密钥（见[v2 Docker 部署](../deployment/docker.md)）。
+以下 `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` 及首次启动在日志生成随机密钥的行为属于 **1.x Stable** 兼容方式；**v2 Beta** 请使用宿主机命令 `cpamp initialize` 获取 Handoff 链接，并在浏览器向导中设置管理员密钥（见[v2 Docker 部署](../deployment/docker.md)）。
 
 1.x Stable 完整 Docker / 原生 Manager Server 模式使用 `cpamp_...` 管理员密钥登录。
 
@@ -44,7 +50,7 @@ Docker 默认路径：
 
 CPA Management Key 用于访问 CPA 管理接口。
 
-下文关于 `install-cpamp.sh` 一次性导入 `CPA_UPSTREAM_URL` / `CPA_MANAGEMENT_KEY` 及手动环境变量兼容方式的说明适用于 **1.x Stable**；**v2 Beta** 通过 `cpa-manager-plus initialize` Handoff 在浏览器完成 New Managed、Adopt 或 External CPA 连接配置（从 1.x 迁移请见[更新与升级](./update.md)）。
+下文关于 `install-cpamp.sh` 一次性导入 `CPA_UPSTREAM_URL` / `CPA_MANAGEMENT_KEY` 及手动环境变量兼容方式的说明适用于 **1.x Stable**；**v2 Beta** 通过 `cpamp initialize` Handoff 在浏览器完成 New Managed、Adopt 或 External CPA 连接配置（从 1.x 迁移请见[更新与升级](./update.md)）。
 
 它的保存位置取决于配置来源：
 
