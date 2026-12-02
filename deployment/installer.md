@@ -1,22 +1,120 @@
-# 一键安装脚本
+# 脚本手动部署与升级
 
-::: warning `bin/install-cpamp.sh` 仅用于 1.x Stable，不安装或升级 v2 Beta
-仓库及 `main` 分支提供的 `bin/install-cpamp.sh` 始终解析 GitHub `releases/latest`，因此**只安装或维护 1.x Stable**（面板入口 `:18317/management.html`），不会拉取 v2 Beta 预发布，也不能用于把 1.x 数据迁移到 v2。
+::: warning `bin/install-cpamp.sh` 仅适用于 1.x Stable
+原有的 `bin/install-cpamp.sh` 一键脚本只面向 **1.x Stable**（管理页面为 `:18317/management.html`），**不会**安装 v2 Beta，也**不能**把 1.x 数据迁移到 v2。如果你仍需维护 1.x 生产环境，请跳到文末的[1.x（升级前）](#_1-x-升级前)。
 :::
 
-## v2 Beta 安装与迁移入口
+v2 Beta 不需要整仓 `git clone`，即可直接通过版本锁定的单文件脚本或发行包完成全新安装、宿主机目录准备与 1.x → v2 受控升级。如果你想把整个过程交给 Claude Code、Codex、OpenClaw 或 Cursor 等 AI Agent 执行，请直接查看 [AI Agent 部署与升级指南](./agent-playbook.md)。
 
-在 `next`（v2 Beta）中，请按目标形态选择对应方式，不要运行 `install-cpamp.sh`：
+## v2 可用脚本与安装入口一览
 
-| 目标场景 | v2 Beta 正确方式 |
-| --- | --- |
-| **全新安装（Docker 推荐）** | 使用单一镜像 `seakee/cpamp` 并按 `<tag>@sha256:<digest>` 固定摘要（`slim` 标签如 `2.0.0-beta.1` 在向导中从 CDN / GitHub Release 或本地上传获取 CPA，`full` 标签如 `2.0.0-beta.1-full` 内置 CPA；v2 镜像标签不带 `v` 前缀），通过 `initialize` Handoff 在浏览器完成安装并设定控制/推理前缀（默认预填独立 16 位随机前缀而不再固定 `/console`；`:18317/management.html` 在 v2 返回 404）。见 [v2 Docker 安装](./docker.md)。 |
-| **无 Docker 的 Linux x86_64 主机** | 使用 `cpamp-native-v2_<ver>_linux_amd64.tar.gz` 原生归档（不提供 v2 的 macOS、Windows 或 `linux/arm64` 原生包）。见 [原生包部署](./native.md)。 |
-| **仅在现有 CPA 上试用轻量面板** | 从已发布的 v2 Beta 预发布手动下载单文件 `management.html` 并关闭自动更新。见 [CPAMP 轻量面板](./cpa-panel.md#在-cpa-上试用-v2-beta-面板)。 |
-| **从已有 1.x 升级到 v2 Beta** | 先将 1.x 实例升级到受支持的 **`v1.14.x`**（推荐从 `v1.14.10` 起步，须由离线预检校验实际物理 schema 与语义 profile 后放行，而非仅限精确的 `v1.14.10` 字串）；v2 仅支持 **CPA v8**（拒绝 `< 8` 且不承诺未来主版本：Embedded 固定 **`v8.0.55`**，External 要求 CPA v8 且最低 **`v8.0.55`** 并通过真实资格检查，Managed 升级来源在停机执行 `cpa-import` 前也须先在 1.x 栈内升级到 CPA v8），再为 v2 挂载全新空 `/data` 卷并将原 1.x 卷只读挂到 `/legacy:ro`，执行离线预检、copy-in 与四域对账。见 [升级与回滚](../operations/update.md)。 |
+| 目标场景 | 使用的脚本 / 文件 | 是否需要整仓 | 说明与详细文档 |
+| --- | --- | --- | --- |
+| 全新单容器部署（`full`，推荐） | `docker-compose.v2-embedded.yml` | 否（Release 资产） | 内置固定 CPA `v8.0.55` 且锁定镜像摘要，见 [Docker 部署](./docker.md) |
+| 宿主机单目录 Bind 存储（Linux） | `bin/cpamp-docker-storage.sh` + `docker-compose.bind.yml` | 否（2 个单文件） | 支持 `prepare` 目录预检与 `migrate` 无损卷迁移，见 [宿主机单目录存储](./host-bind-storage.md) |
+| 1.x Docker → v2 受控升级与回滚 | `bin/upgrade-cpamp-v2.sh` | 否（单文件自包含） | 自动发现 1.x、离线备份、对账与可选 `--handoff-compose`，见 [更新 CPAMP](../operations/update.md) |
+| `linux/amd64` Linux 原生部署 | 发行包内 `cpampctl` + `cpamp.service` | 否（Release 压缩包） | 附 `checksums.txt` SHA-256 校验，见 [原生包部署](./native.md) |
 
-v2 Beta 无论全新安装还是从 1.x 离线升级完成后，均打开安装/升级时提交的**控制入口前缀**（此前已提交 `/console` 的旧实例继续保留 `/console`），不再提供 `/management.html` 或根路径 `/` 控制台。Ingress 路由隔离与故障关闭规则见 [运行模型](../guide/runtime-model.md)。单镜像标签是部署示例，不代表当前发布脚本已完成发布；实际可用资产及平台限制见 [发布资产与门禁](../reference/releases.md)。
+::: tip 生产与安全原则
+所有脚本链接均锁定到具体发布 tag（如 `v2.0.0-beta.1`）。运行任何从网络下载的脚本前，请先下载到本地审阅，再执行 `bash ...`；不要直接 `curl | bash`。
+:::
+
+## 方式一：单容器快速部署（`docker-compose.v2-embedded.yml`）
+
+适合全新部署、希望一步到位启用内置 CPA `v8.0.55` 的环境（`CPAMP_PUBLIC_ORIGIN` 替换为浏览器实际访问地址；仅本机测试可省略）：
+
+```bash
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+
+CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
+  docker compose -f docker-compose.v2-embedded.yml up -d
+
+# 生成一次性浏览器初始化链接
+docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp initialize
+```
+
+> `docker-compose.v2-embedded.yml` 已直接固定 `full` 镜像摘要，不会读取 `CPAMP_IMAGE`。如需使用 `slim` 镜像（`seakee/cpamp:2.0.0-beta.1`）对接外部 CPA v8（`>= v8.0.55`），请改用 [Docker 部署](./docker.md) 或下方方式二。
+
+## 方式二：宿主机单目录 Bind 存储脚本（`cpamp-docker-storage.sh`）
+
+适合希望将数据库、密钥、配置与日志集中存放在宿主机单个本地 Linux 目录（`ext4` / `xfs` / `btrfs` / `zfs`）的场景。无需克隆仓库，直接下载两个锁定 tag 的文件并审阅后运行：
+
+```bash
+# 1. 下载脚本与 Bind Compose 文件（审阅后再执行）
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/cpamp-docker-storage.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/docker-compose.bind.yml
+
+# 2. 创建并预检宿主机目录，同时写入 .env.bind（Beta 必须显式指定固定版本镜像）
+bash cpamp-docker-storage.sh prepare \
+  --image seakee/cpamp:2.0.0-beta.1-full \
+  --pull \
+  --data-dir /srv/cpamp/data \
+  --create \
+  --env-file .env.bind
+
+# 3. 启动并初始化
+CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
+  docker compose -f docker-compose.bind.yml --env-file .env.bind up -d
+docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp initialize
+```
+
+若要把已有 v2 Docker 命名卷迁到宿主机目录，可使用同一脚本的 `migrate` 子命令（详见 [宿主机单目录存储](./host-bind-storage.md)）。
+
+## 方式三：1.x Docker → v2 受控升级脚本（`upgrade-cpamp-v2.sh`）
+
+`bin/upgrade-cpamp-v2.sh` 是自包含单文件脚本（已内置 `docker-compose.bind.yml` 模板）。升级前请确认 1.x 来源为受支持的 `v1.14.x`、CPA 已为 v8（`>= v8.0.55`），并按 [备份与恢复](../operations/backup.md) 做好 `data.key`、SQLite（含 `-wal` / `-shm`）与 `usage-archives/` 的离线备份。
+
+```bash
+# 1. 下载并审阅版本锁定的单文件升级脚本
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh
+
+# 2. 首次运行不带 --confirm，先核对脚本打印的停机与备份计划（如使用命名卷，省略 mkdir 与 --target-data-dir）
+mkdir -p /var/lib/cpamp-v2-data
+bash upgrade-cpamp-v2.sh \
+  --image seakee/cpamp:2.0.0-beta.1-full \
+  --public-origin https://cpamp.example.com \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --target-data-dir /var/lib/cpamp-v2-data
+```
+
+脚本准备完成后，打开终端输出的 Upgrade UI 地址（`/.well-known/cpamp-bootstrap/ui`），使用原 1.x Manager 管理员密钥登录完成对账、CPA 导入与激活。激活完成后，如需将 `--target-data-dir` 实例移交 Docker Compose 长期管理，再**单独**执行：
+
+```bash
+# 3. 可选：浏览器激活完成后移交 Docker Compose 管理
+bash upgrade-cpamp-v2.sh \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --handoff-compose
+
+# 如需退回原有 1.x 容器，随时显式执行回滚（v2 新增数据不会回写 1.x）
+bash upgrade-cpamp-v2.sh \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --rollback
+```
+
+完整参数与边界条件请参考 [更新 CPAMP](../operations/update.md)。
+
+## 方式四：Linux 原生安装包（`cpampctl`）
+
+适用于 `linux/amd64` Linux 主机（带 systemd）：
+
+```bash
+# 1. 下载发行包与校验文件并验证 SHA-256
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
+sha256sum -c checksums.txt --ignore-missing
+
+# 2. 解压并通过 cpampctl 注册 systemd 服务
+sudo mkdir -p /opt/cpamp
+sudo tar -xzf cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
+sudo /opt/cpamp/cpampctl install --home /opt/cpamp
+sudo systemctl start cpamp.service
+
+# 3. 生成一次性初始化链接（如需外部域名访问，先在 /opt/cpamp/cpamp.env 中设置 CPAMP_PUBLIC_ORIGIN 并重启服务）
+sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
+```
+
+完整配置与日常运维请参考 [原生包部署](./native.md)。
 
 ## 1.x（升级前）
 
-如果你正在部署 1.x Stable，或在迁移到 v2 前需要先用一键安装器将旧版 1.x 升到受支持的 `v1.14.x`（推荐 `v1.14.10`），请参阅 1.x 稳定版文档中的完整脚本参数与交互说明：[一键安装脚本（1.x Stable）](https://cpamp-docs.seakee.dev/deployment/installer.html)。
+如果你仍在维护 **1.x Stable** 生产环境，或准备先把早期 1.x 升级到受支持的 `v1.14.x` 基线再迁移 v2，`bin/install-cpamp.sh` 仍可按 1.x 文档照常使用。请阅读 1.x Stable 站点文档：[一键安装器（1.x Stable）](https://cpamp-docs.seakee.dev/deployment/installer.html)。

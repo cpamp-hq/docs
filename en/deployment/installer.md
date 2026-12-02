@@ -1,22 +1,120 @@
-# One-click installer
+# Script Deployment and Upgrade
 
-::: warning `bin/install-cpamp.sh` Is 1.x Stable Only — Not For v2 Beta
-`bin/install-cpamp.sh` resolves GitHub `releases/latest` and therefore **installs or maintains 1.x Stable only** (`:18317/management.html`). It never selects v2 Beta prereleases and cannot migrate 1.x data to v2.
+::: warning `bin/install-cpamp.sh` is for 1.x Stable only
+The legacy `bin/install-cpamp.sh` one-click installer targets **1.x Stable** (`:18317/management.html`) only. It does **not** install v2 Beta and cannot migrate 1.x data to v2. If you are maintaining a 1.x production deployment, jump to [1.x (Before Upgrading)](#_1-x-before-upgrading) below.
 :::
 
-## v2 Beta installation and migration paths
+You do not need a full `git clone` to deploy or upgrade CPAMP v2 Beta manually. Each workflow below uses tag-pinned standalone files or official release archives. If you want an AI agent (Claude Code, Codex, OpenClaw, or Cursor) to run these steps for you safely, see the [AI Agent Deployment and Upgrade Playbook](./agent-playbook.md).
 
-For v2 Beta (`next`), choose the matching guide below instead of running `install-cpamp.sh`:
+## v2 Scripts and Entry Points at a Glance
 
-| Scenario | v2 Beta Procedure |
-| --- | --- |
-| **Fresh installation (Docker, recommended)** | Deploy the single `seakee/cpamp` image pinned via `<tag>@sha256:<digest>` (`slim` tags such as `2.0.0-beta.1` acquire CPA in the wizard from CDN / GitHub Release or a local `.tar.gz` upload, `full` tags such as `2.0.0-beta.1-full` bundle CPA; v2 image tags have no `v` prefix), then complete browser setup via the host `initialize` Handoff and configure independent random/custom access prefixes (no fixed `/console` default; `:18317/management.html` returns 404 in v2). See [v2 Docker Installation](./docker.md). |
-| **Linux x86_64 host without Docker** | Use the `cpamp-native-v2_<ver>_linux_amd64.tar.gz` archive (v2 provides no macOS, Windows, or `linux/arm64` native packages). See [Native Packages](./native.md). |
-| **Lightweight Panel only on an existing CPA** | Manually place `management.html` from a published v2 Beta prerelease with automatic panel updates disabled. See [CPAMP Lightweight Panel](./cpa-panel.md#try-the-v2-beta-panel-on-cpa). |
-| **Upgrade an existing 1.x deployment to v2 Beta** | Update the 1.x instance to a supported **`v1.14.x`** release first (starting from `v1.14.10` is recommended; admission requires the physical schema and semantic profile to pass offline preflight rather than accepting only the exact `v1.14.10` string); v2 supports **CPA v8** only (rejecting `< 8` without promising future major versions: Embedded pins **`v8.0.55`**, External requires CPA v8 at **`v8.0.55`** or newer within v8 plus actual qualification, and Managed upgrade sources must also be upgraded to CPA v8 inside the 1.x stack before stopping for `cpa-import`), then attach a fresh empty `/data` volume, mount the original 1.x volume read-only at `/legacy:ro`, and run offline preflight, copy-in, and four-domain reconciliation. See [Upgrade and Rollback](../operations/update.md). |
+| Scenario | Script / File | Full Repo Needed? | Notes & Full Guide |
+| --- | --- | --- | --- |
+| Fresh single container (`full`, recommended) | `docker-compose.v2-embedded.yml` | No (release asset) | Bundles pinned CPA `v8.0.55` with digest-pinned image; see [Docker Deployment](./docker.md) |
+| Host single-directory bind storage (Linux) | `bin/cpamp-docker-storage.sh` + `docker-compose.bind.yml` | No (2 standalone files) | Supports `prepare` validation and lossless `migrate`; see [Host Bind Storage](./host-bind-storage.md) |
+| Controlled 1.x Docker → v2 upgrade & rollback | `bin/upgrade-cpamp-v2.sh` | No (single self-contained script) | Discovers 1.x, backs up, reconciles, and optionally runs `--handoff-compose`; see [Upgrade CPAMP](../operations/update.md) |
+| `linux/amd64` Linux Native install | `cpampctl` + `cpamp.service` inside Native archive | No (release archive) | Includes `checksums.txt` SHA-256 verification; see [Native Packages](./native.md) |
 
-In v2 Beta, both Fresh installations and completed 1.x->v2 upgrades open at their committed **control prefix** (existing `/console` installs keep `/console`), and neither serves `/management.html` or `/` as a console fallback. See [Runtime Model](../guide/runtime-model.md) for Ingress isolation and fail-closed rules. Single-image tags are deployment examples, not evidence that current release scripts have published them; see [Release Assets and Gates](../reference/releases.md) for actual asset/platform limitations.
+::: tip Production & Review Practice
+All links below are pinned to an explicit release tag (such as `v2.0.0-beta.1`). Always download and review scripts locally before running `bash ...`; never pipe remote scripts straight into `curl | bash`.
+:::
 
-## 1.X (before upgrading)
+## Option 1: Single-Container Quick Deploy (`docker-compose.v2-embedded.yml`)
 
-If you are deploying 1.x Stable, or using the installer script to bring an older 1.x deployment up to a supported `v1.14.x` release (`v1.14.10` recommended) before migrating to v2, see the 1.x Stable documentation for full script options and maintenance modes: [One-Click Installer (1.x Stable)](https://cpamp-docs.seakee.dev/en/deployment/installer.html).
+Best for fresh deployments that want bundled CPA `v8.0.55` out of the box (set `CPAMP_PUBLIC_ORIGIN` to the URL your browser uses to reach CPAMP; omit it only for local loopback testing):
+
+```bash
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+
+CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
+  docker compose -f docker-compose.v2-embedded.yml up -d
+
+# Generate a one-time browser setup link
+docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp initialize
+```
+
+> `docker-compose.v2-embedded.yml` pins the `full` image digest directly and ignores `CPAMP_IMAGE`. To run the `slim` image (`seakee/cpamp:2.0.0-beta.1`) against an external CPA v8 (`>= v8.0.55`), use [Docker Deployment](./docker.md) or Option 2 below.
+
+## Option 2: Host Single-Directory Bind Storage Script (`cpamp-docker-storage.sh`)
+
+Best when you want databases, keys, configs, and logs consolidated inside a single local Linux host directory (`ext4`, `xfs`, `btrfs`, or `zfs`). Download the two tag-pinned files, review them, and run:
+
+```bash
+# 1. Download the helper script and bind Compose file (review before running)
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/cpamp-docker-storage.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/docker-compose.bind.yml
+
+# 2. Create and validate the host directory and write .env.bind (explicit Beta image required)
+bash cpamp-docker-storage.sh prepare \
+  --image seakee/cpamp:2.0.0-beta.1-full \
+  --pull \
+  --data-dir /srv/cpamp/data \
+  --create \
+  --env-file .env.bind
+
+# 3. Start and initialize
+CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
+  docker compose -f docker-compose.bind.yml --env-file .env.bind up -d
+docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp initialize
+```
+
+To migrate an existing v2 Docker named volume into a host directory without modifying the original volume, use the same script's `migrate` subcommand (see [Host Bind Storage](./host-bind-storage.md)).
+
+## Option 3: Controlled 1.x Docker → v2 Upgrade Script (`upgrade-cpamp-v2.sh`)
+
+`bin/upgrade-cpamp-v2.sh` is a single self-contained script (it embeds the canonical `docker-compose.bind.yml` template internally). Before upgrading, verify that your 1.x deployment is on a supported `v1.14.x` release, CPA is already v8 (`>= v8.0.55`), and you have an offline backup of `data.key`, SQLite (`-wal` / `-shm`), and `usage-archives/` per [Backup and Restore](../operations/backup.md).
+
+```bash
+# 1. Download and review the tag-pinned self-contained upgrade script
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh
+
+# 2. Run without --confirm first to inspect the stop/backup plan (omit mkdir and --target-data-dir for named volumes)
+mkdir -p /var/lib/cpamp-v2-data
+bash upgrade-cpamp-v2.sh \
+  --image seakee/cpamp:2.0.0-beta.1-full \
+  --public-origin https://cpamp.example.com \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --target-data-dir /var/lib/cpamp-v2-data
+```
+
+Open the printed Upgrade UI address (`/.well-known/cpamp-bootstrap/ui`) and sign in with your original 1.x Manager Admin Key to complete reconciliation, CPA import, and activation. After activation completes, if you used `--target-data-dir` and want Docker Compose to own the container long-term, run the handoff as a **separate** command:
+
+```bash
+# 3. Optional: hand off to Docker Compose after browser activation completes
+bash upgrade-cpamp-v2.sh \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --handoff-compose
+
+# Roll back explicitly to the original 1.x containers anytime (new v2 writes are not copied back)
+bash upgrade-cpamp-v2.sh \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --rollback
+```
+
+See [Upgrade CPAMP](../operations/update.md) for all flags, guardrails, and recovery details.
+
+## Option 4: Linux Native Package (`cpampctl`)
+
+For `linux/amd64` Linux hosts running systemd:
+
+```bash
+# 1. Download the Native archive and checksums, then verify SHA-256
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
+sha256sum -c checksums.txt --ignore-missing
+
+# 2. Extract and install the systemd service via cpampctl
+sudo mkdir -p /opt/cpamp
+sudo tar -xzf cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
+sudo /opt/cpamp/cpampctl install --home /opt/cpamp
+sudo systemctl start cpamp.service
+
+# 3. Generate a one-time setup link (for remote access, set CPAMP_PUBLIC_ORIGIN in /opt/cpamp/cpamp.env and restart first)
+sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
+```
+
+See [Native Packages](./native.md) for full configuration and operations guidance.
+
+## 1.x (Before Upgrading)
+
+If you are maintaining a **1.x Stable** deployment or updating an older 1.x instance to a supported `v1.14.x` baseline before upgrading to v2, `bin/install-cpamp.sh` continues to apply to 1.x Stable. See the 1.x Stable documentation: [One-Click Installer (1.x Stable)](https://cpamp-docs.seakee.dev/en/deployment/installer.html).

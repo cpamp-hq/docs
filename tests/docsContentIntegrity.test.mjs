@@ -43,6 +43,7 @@ const routeToMarkdownPath = (route) => {
 };
 
 const CHANGED_BILINGUAL_PAIRS = [
+  'deployment/agent-playbook.md',
   'deployment/cpa-panel.md',
   'deployment/docker.md',
   'deployment/host-bind-storage.md',

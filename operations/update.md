@@ -6,7 +6,7 @@
 - **支持已证明的 v1.14.x 来源**：预检同时核对 1.x 的物理 schema 与语义 profile（历史、定价、覆盖、身份等）后才放行。不是要求精确 `v1.14.10`，也不代表任意 1.x 都能直升；更早的 1.x 先在原部署内升级到受支持的 v1.14.x 并验证。来源补丁未知时保持未知，`--source-version` 只是如实声明，不会把不兼容格式变成兼容。
 - **CPA 只支持 v8 主版本**（`8.0.0` 起、含 8.x；拒绝 7.x 与 9+，也不承诺未来主版本）。`full` 镜像内置官方固定 `v8.0.55`；Managed 导入要求原 1.x 托管 CPA 已是 CPA v8（低于 v8 必须先在 1.x 栈内升级并验证再停机）；External 要求外部 CPA 已是 CPA v8 并提供 v8 配置文档。
 - **结构上不支持或无法安全归类的来源、配置与加密路径在停机前拒绝**：例如使用外部 `CPA_MANAGER_CONFIG`、外部 data-key secret 或 `config.json` 挂载的旧 Manager，无法安全归类的数据路径，嵌套来源挂载，多个不同发布端口，或 `host`/`none` 网络；拒绝时不会停止旧服务。来源数据本身的 schema/profile 由停机后的离线预检判定，不兼容时不会写入目标，原数据不变，修正后按同一 `--state-dir` 恢复或显式回滚。
-- 本页的 Docker 流程已在合成 v1.14.x 演练中验证过预检、备份、copy-in、对账、浏览器 Managed 导入、验证与激活；这属于**开发验证**，不是发布认证，也不承诺所有部署形态都受支持。
+- 本页的 Docker 升级流程面向 **v2 Beta 预发布通道**，升级前仍请先做好完整离线备份，且不要在未验证回滚方案的情况下直接操作关键生产实例。如需交给 AI Agent 执行升级，请配合 [AI Agent 部署与升级指南](../deployment/agent-playbook.md) 的安全护栏操作。
 :::
 
 默认 Docker 升级不再要求人工拼接一次性 CLI。运行与所选 v2 源码同版的 `bin/upgrade-cpamp-v2.sh`，由它完成来源发现、备份、copy-in、对账与独立目标创建，再在浏览器完成 CPA 与访问入口决策。旧的多命令 `run`/`cpa-import`/`verify`/属主修正循环只是 CLI 高级路径（见下方 Native 与 CLI 引擎），不是常规 Docker 流程。镜像的 `full`/`slim` 能力见 [v2 Docker 安装](../deployment/docker.md)。
@@ -14,7 +14,7 @@
 ### 第 1 步：准备脚本、镜像与独立状态目录
 
 1. **固定精确 v2 镜像**：`--image` 必须是实际 v2 版本的完整引用，例如 slim 的 `seakee/cpamp:2.0.0-beta.1`、full 的 `seakee/cpamp:2.0.0-beta.1-full`，或带 `@sha256:<digest>` 的完整摘要。不接受 `latest`、`slim`、`full` 这类浮动标签；脚本还会核对镜像内 OCI version 与 40 位 revision，因此本地自建且无这些标签的镜像不能作为目标。该版本是否已发布见[发布资产与门禁](../reference/releases.md)。
-2. **取得并审阅脚本**：脚本位于同一 v2 版本的源码仓库 `bin/upgrade-cpamp-v2.sh`，不是单独的发布资产，本页不提供下载 URL。从你选定的 v2 tag/commit 取出该文件（例如 `git show <tag>:bin/upgrade-cpamp-v2.sh > upgrade-cpamp-v2.sh`），保存到 Docker 宿主机并审阅后，再运行保存后的本地文件。
+2. **取得并审阅脚本**：`bin/upgrade-cpamp-v2.sh` 是自包含单文件脚本（已内置 `docker-compose.bind.yml` 模板）。未克隆仓库的宿主机可直接按精确发布 tag 下载（例如 `curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh`），也可从本地仓库提取（`git show v2.0.0-beta.1:bin/upgrade-cpamp-v2.sh > upgrade-cpamp-v2.sh`）；请先审阅保存后的本地文件，再执行运行。更多单文件脚本用法见 [脚本手动部署与升级](../deployment/installer.md)。
 3. **选择独立状态目录**：`--state-dir` 保存操作清单（不含凭证）。它必须位于原 Manager 数据、CPA 配置/认证目录之外，也要避开经符号链接、VM 共享别名或当前工作目录解析后仍落在这些目录内的位置；默认在当前目录创建 `.cpamp-v2-<Manager ID 前缀>`。脚本会在创建目录前拒绝重叠路径。
 4. **保持原数据只读**：原 1.x 容器不会删除，原数据、配置和认证不改写。默认新建 `/data`、`/runtime` 与备份三个独立卷；也可[直接升级到宿主目录](#host-bind-upgrade)。升级前仍建议按[备份](./backup.md)另行保留原数据副本。
 

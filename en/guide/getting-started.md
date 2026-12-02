@@ -2,11 +2,13 @@
 
 Choose a path based on what you need. Both use the CPAMP interface, but installation and available capabilities differ.
 
-| Your situation                                                      | Recommended path                                             |
-| ------------------------------------------------------------------- | ------------------------------------------------------------ |
-| CPA already runs and you only want a clearer management UI          | [CPAMP Lightweight Panel](#path-1-install-lightweight-panel) |
-| You need request history, cost analytics, inspection, or automation | [CPAMP Full Mode](#path-2-install-full-mode)                 |
-| You are not sure                                                    | Read [Choosing A Panel](./choosing-a-panel.md)               |
+| Your situation                                                  | Recommended path                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------- |
+| CPA already runs and you only want a clearer management UI      | [CPAMP Lightweight Panel](#path-1-install-lightweight-panel)        |
+| Need request history, cost analytics, inspection, or automation | [CPAMP Full Mode](#path-2-install-full-mode)                        |
+| Want standalone manual scripts for deploy or 1.x → v2 upgrade   | [Script Deployment and Upgrade](../deployment/installer.md)         |
+| Want an AI agent (Claude Code, Codex, etc.) to deploy/upgrade   | [AI Agent Deployment and Upgrade Playbook](../deployment/agent-playbook.md) |
+| You are not sure                                                | Read [Choosing A Panel](./choosing-a-panel.md)                      |
 
 ## Path 1: Install Lightweight Panel
 
@@ -26,41 +28,34 @@ Log in with the CPA Management Key. See [Install Lightweight Panel](../deploymen
 
 v2 Beta Full Mode runs as a unified stack (`cpamp-launcher` supervises Runtime Supervisor, Manager, Ingress, and optional managed CPA internally, exposing only port `18317` and a single `/data` volume). Most deployments should use [v2 Docker deployment](../deployment/docker.md); on `linux/amd64` hosts without Docker, use [Native Packages](../deployment/native.md). Upgrading an existing 1.x deployment is an offline migration rather than an in-place image swap; see [Upgrade CPAMP](../operations/update.md).
 
-Shortest single-image Docker installation (you can also use a published version- and digest-pinned image such as `seakee/cpamp:<semver>-full@sha256:<digest>`, or `<semver>@sha256:<digest>` for `slim`):
+Shortest Docker single-container setup (uses the official `v2.0.0-beta.1` Compose file with bundled CPA `v8.0.55`; for `slim` images or single-directory host bind storage, see [Script Deployment and Upgrade](../deployment/installer.md) and [Docker Deployment](../deployment/docker.md)):
 
-1. Build the `full` target from the repository root (bundling pinned official CPA `v8.0.55`) and run the container with `--stop-timeout 150` and your real `CPAMP_PUBLIC_ORIGIN` (prefer an `https://` origin behind a configured TLS reverse proxy for production or remote access; see [Reverse Proxy](../deployment/reverse-proxy.md)):
-
-```bash
-docker build --target full \
-  --build-arg VERSION=dev \
-  --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" \
-  -t cpamp:full-local .
-docker run -d \
-  --name cpamp \
-  --stop-timeout 150 \
-  -p 18317:18317 \
-  -v cpamp-data:/data \
-  -e CPAMP_PUBLIC_ORIGIN='https://cpamp.example.com' \
-  cpamp:full-local
-```
-
-2. Run the one-shot host-authorized `initialize` command to print the short-lived claim path:
+1. Download the digest-pinned `docker-compose.v2-embedded.yml`, set your real `CPAMP_PUBLIC_ORIGIN`, and start the container (for production or remote access, configure a TLS reverse proxy with an `https://` origin as described in [Reverse Proxy](../deployment/reverse-proxy.md); omit `CPAMP_PUBLIC_ORIGIN` only for local loopback testing):
 
 ```bash
-docker exec -u 10002:10002 cpamp cpamp initialize
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+
+CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
+  docker compose -f docker-compose.v2-embedded.yml up -d
 ```
 
-3. Append the entire output to `CPAMP_PUBLIC_ORIGIN` and open it in a browser:
+2. Run the one-time `initialize` command on the host to obtain a short-lived claim fragment:
+
+```bash
+docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp initialize
+```
+
+3. Append the printed path and fragment to `CPAMP_PUBLIC_ORIGIN` and open it in a browser:
 
 ```text
 https://cpamp.example.com/.well-known/cpamp-bootstrap/ui#handoff=...
 ```
 
-4. In the browser wizard, set your **CPAMP Admin Key**, configure the **Control Base Path** and (for Managed/Adopt) **Inference Base Path** (pre-filled with independent 16-character CSPRNG prefixes instead of `/console`, customizable or re-randomized separately, or explicitly opted into sharing; External configures only the Control prefix), choose **New Managed**, **Adopt**, or **External**, and complete qualification. For New Managed, save the one-time **Client API Key** displayed on completion.
+4. In the browser wizard, set your **CPAMP Admin Key**, configure the **Control Base Path** and (for Managed/Adopt) **Inference Base Path** (two independent 16-character random prefixes are prefilled by default instead of `/console`; customize, regenerate, or explicitly confirm sharing; External configures only the Control prefix), choose **New Managed**, **Adopt**, or **External**, and complete qualification. For New Managed, save the one-time **Client API Key** displayed on completion.
 5. After setup completes, open `<CPAMP_PUBLIC_ORIGIN>/<control-prefix>` and sign in with your Admin Key. If you forget your committed prefixes later, inspect them read-only from the host:
 
 ```bash
-docker exec -u 10002:10002 cpamp cpamp access show
+docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp access show
 ```
 
 ## First CPA connection
@@ -99,4 +94,4 @@ If Full Mode opens but has no request data, see [Monitoring Has No Data](../trou
 
 ## 1.x (before upgrading)
 
-`bin/install-cpamp.sh` installs or maintains **1.x Stable** only (with the panel at `http://<host>:18317/management.html`); it never installs v2 Beta and cannot migrate 1.x data to v2. If you are still operating 1.x Stable or preparing a 1.x instance before upgrading, see [One-Click Installer (1.x)](../deployment/installer.md), [Quick Start (1.x Stable)](https://cpamp-docs.seakee.dev/en/guide/getting-started.html), and [Upgrade CPAMP](../operations/update.md).
+`bin/install-cpamp.sh` installs or maintains **1.x Stable** only (with the panel at `http://<host>:18317/management.html`); it never installs v2 Beta and cannot migrate 1.x data to v2. If you are still operating 1.x Stable or preparing a 1.x instance before upgrading, see [One-Click Installer (1.x Stable)](https://cpamp-docs.seakee.dev/en/deployment/installer.html), [Quick Start (1.x Stable)](https://cpamp-docs.seakee.dev/en/guide/getting-started.html), and [Upgrade CPAMP](../operations/update.md).

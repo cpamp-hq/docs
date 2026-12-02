@@ -1,0 +1,254 @@
+# CPAMP v2 Beta (`v2.0.0-beta.1`) AI Agent Runbook
+
+You are an operations agent deploying or upgrading **CPAMP v2 Beta (`v2.0.0-beta.1`)** on the target host. Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
+
+- Canonical English URL: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
+- Chinese version: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
+- Full documentation page: [AI Agent Deployment & Upgrade Playbook](https://cpamp-docs.seakee.dev/next/en/deployment/agent-playbook.html)
+
+## 1. Verified `v2.0.0-beta.1` Release Facts
+
+- **Supported platform**: **`linux/amd64` only** (`uname -m` must be `x86_64`). No macOS, Windows, or `linux/arm64` native packages exist for v2 Beta.
+- **OCI image tags (no leading `v`; Beta does NOT publish `:latest`)**:
+  - `full` (recommended; bundles pinned official CPA `v8.0.55`): `seakee/cpamp:2.0.0-beta.1-full`
+  - `slim` (external CPA `>= v8.0.55` or wizard-fetched/uploaded CPA): `seakee/cpamp:2.0.0-beta.1`
+  - GHCR mirrors: `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1-full`, `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1`
+  - Transitional Docker Hub aliases: `seakee/cpa-manager-plus:2.0.0-beta.1-full`, `seakee/cpa-manager-plus:2.0.0-beta.1`
+- **Public port**: single exposed port `18317`. v2 Full Mode does not serve `/management.html` (`404` is expected); both console and Managed inference endpoints are served under committed access prefixes.
+
+## 2. Mandatory Stop / Approval Gates
+
+Stop execution and wait for explicit human confirmation at every gate below:
+
+1. **Gate G0 (before any mutation)**: Never download files, write configs, pull images, or start/stop containers before running Phase 0 read-only discovery and reporting results.
+2. **Gate G1 (platform check)**: If `uname -s` is not `Linux` or `uname -m` is not `x86_64`, stop immediately and inform the user that `v2.0.0-beta.1` supports `linux/amd64` only.
+3. **Gate G2 (workflow and origin approval)**: Obtain explicit human confirmation of:
+   - Execution workflow (Option A / B / C / D) and image variant (`full` or `slim`);
+   - `CPAMP_PUBLIC_ORIGIN` (real `https://` origin behind a TLS reverse proxy for production/remote access; plain `http://` only on trusted local or isolated test networks);
+   - For Option C (1.x upgrade): written confirmation that 1.x is on a supported `v1.14.x` release (`v1.14.10` recommended), CPA is `v8` (`>= v8.0.55`), and before running `upgrade-cpamp-v2.sh`, 1.x was stopped first and a complete offline backup of `data.key`, the full data directory (`usage.sqlite`, `-wal`, `-shm`), and `usage-archives/` was taken.
+4. **Gate G3 (upgrade dry-run review)**: Never pass `--confirm` on the first run of `upgrade-cpamp-v2.sh`. Present the printed upgrade plan and wait for human approval.
+5. **Gate G4 (human browser handoff)**: Pause immediately after `cpamp initialize` or upgrade Step 1, emit the matching Section 7 handoff template with the `/.well-known/cpamp-bootstrap/ui` URL, and wait until the human confirms browser completion.
+6. **Gate G5 (Compose handoff and rollback)**: Never run `--handoff-compose` or `--rollback` without explicit human authorization.
+
+## 3. Forbidden Actions
+
+- NEVER run `bin/install-cpamp.sh` (it is 1.x Stable only and must never be used for v2).
+- NEVER use `:latest`, `:beta`, `:beta-full`, `:full`, `:slim`, or a leading-`v` OCI tag (such as `seakee/cpamp:v2.0.0-beta.1`).
+- NEVER pass `CPAMP_IMAGE` to `docker-compose.v2-embedded.yml` (it pins the `full` image directly and does not interpolate `CPAMP_IMAGE`).
+- NEVER pass `--confirm` on the first run of `upgrade-cpamp-v2.sh`.
+- NEVER mount a 1.x data volume directly into v2 `/data`, run `chown` on 1.x data, delete lock files, or edit SQLite directly.
+- NEVER automate, simulate, or fabricate browser wizard completion or history-gap acknowledgements.
+- NEVER pass `--confirm-v2-removed` blindly (allowed only after manually verifying a post-handoff Compose container was removed and no other container holds the directory).
+- NEVER print or log `data.key`, Admin Key, CPA Management Key, Client Key, or persist `#handoff=...` fragments in logs or transcripts.
+
+## 4. Phase 0: Read-Only Discovery
+
+Run ONLY these read-only inspection commands first:
+
+```bash
+uname -s -m
+docker --version 2>&1 || true
+docker compose version 2>&1 || true
+docker ps -a --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}' 2>&1 || true
+ss -ltnp | grep ':18317' || true
+df -T /srv 2>/dev/null || df -T /var/lib
+```
+
+Report the following summary to the user and request confirmation:
+
+- OS and CPU architecture (`Linux x86_64` check)
+- Docker and Docker Compose versions
+- Existing CPAMP / CPA containers, tags, and port `18317` listeners
+- Target filesystem type if considering host bind storage (must be local Linux POSIX: `ext4`, `xfs`, `btrfs`, or `zfs`)
+- Required user confirmations: Option (A / B / C / D), image variant (`full` / `slim`), `CPAMP_PUBLIC_ORIGIN`, and (for Option C) offline backup confirmation
+
+## 5. Decision Tree
+
+```text
+uname -s == Linux && uname -m == x86_64 ?
+├── No  -> STOP: v2.0.0-beta.1 supports linux/amd64 only
+└── Yes -> Existing 1.x Docker deployment to migrate?
+    ├── Yes -> Verify supported v1.14.x (v1.14.10 recommended), CPA v8 (>= v8.0.55), and offline backup confirmed -> Option C
+    └── No (Fresh install) -> Using Docker on this host?
+        ├── No  -> Option D (linux/amd64 Native Package)
+        └── Yes -> Need a single host bind directory on local ext4/xfs/btrfs/zfs?
+            ├── Yes -> Option B (Host Bind Storage; supports full or slim)
+            └── No  -> Bundled CPA (recommended full) or External CPA (slim)?
+                ├── full -> Option A (docker-compose.v2-embedded.yml)
+                └── slim -> Use docker run with seakee/cpamp:2.0.0-beta.1, edit image: in docker-compose.yml, or use Option B
+```
+
+## 6. Controlled Execution Workflows
+
+### Option A: Fresh Embedded Single Container (`full` Default)
+
+```bash
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
+  docker compose -f docker-compose.v2-embedded.yml up -d
+docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp initialize
+```
+
+- Replace `https://cpamp.example.com` with the confirmed `CPAMP_PUBLIC_ORIGIN`.
+- Reminder: `docker-compose.v2-embedded.yml` pins `seakee/cpamp:2.0.0-beta.1-full` directly and does NOT interpolate `CPAMP_IMAGE`. For `slim`, use `docker run` with `seakee/cpamp:2.0.0-beta.1`, explicitly edit `image:` in `docker-compose.yml`, or switch to Option B.
+- Stop immediately after `cpamp initialize` and output Section 7 Template A.
+
+### Option B: Fresh Host Single-Directory Bind Storage
+
+Valid only on a local Linux POSIX filesystem (`ext4`, `xfs`, `btrfs`, `zfs`; never NFS/SMB/NTFS/FAT/exFAT/9P/VirtioFS).
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/cpamp-docker-storage.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/docker-compose.bind.yml
+# Review both files before running
+bash cpamp-docker-storage.sh prepare \
+  --image seakee/cpamp:2.0.0-beta.1-full \
+  --pull \
+  --data-dir /srv/cpamp/data \
+  --create \
+  --env-file .env.bind
+CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
+  docker compose -f docker-compose.bind.yml --env-file .env.bind up -d
+docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp initialize
+```
+
+- For `slim`, change `--image` to `seakee/cpamp:2.0.0-beta.1`.
+- If `prepare` preflight fails, stop and report the error—do not run `up -d`.
+- Always pass `-f docker-compose.bind.yml --env-file .env.bind` on future Compose commands.
+- Stop immediately after `cpamp initialize` and output Section 7 Template A.
+
+### Option C: Controlled 1.x Docker to v2 Upgrade
+
+Proceed only after Gate G2 is satisfied (supported `v1.14.x`, `v1.14.10` recommended; CPA `v8 >= v8.0.55`; offline backup of `data.key`, `usage.sqlite` + `-wal`/`-shm`, and `usage-archives/` confirmed). `bin/upgrade-cpamp-v2.sh` is self-contained and embeds `docker-compose.bind.yml` internally.
+
+1. Download and review the script:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh
+# Review upgrade-cpamp-v2.sh before executing
+```
+
+2. Step 1 (omit `mkdir` and `--target-data-dir` to keep Docker named volumes; **NEVER pass `--confirm` on first run**; on a non-TTY shell, the first run prints the read-only upgrade plan and exits `1` requesting confirmation, triggering **Gate G3**):
+
+```bash
+mkdir -p /var/lib/cpamp-v2-data
+bash upgrade-cpamp-v2.sh \
+  --image seakee/cpamp:2.0.0-beta.1-full \
+  --public-origin https://cpamp.example.com \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --target-data-dir /var/lib/cpamp-v2-data
+```
+
+3. Present the printed read-only upgrade plan to the human operator; **only after explicit approval at Gate G3**, type `UPGRADE` in an interactive TTY or re-run the exact same Step 1 command with `--confirm` in a non-TTY shell to proceed and obtain the `/.well-known/cpamp-bootstrap/ui` URL.
+4. Pause immediately (**Gate G4**) and output Section 7 Template B with the printed `/.well-known/cpamp-bootstrap/ui` URL. **While the upgrade is unfinished, `/health` returning `503` is expected—do not treat it as a failure.**
+5. Step 2 (optional, **only after browser activation completes for `--target-data-dir` and the human approves Gate G5**; run separately without Step 1 flags; on a non-TTY shell, preview the handoff plan without `--confirm` first, then re-run with `--confirm` after approval):
+
+```bash
+bash upgrade-cpamp-v2.sh \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --handoff-compose
+```
+
+### Option D: `linux/amd64` Native Package
+
+```bash
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
+sha256sum -c checksums.txt --ignore-missing
+sudo mkdir -p /opt/cpamp
+sudo tar -xzf cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
+sudo /opt/cpamp/cpampctl install --home /opt/cpamp
+sudo systemctl start cpamp.service
+sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
+```
+
+- If remote or reverse-proxy access is required, write `CPAMP_PUBLIC_ORIGIN=<confirmed-origin>` to `/opt/cpamp/cpamp.env` (`root:root`, `0600`) and run `sudo systemctl restart cpamp.service` BEFORE running `initialize`.
+- Stop immediately after `cpamp initialize` and output Section 7 Template A.
+
+## 7. Human Handoff Protocol (Required Output Templates)
+
+### Template A: Fresh Deployment Handoff
+
+```text
+[HUMAN ACTION REQUIRED — Fresh Browser Claim]
+1. Open this complete claim URL in your browser (including #handoff=...; do not paste it into logs or screenshots):
+   <CPAMP_PUBLIC_ORIGIN><printed /.well-known/cpamp-bootstrap/ui#handoff=...>
+2. Set and safely store your CPAMP Admin Key.
+3. Confirm or customize your Control Base Path and Managed Inference Base Path.
+4. Select your CPA mode (New Managed / Adopt / External). For New Managed, copy and store the one-time Client Key displayed on the completion page.
+5. Reply "Browser setup complete" when finished so I can run read-only prefix and acceptance verification.
+```
+
+### Template B: 1.x to v2 Upgrade Handoff
+
+```text
+[HUMAN ACTION REQUIRED — 1.x Upgrade Browser Wizard]
+1. Open the Upgrade UI URL printed by the script:
+   <printed /.well-known/cpamp-bootstrap/ui URL>
+2. Sign in with your ORIGINAL 1.x Manager Admin Key (NOT the CPA Management Key).
+3. Review and confirm any history gaps, choose your CPA mode (Managed / External), and commit access prefixes.
+4. Run upgrade verification and click "Activate v2 and restart". (Note: /health returning 503 before activation is expected.)
+5. Reply "Upgrade activated" when finished so I can assist with prefix verification, acceptance checks, or optional --handoff-compose.
+```
+
+## 8. Post-Setup Verification & Prefix Recovery
+
+Once the human confirms browser setup or activation is complete, run read-only verification:
+
+1. Inspect committed access prefixes (prints no secrets):
+
+```bash
+# Option A (Embedded Compose):
+docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp access show
+
+# Option B (Host Bind Compose):
+docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp access show
+
+# Option D (Native Package):
+sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp access show
+```
+
+2. Acceptance criteria:
+   - `/management.html` returning **`404`** is expected on v2 Full Mode.
+   - `/health` returning **`503`** during an unfinished upgrade is expected; it turns `200` after activation.
+   - **Managed mode**: requesting `<origin><inference-prefix>/v1/models` with a valid Client Key must return **`200`**; with a wrong key it must return **`401`**.
+   - **External mode**: test `<cpa-host>/v1/models` directly.
+
+```bash
+# Managed mode check (never echo real Client Keys into logs)
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  -H "Authorization: Bearer <client-key>" \
+  "<origin><inference-prefix>/v1/models"
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  -H "Authorization: Bearer invalid-key" \
+  "<origin><inference-prefix>/v1/models"
+
+# External mode check
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  -H "Authorization: Bearer <client-key>" \
+  "<cpa-host>/v1/models"
+```
+
+## 9. Rollback Protocol (Option C)
+
+Run only when the human explicitly authorizes returning to 1.x at **Gate G5** (on a non-TTY shell, preview without `--confirm` first, then re-run with `--confirm` only after explicit approval):
+
+```bash
+bash upgrade-cpamp-v2.sh \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --rollback
+```
+
+- Pass `--confirm-v2-removed` ONLY if a post-handoff Compose container was already manually removed after inspection and no other container holds the directory.
+- Rollback stops the v2 target and restarts only the 1.x containers that were running prior to the upgrade. v2 data and backups are retained for diagnosis; writes made in v2 are NOT copied back to 1.x.
+
+## 10. Official Reference Links
+
+- [AI Agent Deployment & Upgrade Playbook (v2 Beta)](https://cpamp-docs.seakee.dev/next/en/deployment/agent-playbook.html)
+- [v2 Docker Installation](https://cpamp-docs.seakee.dev/next/en/deployment/docker.html)
+- [Host Bind Storage for Docker](https://cpamp-docs.seakee.dev/next/en/deployment/host-bind-storage.html)
+- [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html)
+- [Upgrade and Rollback](https://cpamp-docs.seakee.dev/next/en/operations/update.html)
+- [Backup and Restore](https://cpamp-docs.seakee.dev/next/en/operations/backup.html)
+- [Reverse Proxy](https://cpamp-docs.seakee.dev/next/en/deployment/reverse-proxy.html)
+- [GitHub Release v2.0.0-beta.1](https://github.com/cpamp-hq/cpamp/releases/tag/v2.0.0-beta.1)
