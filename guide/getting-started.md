@@ -2,11 +2,13 @@
 
 先根据需求选择一条路线。两种模式都使用 CPAMP 界面，但安装方式和可用能力不同。
 
-| 你的情况                                 | 推荐路线                                  |
-| ---------------------------------------- | ----------------------------------------- |
-| 已有 CPA，只想换一个更清晰的管理界面     | [CPAMP 轻量面板](#路线一-安装轻量面板)     |
-| 需要请求历史、成本分析、账号巡检或自动化 | [CPAMP 完整模式](#路线二-安装完整模式)     |
-| 还不确定                                 | 先看[如何选择面板](./choosing-a-panel.md) |
+| 你的情况                                       | 推荐路线                                            |
+| ---------------------------------------------- | --------------------------------------------------- |
+| 已有 CPA，只想换一个更清晰的管理界面           | [CPAMP 轻量面板](#路线一-安装轻量面板)               |
+| 需要请求历史、成本分析、账号巡检或自动化       | [CPAMP 完整模式](#路线二-安装完整模式)               |
+| 想通过单文件脚本手动部署或从 1.x 受控升级      | [脚本手动部署与升级](../deployment/installer.md)     |
+| 想交给 AI Agent（Claude Code / Codex 等）执行  | [AI Agent 部署与升级指南](../deployment/agent-playbook.md) |
+| 还不确定                                       | 先看[如何选择面板](./choosing-a-panel.md)           |
 
 ## 路线一：安装轻量面板
 
@@ -26,28 +28,21 @@ http://<cpa-host>:8317/management.html
 
 v2 Beta 完整模式使用单一集成栈（`cpamp-launcher` 在内部统一监管 Runtime Supervisor、Manager、Ingress 与可选托管 CPA，对外只暴露 `18317` 端口与单一 `/data` 数据卷）。大多数环境建议使用 [v2 单镜像 Docker 部署](../deployment/docker.md)；`linux/amd64` 主机不使用 Docker 时可使用 [原生包部署](../deployment/native.md)。从既有 1.x 升级不属于原地覆盖，请按[更新与升级](../operations/update.md)执行离线迁移。
 
-Docker 单镜像最短安装流程（也可改用带固定版本与摘要的已发布镜像标签，如 `seakee/cpamp:<semver>-full@sha256:<digest>` 或 `slim` 版 `<semver>@sha256:<digest>`）：
+Docker 单容器最短安装流程（直接使用官方发布的 `v2.0.0-beta.1` Compose 文件，内置固定 CPA `v8.0.55`；如需 `slim` 镜像或宿主机单目录存储，见[脚本手动部署与升级](../deployment/installer.md)与[Docker 部署](../deployment/docker.md)）：
 
-1. 在源码仓库根目录构建 `full` 目标（内置固定官方 CPA `v8.0.55`），并带上 `--stop-timeout 150` 与真实的 `CPAMP_PUBLIC_ORIGIN` 启动容器（生产或跨网访问请先配好 TLS 反向代理并使用 `https://` Origin，见[反向代理](../deployment/reverse-proxy.md)）：
+1. 下载锁定镜像摘要的 `docker-compose.v2-embedded.yml`，设置真实的 `CPAMP_PUBLIC_ORIGIN` 并启动容器（生产或跨网访问请先配好 TLS 反向代理并使用 `https://` Origin，见[反向代理](../deployment/reverse-proxy.md)；仅本机回环测试时可省略 `CPAMP_PUBLIC_ORIGIN`）：
 
 ```bash
-docker build --target full \
-  --build-arg VERSION=dev \
-  --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" \
-  -t cpamp:full-local .
-docker run -d \
-  --name cpamp \
-  --stop-timeout 150 \
-  -p 18317:18317 \
-  -v cpamp-data:/data \
-  -e CPAMP_PUBLIC_ORIGIN='https://cpamp.example.com' \
-  cpamp:full-local
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+
+CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
+  docker compose -f docker-compose.v2-embedded.yml up -d
 ```
 
 2. 在宿主机执行一次性授权命令 `initialize`，获取短期认领片段：
 
 ```bash
-docker exec -u 10002:10002 cpamp cpamp initialize
+docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp initialize
 ```
 
 3. 将输出完整拼到 `CPAMP_PUBLIC_ORIGIN` 后在浏览器打开：
@@ -60,7 +55,7 @@ https://cpamp.example.com/.well-known/cpamp-bootstrap/ui#handoff=...
 5. 初始化完成后，打开已提交的 `<CPAMP_PUBLIC_ORIGIN>/<control-prefix>` 并使用 Admin Key 登录。如果之后忘记接入前缀，可在宿主机只读查询：
 
 ```bash
-docker exec -u 10002:10002 cpamp cpamp access show
+docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp access show
 ```
 
 ## 首次连接 CPA
@@ -99,4 +94,4 @@ docker exec -u 10002:10002 cpamp cpamp access show
 
 ## 1.x（升级前）
 
-`bin/install-cpamp.sh` 始终只安装或维护 **1.x Stable**（面板入口为 `http://<host>:18317/management.html`），不会安装 v2 Beta，也不能把 1.x 数据迁移到 v2。如果你仍在维护 1.x Stable 或准备先整理 1.x 基线再升级，请参阅 [1.x 一键安装脚本](../deployment/installer.md)、[快速开始（1.x Stable）](https://cpamp-docs.seakee.dev/guide/getting-started.html) 与 [v2 升级指南](../operations/update.md)。
+`bin/install-cpamp.sh` 始终只安装或维护 **1.x Stable**（面板入口为 `http://<host>:18317/management.html`），不会安装 v2 Beta，也不能把 1.x 数据迁移到 v2。如果你仍在维护 1.x Stable 或准备先整理 1.x 基线再升级，请参阅 [一键安装器（1.x Stable）](https://cpamp-docs.seakee.dev/deployment/installer.html)、[快速开始（1.x Stable）](https://cpamp-docs.seakee.dev/guide/getting-started.html) 与 [v2 升级指南](../operations/update.md)。

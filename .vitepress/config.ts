@@ -49,11 +49,12 @@ const zhSidebar: DefaultTheme.Sidebar = [
     items: [
       { text: channel.beta ? '安装 v2 Beta（Docker）' : 'Docker 部署', link: '/deployment/docker' },
       ...(channel.beta ? [{ text: 'Docker 宿主目录存储', link: '/deployment/host-bind-storage' }] : []),
+      ...(channel.beta ? [{ text: 'AI Agent 部署与升级', link: '/deployment/agent-playbook' }] : []),
       { text: '原生包部署', link: '/deployment/native' },
       { text: '原生包后台控制（1.x）', link: '/deployment/native-background-control' },
       { text: '反向代理', link: '/deployment/reverse-proxy' },
       { text: '安装轻量面板', link: '/deployment/cpa-panel' },
-      { text: channel.beta ? '1.x 一键安装器（旧）' : '一键安装器', link: '/deployment/installer' },
+      { text: channel.beta ? '脚本手动部署与升级' : '一键安装器', link: '/deployment/installer' },
     ],
   },
   {
@@ -116,11 +117,12 @@ const enSidebar: DefaultTheme.Sidebar = [
     items: [
       { text: channel.beta ? 'Install v2 Beta (Docker)' : 'Docker deployment', link: '/en/deployment/docker' },
       ...(channel.beta ? [{ text: 'Host bind storage', link: '/en/deployment/host-bind-storage' }] : []),
+      ...(channel.beta ? [{ text: 'Deploy & upgrade with AI agents', link: '/en/deployment/agent-playbook' }] : []),
       { text: 'Native packages', link: '/en/deployment/native' },
       { text: 'Native background control (1.x)', link: '/en/deployment/native-background-control' },
       { text: 'Reverse proxy', link: '/en/deployment/reverse-proxy' },
       { text: 'Install the Lightweight Panel', link: '/en/deployment/cpa-panel' },
-      { text: channel.beta ? 'One-click installer (1.x legacy)' : 'One-click installer', link: '/en/deployment/installer' },
+      { text: channel.beta ? 'Script deployment & upgrade' : 'One-click installer', link: '/en/deployment/installer' },
     ],
   },
   {
