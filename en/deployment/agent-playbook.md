@@ -5,7 +5,7 @@ description: Operational playbook and hard-stop guardrails for delegating CPAMP 
 
 # AI Agent Deployment & Upgrade Playbook (v2 Beta)
 
-This page is for operators delegating **CPAMP v2 Beta (`v2.0.0-beta.1`)** fresh deployment or a controlled 1.x Docker to v2 upgrade to an AI coding or operations agent (such as Claude Code, Codex, OpenClaw, or Cursor). It defines what the agent may run automatically, which approval gates must stop execution, and which browser steps remain strictly human-only.
+This page is for operators delegating **CPAMP v2 Beta (`v2.0.0-beta.1`)** fresh deployment or a controlled 1.x Docker or Linux Native to v2 upgrade to an AI coding or operations agent (such as Claude Code, Codex, OpenClaw, or Cursor). It defines what the agent may run automatically, which approval gates must stop execution, and which browser steps remain strictly human-only.
 
 Standalone pure-Markdown runbooks built for direct agent fetching (no web chrome, absolute links only): [中文纯 Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md) | [English pure Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md).
 
@@ -56,7 +56,7 @@ Every step involving service downtime, data migration, browser credential handof
 | Read-only discovery first | Downloading files, editing configs, or stopping/starting containers before discovery and approval | Run Phase 0 read-only commands first, report architecture, ports, storage, and upgrade preconditions, then wait for explicit confirmation |
 | Platform gate (`linux/amd64` only) | Attempting `v2.0.0-beta.1` on `arm64`/`aarch64`, macOS Native, or Windows Native | Verify `uname -m` is `x86_64` (`v2.0.0-beta.1` supports `linux/amd64` only); stop immediately if it does not match |
 | Mandatory offline backup before stopping 1.x | Stopping or upgrading a 1.x instance before backup confirmation | Require human confirmation that `data.key`, the entire data directory (`usage.sqlite`, `-wal`, `-shm`), and `usage-archives/` are backed up offline |
-| Never pass `--confirm` on first run | Passing `--confirm` to `upgrade-cpamp-v2.sh` before human plan review | Omit `--confirm` on the first run so the script prints the full stop and migration plan for human review |
+| Never pass `--confirm` on first run | Passing `--confirm` to `upgrade-cpamp-v2.sh` or `cpampctl migrate-from-v1` before human plan review | Omit `--confirm` on the first run so the script prints the full stop and migration plan for human review |
 | Never run 1.x `install-cpamp.sh` for v2 | Executing `bin/install-cpamp.sh` to install or upgrade v2 Beta | `bin/install-cpamp.sh` targets 1.x Stable only; always use one of the four controlled v2 workflows below |
 | OCI image tag discipline | Using `:latest`, mutable aliases, or leading-`v` tags (such as `:v2.0.0-beta.1`) | OCI image tags have no leading `v`: use `seakee/cpamp:2.0.0-beta.1-full` or `seakee/cpamp:2.0.0-beta.1` (Beta does not publish `:latest`) |
 | Embedded Compose ignores `CPAMP_IMAGE` | Passing `CPAMP_IMAGE` to `docker-compose.v2-embedded.yml` expecting `slim` | `docker-compose.v2-embedded.yml` pins the `full` image directly; for `slim`, use `docker run`, edit `image:` in `docker-compose.yml`, or use Option B |
@@ -88,9 +88,9 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 After presenting the discovery report, the agent must confirm the following items with the operator before executing any write step:
 
-- **Workflow and image variant**: Fresh deployment (Option A / B / D) or 1.x Docker upgrade (Option C), plus image variant (`full` recommended; `slim` only when using an external CPA or preparing CPA in the wizard).
+- **Workflow and image variant**: Fresh deployment (Option A / B / D) or 1.x upgrade (Docker Option C / Linux Native Option D), plus image variant (`full` recommended; `slim` only when using an external CPA or preparing CPA in the wizard).
 - **Public origin (`CPAMP_PUBLIC_ORIGIN`)**: Production or remote access must use a real HTTPS origin behind a configured TLS reverse proxy; plain HTTP is restricted to trusted local or isolated test networks.
-- **Additional 1.x upgrade preconditions** (Option C only): Confirm the 1.x source is on a supported `v1.14.x` release (`v1.14.10` recommended), CPA is `v8` (`>= v8.0.55`), and the human operator has completed an offline backup (`data.key`, `usage.sqlite` plus `-wal`/`-shm`, and `usage-archives/`).
+- **Additional 1.x upgrade preconditions** (Option C or 1.x Native Option D): Confirm the 1.x source is on a supported `v1.14.x` release (`v1.14.10` recommended), managed CPA is `v8` (`>= v8.0.55`), and the human operator has completed an offline backup (`data.key`, `usage.sqlite` plus `-wal`/`-shm`, and `usage-archives/`).
 
 ## Execution Workflows
 
@@ -101,7 +101,7 @@ All `v2.0.0-beta.1` OCI image tags have **no leading `v`** and Beta does **not**
 | Option A: Embedded single container | Fresh Docker deployment (default) | `seakee/cpamp:2.0.0-beta.1-full` (bundles CPA `v8.0.55`) | Docker named volume |
 | Option B: Host bind storage | Fresh Docker deployment needing direct host directory management/backup | `seakee/cpamp:2.0.0-beta.1-full` or `seakee/cpamp:2.0.0-beta.1` | Single local Linux POSIX host directory |
 | Option C: 1.x Docker upgrade | Controlled migration from a supported `v1.14.x` Docker instance to v2 | `seakee/cpamp:2.0.0-beta.1-full` or `seakee/cpamp:2.0.0-beta.1` | Fresh named volumes or `--target-data-dir` |
-| Option D: Linux Native package | `linux/amd64` hosts without Docker (`systemd`-managed) | `cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz` | `/opt/cpamp/data` host directory |
+| Option D: Linux Native package | `linux/amd64` hosts without Docker (fresh install or 1.x Native migration, `systemd`-managed) | `cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz` | `/opt/cpamp/data` host directory |
 
 ### Option A: Fresh Embedded Single Container (`full` Recommended)
 
@@ -200,6 +200,19 @@ sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 
 If remote or reverse-proxy access is required, set `CPAMP_PUBLIC_ORIGIN` in `/opt/cpamp/cpamp.env` (`root:root`, `0600`) and run `sudo systemctl restart cpamp.service` before running `initialize`. Then pause and hand the full `/.well-known/cpamp-bootstrap/ui#handoff=...` claim URL to the operator.
 
+To **migrate an existing 1.x Native (`v1.14.x`) installation to v2 Native**, after downloading, verifying, and extracting the archive, do **not** run `cpampctl install` or `cpamp initialize`. Verify that 1.x data, optional `--from-cpa-dir`, target `--home`, target `USAGE_DATA_DIR`, and `CPAMP_RUN_DIR` are all outside `/home`, `/root`, and `/run/user` (`cpamp.service` enforces `ProtectHome=true`, so `migrate-from-v1` fails closed before stopping 1.x if any match). Run the read-only dry-run first, execute `--confirm` only after human plan and backup approval, then hand off `https://<public-origin>/.well-known/cpamp-bootstrap/ui` for browser activation (which sends `SIGUSR1` for same-PID `unix.Exec` into normal `cpamp.service`; always manage with `systemctl`, never `cpampctl start/stop/restart`):
+
+```bash
+# 1. Read-only dry-run (never pass --confirm first; add --from-* flags for custom 1.x or CPA paths)
+sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com
+
+# 2. Execute after plan review and offline backup (run sudo systemctl restart cpamp.service if editing cpamp.env later)
+sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com --confirm
+
+# 3. Pre-activation rollback only with explicit authorization (restores 1.x service without modifying 1.x data)
+sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
+```
+
 ## Human Handoff Checkpoints & Post-Setup Verification
 
 | Stage | Agent Responsibility | Human Operator Responsibility |
@@ -208,7 +221,7 @@ If remote or reverse-proxy access is required, set `CPAMP_PUBLIC_ORIGIN` in `/op
 | Download, checksums & dry-run review | Download assets, verify `checksums.txt`, and display the dry-run upgrade plan without `--confirm` | Review scripts and stop plan, then authorize execution |
 | Fresh `initialize` handoff | Start the container/service, run `cpamp initialize`, and pass the full claim URL privately | Open the URL in a browser, set Admin Key, commit prefixes, select CPA mode, and save the one-time Client Key |
 | 1.x upgrade browser wizard | Complete upgrade Step 1 and deliver the `/.well-known/cpamp-bootstrap/ui` URL | Sign in with the original 1.x Manager Admin Key, confirm history gaps, choose CPA mode/prefixes, verify, and click Activate |
-| Compose handoff or rollback | Run `--handoff-compose` or `--rollback` only after explicit authorization | Confirm browser activation succeeded (or authorize rollback) and review retained state |
+| Compose handoff or rollback | Run `--handoff-compose`, `--rollback`, or `migrate-from-v1 --rollback` only after explicit authorization | Confirm browser activation succeeded (or authorize rollback) and review retained state |
 | Post-setup read-only verification | Run `cpamp access show` and status checks without printing secrets | Verify console login at the control prefix and test a model request with the Client Key |
 
 ### Recovering or Inspecting Committed Prefixes

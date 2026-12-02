@@ -1,6 +1,6 @@
 # CPAMP v2 Beta (`v2.0.0-beta.1`) AI Agent Runbook
 
-You are an operations agent deploying or upgrading **CPAMP v2 Beta (`v2.0.0-beta.1`)** on the target host. Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
+You are an operations agent deploying **CPAMP v2 Beta (`v2.0.0-beta.1`)** or running a controlled 1.x Docker or Linux Native upgrade on the target host. Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
 
 - Canonical English URL: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
 - Chinese version: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
@@ -25,17 +25,17 @@ Stop execution and wait for explicit human confirmation at every gate below:
 3. **Gate G2 (workflow and origin approval)**: Obtain explicit human confirmation of:
    - Execution workflow (Option A / B / C / D) and image variant (`full` or `slim`);
    - `CPAMP_PUBLIC_ORIGIN` (real `https://` origin behind a TLS reverse proxy for production/remote access; plain `http://` only on trusted local or isolated test networks);
-   - For Option C (1.x upgrade): written confirmation that 1.x is on a supported `v1.14.x` release (`v1.14.10` recommended), CPA is `v8` (`>= v8.0.55`), and before running `upgrade-cpamp-v2.sh`, 1.x was stopped first and a complete offline backup of `data.key`, the full data directory (`usage.sqlite`, `-wal`, `-shm`), and `usage-archives/` was taken.
-4. **Gate G3 (upgrade dry-run review)**: Never pass `--confirm` on the first run of `upgrade-cpamp-v2.sh`. Present the printed upgrade plan and wait for human approval.
-5. **Gate G4 (human browser handoff)**: Pause immediately after `cpamp initialize` or upgrade Step 1, emit the matching Section 7 handoff template with the `/.well-known/cpamp-bootstrap/ui` URL, and wait until the human confirms browser completion.
-6. **Gate G5 (Compose handoff and rollback)**: Never run `--handoff-compose` or `--rollback` without explicit human authorization.
+   - For a 1.x upgrade (Docker Option C / Linux Native Option D): written confirmation that 1.x is on a supported `v1.14.x` release (`v1.14.10` recommended), any managed CPA is `v8` (`>= v8.0.55`), and a complete offline backup of `data.key`, the full data directory (`usage.sqlite`, `-wal`, `-shm`), and `usage-archives/` was taken before stopping 1.x / running `--confirm`.
+4. **Gate G3 (upgrade dry-run review)**: Never pass `--confirm` on the first run of `upgrade-cpamp-v2.sh` or `cpampctl migrate-from-v1`. Present the printed upgrade plan and wait for human approval.
+5. **Gate G4 (human browser handoff)**: Pause immediately after `cpamp initialize`, `upgrade-cpamp-v2.sh` Step 1, or `migrate-from-v1 --confirm`, emit the matching Section 7 handoff template with the `/.well-known/cpamp-bootstrap/ui` URL, and wait until the human confirms browser completion.
+6. **Gate G5 (Compose handoff and rollback)**: Never run `--handoff-compose`, `--rollback`, or `migrate-from-v1 --rollback` without explicit human authorization.
 
 ## 3. Forbidden Actions
 
 - NEVER run `bin/install-cpamp.sh` (it is 1.x Stable only and must never be used for v2).
 - NEVER use `:latest`, `:beta`, `:beta-full`, `:full`, `:slim`, or a leading-`v` OCI tag (such as `seakee/cpamp:v2.0.0-beta.1`).
 - NEVER pass `CPAMP_IMAGE` to `docker-compose.v2-embedded.yml` (it pins the `full` image directly and does not interpolate `CPAMP_IMAGE`).
-- NEVER pass `--confirm` on the first run of `upgrade-cpamp-v2.sh`.
+- NEVER pass `--confirm` on the first run of `upgrade-cpamp-v2.sh` or `cpampctl migrate-from-v1`, and NEVER run `cpampctl start/stop/restart` to bypass `systemd` on Linux Native.
 - NEVER mount a 1.x data volume directly into v2 `/data`, run `chown` on 1.x data, delete lock files, or edit SQLite directly.
 - NEVER automate, simulate, or fabricate browser wizard completion or history-gap acknowledgements.
 - NEVER pass `--confirm-v2-removed` blindly (allowed only after manually verifying a post-handoff Compose container was removed and no other container holds the directory).
@@ -67,10 +67,11 @@ Report the following summary to the user and request confirmation:
 ```text
 uname -s == Linux && uname -m == x86_64 ?
 ├── No  -> STOP: v2.0.0-beta.1 supports linux/amd64 only
-└── Yes -> Existing 1.x Docker deployment to migrate?
-    ├── Yes -> Verify supported v1.14.x (v1.14.10 recommended), CPA v8 (>= v8.0.55), and offline backup confirmed -> Option C
+└── Yes -> Existing 1.x deployment to migrate?
+    ├── 1.x Docker -> Verify supported v1.14.x (v1.14.10 recommended), CPA v8 (>= v8.0.55), and offline backup confirmed -> Option C
+    ├── 1.x Native -> Verify v1.14.x, managed CPA v8, offline backup, and all paths outside /home|/root|/run/user -> Option D (cpampctl migrate-from-v1)
     └── No (Fresh install) -> Using Docker on this host?
-        ├── No  -> Option D (linux/amd64 Native Package)
+        ├── No  -> Option D (linux/amd64 Native Package via cpampctl install)
         └── Yes -> Need a single host bind directory on local ext4/xfs/btrfs/zfs?
             ├── Yes -> Option B (Host Bind Storage; supports full or slim)
             └── No  -> Bundled CPA (recommended full) or External CPA (slim)?
@@ -165,6 +166,16 @@ sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 - If remote or reverse-proxy access is required, write `CPAMP_PUBLIC_ORIGIN=<confirmed-origin>` to `/opt/cpamp/cpamp.env` (`root:root`, `0600`) and run `sudo systemctl restart cpamp.service` BEFORE running `initialize`.
 - Stop immediately after `cpamp initialize` and output Section 7 Template A.
 
+To **migrate an existing 1.x Native (`v1.14.x`) installation to v2 Native**, after verifying and extracting into `/opt/cpamp`, use `cpampctl migrate-from-v1` instead of `cpampctl install` or `cpamp initialize`: verify that 1.x data, optional `--from-cpa-dir`, target `--home`, target `USAGE_DATA_DIR`, and `CPAMP_RUN_DIR` are all outside `/home`, `/root`, and `/run/user` (`ProtectHome=true`), run the read-only dry-run without `--confirm` first, execute `--confirm` only after Gate G3 approval (run `sudo systemctl restart cpamp.service` if editing `/opt/cpamp/cpamp.env` afterward), then pause at Gate G4 using Section 7 Template B (`https://<public-origin>/.well-known/cpamp-bootstrap/ui`; clicking Activate sends `SIGUSR1` for same-PID `unix.Exec` into `cpamp.service`; always manage via `systemctl`, never `cpampctl start/stop/restart`):
+
+```bash
+# 1. Read-only dry-run (never pass --confirm before Gate G3 approval; add --from-home / --from-service / --from-data-dir / --from-cpa-dir if needed)
+sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com
+
+# 2. Execute after Gate G3 approval and confirmed offline 1.x backup
+sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com --confirm
+```
+
 ## 7. Human Handoff Protocol (Required Output Templates)
 
 ### Template A: Fresh Deployment Handoff
@@ -241,6 +252,7 @@ bash upgrade-cpamp-v2.sh \
 
 - Pass `--confirm-v2-removed` ONLY if a post-handoff Compose container was already manually removed after inspection and no other container holds the directory.
 - Rollback stops the v2 target and restarts only the 1.x containers that were running prior to the upgrade. v2 data and backups are retained for diagnosis; writes made in v2 are NOT copied back to 1.x.
+- **1.x Native rollback (Option D)**: Run `sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback` only after explicit Gate G5 authorization; it stops and disables `cpamp.service` and restores the recorded 1.x service without touching 1.x data.
 
 ## 10. Official Reference Links
 

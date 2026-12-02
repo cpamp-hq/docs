@@ -47,9 +47,70 @@ sudo systemctl restart cpamp.service
 sudo systemctl status cpamp.service
 ```
 
-Append the entire Handoff path to the public origin in a browser, set an Admin Key, and configure the access prefixes—new installations pre-fill separate 16-character CSPRNG prefixes instead of a fixed `/console` default, allow independent custom paths or independent re-randomization, and require an explicit confirmation to share one prefix (External sets only the control prefix and clients call the External CPA's actual URL directly). Then select New Managed / Adopt / External and complete qualification (v2 supports CPA v8 only—bundled `v8.0.55`, rejecting `< 8` without promising future major versions; public Fresh Adopt admits only network-existing CPA v8 `network_existing` and refuses `legacy_managed`; External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification). For New Managed, save the one-time Client Key shown on completion and verify a model request through `<origin><inference-prefix>/v1` (OpenAI) or `<origin><inference-prefix>` (Claude/Gemini native); keep Admin Key and Client Key strictly separate. After installation, later logins open the committed control prefix (for example `https://cpamp.example.com/<your-control-prefix>`, with frontend API `<control-prefix>/api/v2/*`; existing v2 installations that committed `/console` keep it, and old Managed instances without an inference prefix complete it once after signing in without falling back to `/` or unprefixed `/v1`). Ordinary patches preserve committed prefixes with no generic editor or env-var second authority. v2 does not serve `/management.html`, which returns 404. If behind a reverse proxy, forward complete prefixed paths without double-stripping and support SSE and WebSocket ([Reverse Proxy](./reverse-proxy.md)). Stop the entire service before reissuing `initialize`, resetting Admin, backing up, or migrating; do not run systemd and `cpampctl start` concurrently. Existing 1.x users must follow the [v1.14.10 offline migration and rollback procedure](../operations/update.md) (Managed upgrade sources must also already run CPA v8 before stopping for `cpa-import`, and upgrade verification configures access prefixes and opens at the committed control prefix rather than `/management.html`); never start v2 directly against the old data directory.
+Append the entire Handoff path to the public origin in a browser, set an Admin Key, and configure the access prefixes—new installations pre-fill separate 16-character CSPRNG prefixes instead of a fixed `/console` default, allow independent custom paths or independent re-randomization, and require an explicit confirmation to share one prefix (External sets only the control prefix and clients call the External CPA's actual URL directly). Then select New Managed / Adopt / External and complete qualification (v2 supports CPA v8 only—bundled `v8.0.55`, rejecting `< 8` without promising future major versions; public Fresh Adopt admits only network-existing CPA v8 `network_existing` and refuses `legacy_managed`; External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification). For New Managed, save the one-time Client Key shown on completion and verify a model request through `<origin><inference-prefix>/v1` (OpenAI) or `<origin><inference-prefix>` (Claude/Gemini native); keep Admin Key and Client Key strictly separate. After installation, later logins open the committed control prefix (for example `https://cpamp.example.com/<your-control-prefix>`, with frontend API `<control-prefix>/api/v2/*`; existing v2 installations that committed `/console` keep it, and old Managed instances without an inference prefix complete it once after signing in without falling back to `/` or unprefixed `/v1`). Ordinary patches preserve committed prefixes with no generic editor or env-var second authority. v2 does not serve `/management.html`, which returns 404. If behind a reverse proxy, forward complete prefixed paths without double-stripping and support SSE and WebSocket ([Reverse Proxy](./reverse-proxy.md)). Stop the entire service before reissuing `initialize`, resetting Admin, backing up, or migrating; do not run systemd and `cpampctl start` concurrently. Existing 1.x Native users must follow [`cpampctl migrate-from-v1`](#migrate-from-v1) below and the [v1.14.10 offline migration and rollback procedure](../operations/update.md) (Managed upgrade sources must also already run CPA v8 before stopping, and upgrade verification configures access prefixes and opens at the committed control prefix rather than `/management.html`); never start v2 directly against the old data directory.
 
 Check Native licensing using the actual package's `LICENSE` and `share/licenses/cli-proxy-api/LICENSE`. Container third-party inventory and Provenance paths do not apply to Native; see [Releases and Licensing](../reference/releases.md).
+
+### Migrating from 1.x Native to v2 (`cpampctl migrate-from-v1`) {#migrate-from-v1}
+
+To migrate an existing Linux `amd64` 1.x Native installation (`v1.14.x`, such as `/opt/cpa-manager-plus` with `cpa-manager-plus.service`) to v2 Native, use the built-in `cpampctl migrate-from-v1` guided workflow (for full source prerequisites, reconciliation behavior, and error codes, see the [Upgrade and Rollback Guide](../operations/update.md#linux-native-1x-v2-guided-migration)).
+
+**Prerequisites (fail-closed checks before stopping 1.x)**
+
+- **Root required**: `--confirm` and `--rollback` must run as root via `sudo`; running the dry-run with `sudo` is also recommended so all 1.x unit, environment, data, and CPA paths can be inspected read-only.
+- **`ProtectHome=true` path rule**: because `cpamp.service` sets `ProtectHome=true` (masking `/home`, `/root`, and `/run/user`), source data (`--from-data-dir` or auto-detected), optional 1.x CPA (`--from-cpa-dir` or `<from-home>/cpa`), target `--home`, target `USAGE_DATA_DIR`, and `CPAMP_RUN_DIR` must **not** reside under `/home`, `/root`, or `/run/user`; `migrate-from-v1` fails closed before stopping 1.x if any of those paths do.
+- **Empty non-overlapping target & no symlinks**: target `USAGE_DATA_DIR` (defaults to `<home>/data`) must be empty and non-overlapping with 1.x directories or `--state-dir`; symlinks on source, target, or CPA paths and their ancestors are refused fail-closed.
+- **CPA v8 prerequisite**: if the 1.x deployment includes a managed CPA, it must already be upgraded to **CPA v8** (`v8.0.55+` recommended) inside 1.x before stopping and importing; pass `--from-cpa-dir <v1-cpa-dir>` if 1.x CPA lives outside `<from-home>/cpa`.
+
+**Step 1: extract, run read-only dry-run, and execute `--confirm`**
+
+Verify `checksums.txt`, then extract `cpamp-native-v2_<ver>_linux_amd64.tar.gz` into `/opt/cpamp` (or extract to a temporary staging directory outside `/opt/cpamp` and invoke `sudo ./cpampctl migrate-from-v1 --home /opt/cpamp ...`, which automatically installs the v2 release files into `--home` after reconciliation succeeds). Always preview the read-only plan without `--confirm` first, confirm your offline 1.x backup, and then re-run with `--confirm`:
+
+```bash
+# 1. Read-only dry-run (default /opt/cpa-manager-plus layout; add --from-* / --home / --public-origin as needed)
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --public-origin https://cpamp.example.com
+
+# Example with explicit 1.x paths (pass --from-cpa-dir if managed CPA lives outside <from-home>/cpa)
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --from-home <v1-home> \
+  --from-service <v1-unit> \
+  --from-data-dir <v1-data-dir> \
+  --from-cpa-dir <v1-cpa-dir> \
+  --home /opt/cpamp \
+  --public-origin https://cpamp.example.com
+
+# 2. Execute migration after reviewing the plan and completing offline backups (include the same custom flags)
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --public-origin https://cpamp.example.com \
+  --confirm
+```
+
+- Additional options: `--source-version <v1.14.x>` (default `v1.14.10`), `--state-dir <dir>` (default `/var/lib/cpamp-v2-upgrade`), and `--service-name <unit>` (default `cpamp.service`).
+- `--confirm` stops the 1.x service, runs `upgrade preflight` -> `upgrade run` -> `upgrade reconcile`, **preserves 1.x data byte-for-byte untouched**, writes a `0600` migration manifest in `--state-dir` and `<home>/cpamp.env` (`0600`) with `CPAMP_UPGRADE_*` (plus optional `CPAMP_PUBLIC_ORIGIN`), and installs and starts `cpamp.service` with `upgrade-worker` enabled. Never run `cpamp initialize` on a migrated installation.
+
+**Step 2: complete Upgrade UI & activation (`SIGUSR1` same-PID re-exec)**
+
+- If you omitted `--public-origin` during `--confirm`, edit `/opt/cpamp/cpamp.env` (preserving `root:root`, `0600`, and existing `CPAMP_UPGRADE_*` entries) to set `CPAMP_PUBLIC_ORIGIN=https://<your-domain>`, then apply with `sudo systemctl restart cpamp.service`.
+- Open `https://<public-origin>/.well-known/cpamp-bootstrap/ui` in a browser, sign in with your **original 1.x Manager Admin Key**, complete reconciliation acknowledgements, CPA mode, and prefix configuration, run verification, and click **Activate**.
+- On Linux Native, clicking **Activate** sends `SIGUSR1` from `upgrade-worker` to `cpamp-launcher`, triggering an orderly drain and **same-PID in-place `unix.Exec`** directly into normal v2 operation under `cpamp.service` (keeping `Restart=on-failure` active without stopping the unit) and stripping `CPAMP_UPGRADE_*` automatically.
+- Always manage the migrated service via `sudo systemctl stop/start/restart cpamp.service`; do **not** run `cpampctl start/stop/restart` to bypass `systemd`.
+
+**Step 3: verification & explicit pre-activation rollback (`--rollback`)**
+
+```bash
+# Verify service health and committed prefixes after activation
+sudo systemctl status cpamp.service
+sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp access show
+
+# Always use systemctl after editing cpamp.env or for normal service control:
+sudo systemctl restart cpamp.service
+
+# Explicit rollback before activation or when aborting (pass --state-dir <dir> if customized):
+sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
+```
+
+`--rollback` stops and disables `cpamp.service`, restores and restarts the recorded 1.x service if it was originally enabled/active, and leaves 1.x data untouched (retaining the v2 directory and backup bundle for diagnostics).
 
 ## 1.X Stable: multi-platform single-binary packages
 

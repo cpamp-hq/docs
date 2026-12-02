@@ -47,9 +47,70 @@ sudo systemctl restart cpamp.service
 sudo systemctl status cpamp.service
 ```
 
-在浏览器将公开 origin 与完整 Handoff 路径拼接，设置 Admin Key、配置独立随机生成的控制入口前缀与（Managed/Adopt 所需的）推理前缀（新安装不再使用固定的 `/console` 默认值；支持独立自定义/重新随机，或显式勾选共用入口确认项；External 仅配置控制前缀且客户端直连外部 CPA 真实地址），再选择 New Managed / Adopt / External 并完成资格检查（v2 仅支持 CPA v8，内置固定 `v8.0.55`，拒绝 `< 8` 且不承诺未来主版本；公开 Fresh Adopt 仅接纳网络既有 CPA v8 `network_existing` 并拒绝 `legacy_managed`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查）。New Managed 会在完成页一次性展示首次 Client Key，随后应按实际推理前缀（如 OpenAI `<origin><inference-prefix>/v1`，Claude/Gemini `<origin><inference-prefix>`）完成首次请求验证；Admin Key 与 Client Key 严格分离。安装完成后，后续登录打开提交的控制前缀（例如 `https://cpamp.example.com/<你的控制前缀>`，前端 API 位于 `<控制前缀>/api/v2/*`；此前已提交 `/console` 的旧 v2 实例继续保留 `/console`，若缺少推理前缀则在登录后完成一次性补全，且不会回退到 `/` 或无前缀 `/v1`）；普通补丁升级会保留已提交前缀，没有通用前缀编辑页或环境变量覆盖开关。v2 不提供 `/management.html`，访问返回 404。若前置反向代理，须完整透传带前缀路径（不要二次剥离）并支持 SSE 与 WebSocket，见[反向代理](./reverse-proxy.md)。重新签发 `initialize`、重置管理员密钥、备份或迁移前先停止整个服务；不要并行运行 systemd 和 `cpampctl start`。升级已有 1.x 必须使用 [v1.14.10 离线迁移和回滚手册](../operations/update.md)（Managed 升级来源在停机导入前也须已升级到 CPA v8；升级验证同样会要求配置控制/推理前缀，完成后进入对应控制前缀，而非 `/management.html`），不得指向原 1.x 目录直接启动 v2。
+在浏览器将公开 origin 与完整 Handoff 路径拼接，设置 Admin Key、配置独立随机生成的控制入口前缀与（Managed/Adopt 所需的）推理前缀（新安装不再使用固定的 `/console` 默认值；支持独立自定义/重新随机，或显式勾选共用入口确认项；External 仅配置控制前缀且客户端直连外部 CPA 真实地址），再选择 New Managed / Adopt / External 并完成资格检查（v2 仅支持 CPA v8，内置固定 `v8.0.55`，拒绝 `< 8` 且不承诺未来主版本；公开 Fresh Adopt 仅接纳网络既有 CPA v8 `network_existing` 并拒绝 `legacy_managed`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查）。New Managed 会在完成页一次性展示首次 Client Key，随后应按实际推理前缀（如 OpenAI `<origin><inference-prefix>/v1`，Claude/Gemini `<origin><inference-prefix>`）完成首次请求验证；Admin Key 与 Client Key 严格分离。安装完成后，后续登录打开提交的控制前缀（例如 `https://cpamp.example.com/<你的控制前缀>`，前端 API 位于 `<控制前缀>/api/v2/*`；此前已提交 `/console` 的旧 v2 实例继续保留 `/console`，若缺少推理前缀则在登录后完成一次性补全，且不会回退到 `/` 或无前缀 `/v1`）；普通补丁升级会保留已提交前缀，没有通用前缀编辑页或环境变量覆盖开关。v2 不提供 `/management.html`，访问返回 404。若前置反向代理，须完整透传带前缀路径（不要二次剥离）并支持 SSE 与 WebSocket，见[反向代理](./reverse-proxy.md)。重新签发 `initialize`、重置管理员密钥、备份或迁移前先停止整个服务；不要并行运行 systemd 和 `cpampctl start`。升级已有 1.x 原生部署请按下方 [`cpampctl migrate-from-v1`](#migrate-from-v1) 与 [v1.14.10 离线迁移和回滚手册](../operations/update.md) 执行（Managed 升级来源在停机导入前也须已升级到 CPA v8；升级验证同样会要求配置控制/推理前缀，完成后进入对应控制前缀，而非 `/management.html`），不得指向原 1.x 目录直接启动 v2。
 
 当前 Native 包的许可证查验以实际包内 `LICENSE` 与 `share/licenses/cli-proxy-api/LICENSE` 为准；镜像的第三方清单与 Provenance 路径不适用于 Native，见 [发布与许可证](../reference/releases.md)。
+
+### 从 1.x 原生部署迁移到 v2（`cpampctl migrate-from-v1`） {#migrate-from-v1}
+
+如需将现有的 Linux `amd64` 1.x 原生部署（`v1.14.x`，例如 `/opt/cpa-manager-plus` 与 `cpa-manager-plus.service`）迁移到 v2 Native，请使用发行包内置的 `cpampctl migrate-from-v1` 引导流程（完整来源前提、对账说明与故障代码见[更新与回滚手册](../operations/update.md#linux-native-1x-v2-guided-migration)）。
+
+**前置约束（停机前 Fail-Closed 校验）**
+
+- **必须具备 root 权限**：`--confirm` 与 `--rollback` 必须通过 `sudo` 以 root 权限运行，dry-run 同样建议使用 `sudo` 以只读检查 1.x unit、环境文件、数据与 CPA 目录。
+- **`ProtectHome=true` 路径限制**：由于 `cpamp.service` 启用了 `ProtectHome=true`（隐藏 `/home`、`/root` 与 `/run/user`），1.x 数据目录（`--from-data-dir` 或自动探测值）、可选 1.x CPA 目录（`--from-cpa-dir` 或 `<from-home>/cpa`）、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均**不得**位于 `/home`、`/root` 或 `/run/user` 下；命中任一路径时，命令会在停止 1.x 服务之前直接拒绝。
+- **非重叠空目标与禁止符号链接**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空目录且不与 1.x 目录或 `--state-dir` 重叠；源、目标、CPA 目录及其祖先路径上的符号链接均会被拒绝。
+- **CPA v8 前提**：若原 1.x 部署包含托管 CPA，停机导入前必须已在 1.x 栈内升级到 **CPA v8**（推荐 `v8.0.55+`）；如该 CPA 目录不在 `<from-home>/cpa`，需通过 `--from-cpa-dir <v1-cpa-dir>` 显式指定。
+
+**第 1 步：解压、只读 dry-run 预览与 `--confirm` 执行**
+
+校验 `checksums.txt` 后，将 `cpamp-native-v2_<ver>_linux_amd64.tar.gz` 解压到 `/opt/cpamp`（或先解压到 `/opt/cpamp` 之外的临时解包目录并运行 `sudo ./cpampctl migrate-from-v1 --home /opt/cpamp ...`，命令会在对账完成后自动把 v2 程序发布到 `--home`）。先运行不带 `--confirm` 的只读 dry-run，核对计划并完成 1.x 离线备份后再追加 `--confirm`：
+
+```bash
+# 1. 只读 dry-run（默认 /opt/cpa-manager-plus 布局；按需补充 --from-* / --home / --public-origin）
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --public-origin https://cpamp.example.com
+
+# 指定自定义 1.x 路径示例（若托管 CPA 位于 <from-home>/cpa 之外，传入 --from-cpa-dir）
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --from-home <v1-home> \
+  --from-service <v1-unit> \
+  --from-data-dir <v1-data-dir> \
+  --from-cpa-dir <v1-cpa-dir> \
+  --home /opt/cpamp \
+  --public-origin https://cpamp.example.com
+
+# 2. 确认计划并完成离线备份后执行迁移（使用自定义参数时同步传入）
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --public-origin https://cpamp.example.com \
+  --confirm
+```
+
+- 其他常用选项：`--source-version <v1.14.x>`（默认 `v1.14.10`）、`--state-dir <dir>`（默认 `/var/lib/cpamp-v2-upgrade`）、`--service-name <unit>`（默认 `cpamp.service`）。
+- `--confirm` 会停止 1.x 服务，依次执行 `upgrade preflight` → `upgrade run` → `upgrade reconcile`，**字节级只读保留原 1.x 数据不改写**，在 `--state-dir` 写入 `0600` 迁移清单，在 `<home>/cpamp.env`（`0600`）写入 `CPAMP_UPGRADE_*`（含可选 `CPAMP_PUBLIC_ORIGIN`），随后安装并启动启用了 `upgrade-worker` 的 `cpamp.service`。**切勿**在迁移后的目录执行 `cpamp initialize`。
+
+**第 2 步：打开 Upgrade UI 完成激活（`SIGUSR1` 同 PID 原地换代）**
+
+- 如运行 `--confirm` 时未传 `--public-origin`，请编辑 `/opt/cpamp/cpamp.env`（保留 `root:root`、`0600` 与既有 `CPAMP_UPGRADE_*` 变量）设置 `CPAMP_PUBLIC_ORIGIN=https://<你的域名>`，再执行 `sudo systemctl restart cpamp.service` 使其生效。
+- 在浏览器打开 `https://<public-origin>/.well-known/cpamp-bootstrap/ui`，使用**原 1.x Manager 管理员密钥**登录，完成历史对账确认、CPA 模式与控制/推理前缀配置并通过验证，然后点击 **激活（Activate）**。
+- 在 Linux Native 上，激活会由 `upgrade-worker` 向 `cpamp-launcher` 发送 `SIGUSR1`，触发有序排空并以**同 PID 原地 `unix.Exec`** 直接切入正常 v2 运行拓扑（兼容 `cpamp.service` 的 `Restart=on-failure`，不会退出停机），同时自动剥离 `CPAMP_UPGRADE_*`。
+- 迁移与日常运维始终通过 `sudo systemctl stop/start/restart cpamp.service` 管理服务；**不要**运行 `cpampctl start/stop/restart` 绕过 `systemd`。
+
+**第 3 步：验收与激活前显式回滚（`--rollback`）**
+
+```bash
+# 激活后确认服务状态与已提交的访问前缀
+sudo systemctl status cpamp.service
+sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp access show
+
+# 修改 cpamp.env（如补设 CPAMP_PUBLIC_ORIGIN）或日常启停始终通过 systemctl 执行：
+sudo systemctl restart cpamp.service
+
+# 激活前或需要中止迁移时显式回滚（若使用了自定义 --state-dir 需一并传入）：
+sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
+```
+
+`--rollback` 会停止并禁用 `cpamp.service`、恢复并启动原先记录的 1.x 服务（若迁移前处于启用/运行状态），原 1.x 数据保持只读未改；已保留的 v2 目录与备份归档供排查使用。
 
 ## 1.x Stable：多平台单二进制包
 

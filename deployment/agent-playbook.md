@@ -5,7 +5,7 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 
 # AI Agent 部署与升级手册（v2 Beta）
 
-本页适用于计划将 **CPAMP v2 Beta（`v2.0.0-beta.1`）** 的全新部署或 1.x Docker 到 v2 的受控升级交由 AI 编程/运维 Agent（如 Claude Code、Codex、OpenClaw、Cursor）协助执行的用户。文档明确划分了 Agent 可自动执行的命令边界、必须停机确认的门禁，以及只能由运维人员在浏览器亲自完成的交接步骤。
+本页适用于计划将 **CPAMP v2 Beta（`v2.0.0-beta.1`）** 的全新部署或 1.x（Docker 或 Linux Native）到 v2 的受控升级交由 AI 编程/运维 Agent（如 Claude Code、Codex、OpenClaw、Cursor）协助执行的用户。文档明确划分了 Agent 可自动执行的命令边界、必须停机确认的门禁，以及只能由运维人员在浏览器亲自完成的交接步骤。
 
 可直接交给 Agent 抓取的独立纯 Markdown 运行手册（无网页排版噪音、仅含绝对链接）：[中文纯 Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md) ｜ [English pure Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md)。
 
@@ -56,7 +56,7 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 | 先做只读探测 | 未做环境检查或未经用户确认就下载文件、修改配置、启停容器 | 先执行 Phase 0 只读命令并汇报架构、端口、存储与升级前置条件，获得明确确认后再执行写操作 |
 | 平台架构门禁 | 在 `arm64`/`aarch64`、macOS Native 或 Windows Native 上强行部署 `v2.0.0-beta.1` | 核对 `uname -m` 必须为 `x86_64`（`v2.0.0-beta.1` 仅支持 `linux/amd64`）；不匹配则立即停止 |
 | 停服前强制离线备份 | 未经人工确认备份就直接停止或升级 1.x 实例 | 升级前必须由人工确认已完成 `data.key`、完整数据目录（`usage.sqlite`、`-wal`、`-shm`）及 `usage-archives/` 的离线备份 |
-| 首次运行禁止 `--confirm` | 首次调用 `upgrade-cpamp-v2.sh` 时附带 `--confirm` 跳过计划审阅 | 首次运行不带 `--confirm`，让脚本打印完整停机与迁移计划，待人工审阅确认后再推进 |
+| 首次运行禁止 `--confirm` | 首次调用 `upgrade-cpamp-v2.sh` 或 `cpampctl migrate-from-v1` 时附带 `--confirm` 跳过计划审阅 | 首次运行不带 `--confirm`，让脚本打印完整停机与迁移计划，待人工审阅确认后再推进 |
 | 严禁对 v2 运行 `install-cpamp.sh` | 调用 1.x 的 `bin/install-cpamp.sh` 来安装或升级 v2 Beta | `bin/install-cpamp.sh` 仅用于 1.x Stable；v2 必须使用本文规定的 4 种受控路径之一 |
 | 镜像标签规范 | 使用 `:latest`、浮动别名或带前导 `v` 的标签（如 `:v2.0.0-beta.1`） | OCI 镜像标签不带前导 `v`：使用 `seakee/cpamp:2.0.0-beta.1-full` 或 `seakee/cpamp:2.0.0-beta.1`（Beta 不发布 `:latest`） |
 | Embedded Compose 不读 `CPAMP_IMAGE` | 试图靠传入 `CPAMP_IMAGE` 让 `docker-compose.v2-embedded.yml` 切换为 `slim` | `docker-compose.v2-embedded.yml` 直接固定了 `full` 镜像；需要 `slim` 时改用 `docker run`、显式修改 `docker-compose.yml` 中的 `image:` 或采用方案 B |
@@ -88,9 +88,9 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 汇报完上述结果后，Agent 必须向用户确认以下信息，收到明确答复前不得进入执行阶段：
 
-- **操作类型与路径**：全新部署（方案 A / B / D）还是 1.x Docker 升级（方案 C），以及镜像变体（推荐 `full`，仅使用外部 CPA 时可选 `slim`）。
+- **操作类型与路径**：全新部署（方案 A / B / D）还是 1.x 升级（Docker 方案 C / Linux Native 方案 D），以及镜像变体（推荐 `full`，仅使用外部 CPA 时可选 `slim`）。
 - **公开访问 Origin（`CPAMP_PUBLIC_ORIGIN`）**：公网或跨网访问必须确认真实 HTTPS 域名（已配好 TLS 反向代理），明文 HTTP 仅限可信本地或隔离测试网。
-- **1.x 升级额外前置确认**（仅方案 C）：确认 1.x 已在受支持的 `v1.14.x`（推荐 `v1.14.10`）、CPA 为 `v8`（`>= v8.0.55`），并且人工已完成离线备份（`data.key`、`usage.sqlite` 及 `-wal`/`-shm`、`usage-archives/`）。
+- **1.x 升级额外前置确认**（方案 C 或 1.x Native 方案 D）：确认 1.x 已在受支持的 `v1.14.x`（推荐 `v1.14.10`）、托管 CPA 为 `v8`（`>= v8.0.55`），并且人工已完成离线备份（`data.key`、`usage.sqlite` 及 `-wal`/`-shm`、`usage-archives/`）。
 
 ## 执行路径（按场景选择）
 
@@ -101,7 +101,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 | 方案 A：Embedded 单容器 | 全新 Docker 部署（默认首选） | `seakee/cpamp:2.0.0-beta.1-full`（内置 CPA `v8.0.55`） | Docker 命名卷 |
 | 方案 B：宿主目录存储 | 全新 Docker 部署且需直接在宿主机管理/备份数据目录 | `seakee/cpamp:2.0.0-beta.1-full` 或 `seakee/cpamp:2.0.0-beta.1` | 单一 Linux 本地 POSIX 宿主目录 |
 | 方案 C：1.x Docker 升级 | 将受支持的 `v1.14.x` Docker 实例受控迁移到 v2 | `seakee/cpamp:2.0.0-beta.1-full` 或 `seakee/cpamp:2.0.0-beta.1` | 新建独立命名卷或指定 `--target-data-dir` |
-| 方案 D：Linux 原生包 | 无 Docker 的 `linux/amd64` 主机（`systemd` 托管） | `cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz` | `/opt/cpamp/data` 宿主目录 |
+| 方案 D：Linux 原生包 | 无 Docker 的 `linux/amd64` 主机（全新部署或 1.x Native 迁移，`systemd` 托管） | `cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz` | `/opt/cpamp/data` 宿主目录 |
 
 ### 方案 A：全新部署 — Embedded 单容器（推荐 `full`）
 
@@ -200,6 +200,19 @@ sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 
 如需远程或经反向代理访问，请在运行 `initialize` 之前将 `CPAMP_PUBLIC_ORIGIN` 写入 `/opt/cpamp/cpamp.env`（属主 `root:root`、权限 `0600`）并执行 `sudo systemctl restart cpamp.service`。随后同样暂停并将完整的 `/.well-known/cpamp-bootstrap/ui#handoff=...` 认领地址交给用户。
 
+若目标主机需要从 **1.x Native（`v1.14.x`）引导迁移到 v2 Native**，在完成以上下载、校验与解压后，**不要**执行 `cpampctl install` 或 `cpamp initialize`：先确认 1.x 数据目录、可选 `--from-cpa-dir`、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均不在 `/home`、`/root` 或 `/run/user` 下（受 `cpamp.service` `ProtectHome=true` 约束，命中的话命令会在停止 1.x 前直接拒绝），再先运行只读 dry-run 预览计划、获人工确认后执行 `--confirm`，最后转交 `https://<public-origin>/.well-known/cpamp-bootstrap/ui` 完成激活（激活会通过 `SIGUSR1` 触发同 PID 原地 `unix.Exec` 切入正常 `cpamp.service`；始终使用 `systemctl`，禁止用 `cpampctl start/stop/restart` 绕过 `systemd`）：
+
+```bash
+# 1. 只读 dry-run（严禁首次传入 --confirm；如 1.x 使用自定义路径或外部位置 CPA，追加 --from-* 参数）
+sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com
+
+# 2. 人工审阅计划并确认 1.x 离线备份后执行迁移（若后续编辑 /opt/cpamp/cpamp.env，执行 sudo systemctl restart cpamp.service）
+sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com --confirm
+
+# 3. 仅在激活前且获人工明确授权回滚时执行（保持 1.x 原数据不改写并恢复原 1.x 服务）
+sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
+```
+
 ## 人工交接检查点与部署后验收
 
 | 阶段 | Agent 职责 | 人工运维职责 |
@@ -208,7 +221,7 @@ sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 | 下载、校验与升级计划审阅 | 下载资产、核对 `checksums.txt`、在不带 `--confirm` 时展示升级计划 | 审阅脚本与停机计划，明确授权继续执行 |
 | 全新部署 `initialize` 认领 | 启动容器或服务、运行 `cpamp initialize` 并将完整认领链接私密转交 | 在浏览器打开链接，设置 Admin Key、提交访问前缀、选择 CPA 模式并保存一次性 Client Key |
 | 1.x 升级浏览器向导 | 运行升级第 1 步并转交 `/.well-known/cpamp-bootstrap/ui` 地址 | 使用原 1.x Manager Admin Key 登录、确认历史差异、选择 CPA 与前缀、运行验证并点击激活 |
-| Compose 交接或回滚 | 仅在收到明确指令后运行 `--handoff-compose` 或 `--rollback` | 确认激活完成或决定回滚，并核实容器与数据留存状态 |
+| Compose 交接或回滚 | 仅在收到明确指令后运行 `--handoff-compose`、`--rollback` 或 `migrate-from-v1 --rollback` | 确认激活完成或决定回滚，并核实容器/服务与数据留存状态 |
 | 部署后只读验收 | 运行 `cpamp access show` 与只读状态核对，不输出任何密钥 | 登录控制前缀验证后台可用，并使用 Client Key 完成首次模型请求验收 |
 
 ### 找回或核对访问前缀
