@@ -9,7 +9,7 @@
 - 本页的 Docker 升级流程面向 **v2 Beta 预发布通道**，升级前仍请先做好完整离线备份，且不要在未验证回滚方案的情况下直接操作关键生产实例。如需交给 AI Agent 执行升级，请配合 [AI Agent 部署与升级指南](../deployment/agent-playbook.md) 的安全护栏操作。
 :::
 
-默认 Docker 升级不再要求人工拼接一次性 CLI。运行与所选 v2 源码同版的 `bin/upgrade-cpamp-v2.sh`，由它完成来源发现、备份、copy-in、对账与独立目标创建，再在浏览器完成 CPA 与访问入口决策。旧的多命令 `run`/`cpa-import`/`verify`/属主修正循环只是 CLI 高级路径（见下方 Native 与 CLI 引擎），不是常规 Docker 流程。镜像的 `full`/`slim` 能力见 [v2 Docker 安装](../deployment/docker.md)。
+默认 Docker 升级不再要求人工拼接一次性 CLI。运行与所选 v2 源码同版的 `bin/upgrade-cpamp-v2.sh`，由它完成来源发现、备份、copy-in、对账与独立目标创建，再在浏览器完成 CPA 与访问入口决策。旧的多命令 `run`/`cpa-import`/`verify`/属主修正循环只是 CLI 高级路径（见下方 CLI 引擎），不是常规 Docker 流程。镜像的 `full`/`slim` 能力见 [v2 Docker 安装](../deployment/docker.md)；`linux/amd64` 原生包 1.x → v2 迁移请使用内置引导命令，见下方 [Linux Native 1.x → v2 引导迁移](#linux-native-1x-v2-guided-migration)。
 
 ### 第 1 步：准备脚本、镜像与独立状态目录
 
@@ -108,9 +108,40 @@ bash bin/upgrade-cpamp-v2.sh --state-dir /srv/cpamp/upgrade-state --rollback
 - External 只设置管理入口前缀，模型推理仍直连外部独立运维的 CPA。若先用 `--mode managed` 准备，脚本会停止原 CPA；此时改选 External 必须另行提供一个已运行且可达的 CPA，升级页面不能启动 Docker 容器。
 - External 地址必须同时被目标容器和实际客户端访问到；跨 Docker 网络时用 `--network` 接入既有网络，不要假设 Docker 内部 DNS 名在外部网络或宿主机上可用。
 
-### CLI 引擎与 Native（手动路径）
+### Linux Native 1.x → v2 引导迁移（`cpampctl migrate-from-v1`） {#linux-native-1x-v2-guided-migration}
 
-脚本只覆盖 Docker 旧部署；Native 或手工准备的安装不承诺由脚本升级，也不能把 Docker 命令改成 Native 命令照抄。CLI 升级引擎仍是可复用的高级路径，下列步骤自包含：
+`linux/amd64` 原生包部署（`v1.14.x`）同样不需要手动拼接多条底层 CLI。校验并解压 `cpamp-native-v2_<ver>_linux_amd64.tar.gz` 到 `/opt/cpamp`（或先解压在 `/opt/cpamp` 之外再运行 `./cpampctl migrate-from-v1 --home /opt/cpamp` 自动发布包文件）后，使用内置 `cpampctl migrate-from-v1` 完成引导迁移；包布局与服务细节见 [原生包部署](../deployment/native.md#migrate-from-v1)。
+
+- **root 与 `ProtectHome=true` 约束**：`--confirm` 与 `--rollback` 必须通过 `sudo` 以 root 运行（dry-run 也建议加 `sudo`）。由于 `cpamp.service` 设置了 `ProtectHome=true`，1.x 数据目录（`--from-data-dir` 或自动探测）、可选 1.x CPA 目录（`--from-cpa-dir` 或 `<from-home>/cpa`）、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均**不得**位于 `/home`、`/root` 或 `/run/user` 下；命中任一路径时命令会在停止 1.x 前直接拒绝。
+- **空目标与 CPA v8 要求**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空且不与 1.x 目录或 `--state-dir` 重叠，路径与祖先目录不得含符号链接；若原 1.x 托管了 CPA，停机前须已升级至 **CPA v8**（不在 `<from-home>/cpa` 时显式传入 `--from-cpa-dir <v1-cpa-dir>`）。
+
+```bash
+# 1. 只读 dry-run：检查 1.x unit/env/data/CPA 并打印完整计划（不停止 1.x，不写入文件）
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --from-home <v1-home> \
+  --from-service <v1-unit> \
+  --public-origin https://cpamp.example.com
+
+# 2. 确认计划与离线备份后执行迁移（按需补充 --from-data-dir / --from-cpa-dir / --home / --state-dir）
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --from-home <v1-home> \
+  --from-service <v1-unit> \
+  --public-origin https://cpamp.example.com \
+  --confirm
+```
+
+1. `--confirm` 会停止原 1.x 服务，依次执行 `upgrade preflight` → `upgrade run` → `upgrade reconcile`，**字节级只读保留原 1.x 数据**，在 `--state-dir`（默认 `/var/lib/cpamp-v2-upgrade`）写入 `0600` 迁移清单并在 `<home>/cpamp.env`（`0600`）写入 `CPAMP_UPGRADE_*`，随后安装并启动启用了 `upgrade-worker` 的 `cpamp.service`（切勿执行 `cpamp initialize`）。
+2. 如需后续修改 `CPAMP_PUBLIC_ORIGIN`，在保留 `/opt/cpamp/cpamp.env` 的 `0600` 权限与现有变量后执行 `sudo systemctl restart cpamp.service`。随后打开 `https://<public-origin>/.well-known/cpamp-bootstrap/ui`，使用**原 1.x Manager 管理员密钥**登录并完成对账确认、CPA 与前缀配置和验证，再点击 **激活（Activate）**。
+3. **Linux Native 原地激活切换**：点击激活时，`upgrade-worker` 向 `cpamp-launcher` 发送 `SIGUSR1`，触发有序排空与**同 PID 原地 `unix.Exec`**，直接在 `cpamp.service`（`Restart=on-failure`）下切换至正常 v2 服务并自动剥离 `CPAMP_UPGRADE_*`。此后始终使用 `sudo systemctl stop/start/restart cpamp.service` 管理服务，不要用 `cpampctl start/stop/restart` 绕过 `systemd`。
+4. **显式回滚**：激活前或需要中止迁移时运行以下命令，将停止并禁用 `cpamp.service`、恢复并启动原 1.x 服务且不触碰原 1.x 数据（保留 v2 目录与备份归档供排查；若使用过自定义 `--state-dir` 请一并传入）：
+
+```bash
+sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
+```
+
+### CLI 引擎（高级手动路径）
+
+`bin/upgrade-cpamp-v2.sh` 覆盖 Docker 部署，标准 Linux Native 部署请使用上方的 `cpampctl migrate-from-v1`。仅在定制目录结构或需要手工分步控制时，才需直接调用底层 CLI 升级引擎（下列步骤自包含）：
 
 1. 停止旧 1.x Manager、待导入 CPA 及目标 Native launcher/systemd 栈。用原 1.x 绝对数据目录作为 `--legacy`，新包的绝对 `data/` 作为目标；离线执行 `preflight --target-dir ...` → `run --target ...` → `reconcile --target ...`。`--target-dir` 只属于 `preflight`；自定义备份目录在 `run/reconcile` 中用 `--bundle`，在 `rollback --prepare/--verify` 中用同一路径的 `--backup`。若宿主机 `TMPDIR` 落在 `--legacy`、`--target` 或 `--backup` 内部，可在 `preflight`、`run`、`reconcile`、`cpa-import`、`external-connect`、`verify`、`status` 与 `rollback --prepare/--verify` 上显式传入 `--scratch-dir <独立临时目录>` 覆盖 `TMPDIR`（仍会校验其不与源/目标/备份目录重叠）。
 2. External 用宿主机私有凭证文件执行 `external-connect`，必要时同步 `store-cpa-connection`，再离线执行 `verify`。Managed 则在对账成功后启动已配置的 Native launcher/systemd 服务，保持公开业务隔离；未完成升级时 Manager 保持只读并释放锁，Runtime Supervisor 必须运行。执行 `cpa-import --legacy <旧目录> --target <新data目录> --cpa-dir <旧CPA目录> --cpa-auth-dir <旧CPA凭证目录> --cpa-version <实际CPA-v8版本> --plugins false`，并通过实际的 `CPAMP_RUNTIME_URL`、`CPAMP_RUNTIME_TOKEN_FILE` 指向运行中的 Supervisor（Native 默认 `http://127.0.0.1:18318` 与 `<包根目录>/run/runtime-token`，不是 Docker 的 `9081` 与 `/data/runtime-secret/token`）；`cpa-import` 还需 `CPA_UPSTREAM_URL` 或 `--destination-url`。随后执行 `verify --legacy ... --target ... --control-base-path '/<控制前缀>' --inference-base-path '/<推理前缀>'`（External 不传推理前缀）。

@@ -1,6 +1,6 @@
 # CPAMP v2 Beta (`v2.0.0-beta.1`) AI Agent 运行手册
 
-你是一名负责在目标主机上执行 **CPAMP v2 Beta（`v2.0.0-beta.1`）** 全新部署或 1.x Docker 受控升级的运维 Agent。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
+你是一名负责在目标主机上执行 **CPAMP v2 Beta（`v2.0.0-beta.1`）** 全新部署或 1.x（Docker / Linux Native）受控升级的运维 Agent。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
 
 - 本文件规范地址：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
 - 英文版本：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
@@ -25,17 +25,17 @@
 3. **门禁 G2（方案与 Origin 确认）**：必须获得用户对以下项的明确确认：
    - 执行路径（方案 A / B / C / D）与镜像变体（`full` 或 `slim`）；
    - `CPAMP_PUBLIC_ORIGIN`（公网/跨网必须为真实 `https://` 域名且已配置 TLS 反向代理；明文 `http://` 仅限可信本地或隔离测试网）；
-   - 若为方案 C（1.x 升级）：用户已书面确认 1.x 在受支持的 `v1.14.x`（推荐 `v1.14.10`）、CPA 为 `v8`（`>= v8.0.55`），且在运行 `upgrade-cpamp-v2.sh` 前已先停止 1.x 并完成 `data.key`、整个数据目录（`usage.sqlite`、`-wal`、`-shm`）与 `usage-archives/` 的离线备份。
-4. **门禁 G3（升级计划审阅）**：首次执行 `upgrade-cpamp-v2.sh` 时禁止传入 `--confirm`，必须将完整只读升级计划交由人工审阅并批准后再推进。
-5. **门禁 G4（浏览器人工交接）**：执行 `cpamp initialize` 或升级脚本第 1 步后必须暂停，按第 7 节模板将 `/.well-known/cpamp-bootstrap/ui` 链接交给人工在浏览器完成；未获人工确认完成前不得继续后续步骤。
-6. **门禁 G5（Compose 交接与回滚）**：未经人工明确授权，禁止运行 `--handoff-compose` 或 `--rollback`。
+   - 若为 1.x 升级（Docker 方案 C / Linux Native 方案 D）：用户已书面确认 1.x 在受支持的 `v1.14.x`（推荐 `v1.14.10`）、托管 CPA 为 `v8`（`>= v8.0.55`），且在运行 `upgrade-cpamp-v2.sh` 或 `cpampctl migrate-from-v1 --confirm` 前已先停止 1.x（或交由引导命令在核对计划后停机）并完成 `data.key`、整个数据目录（`usage.sqlite`、`-wal`、`-shm`）与 `usage-archives/` 的离线备份。
+4. **门禁 G3（升级计划审阅）**：首次执行 `upgrade-cpamp-v2.sh` 或 `cpampctl migrate-from-v1` 时禁止传入 `--confirm`，必须将完整只读升级计划交由人工审阅并批准后再推进。
+5. **门禁 G4（浏览器人工交接）**：执行 `cpamp initialize`、升级脚本第 1 步或 `migrate-from-v1 --confirm` 后必须暂停，按第 7 节模板将 `/.well-known/cpamp-bootstrap/ui` 链接交给人工在浏览器完成；未获人工确认完成前不得继续后续步骤。
+6. **门禁 G5（Compose 交接与回滚）**：未经人工明确授权，禁止运行 `--handoff-compose`、`--rollback` 或 `migrate-from-v1 --rollback`。
 
 ## 3. 严禁行为
 
 - 严禁运行 `bin/install-cpamp.sh`（该脚本仅用于 1.x Stable，不适用于 v2）。
 - 严禁使用 `:latest`、`:beta`、`:beta-full`、`:full`、`:slim` 或带前导 `v` 的镜像标签（如 `seakee/cpamp:v2.0.0-beta.1`）。
 - 严禁向 `docker-compose.v2-embedded.yml` 传递 `CPAMP_IMAGE` 来切换镜像（该文件直接固定 `full` 镜像，不会插值 `CPAMP_IMAGE`）。
-- 严禁在首次运行 `upgrade-cpamp-v2.sh` 时传入 `--confirm`。
+- 严禁在首次运行 `upgrade-cpamp-v2.sh` 或 `cpampctl migrate-from-v1` 时传入 `--confirm`，也严禁在 Linux Native 中运行 `cpampctl start/stop/restart` 绕过 `systemd`。
 - 严禁把 1.x 数据卷直接挂载到 v2 容器 `/data`，严禁手工对 1.x 数据执行 `chown`、删除锁文件或直接编辑 SQLite。
 - 严禁使用无头浏览器或脚本代替人工填写向导、确认历史差异或伪造浏览器激活完成。
 - 严禁盲目传入 `--confirm-v2-removed`（仅限人工核实交接后的 Compose 容器已手动移除且无其他容器占用目录）。
@@ -67,10 +67,11 @@ df -T /srv 2>/dev/null || df -T /var/lib
 ```text
 uname -s == Linux && uname -m == x86_64 ?
 ├── 否 -> 立即停止并报告：v2.0.0-beta.1 仅支持 linux/amd64
-└── 是 -> 宿主机已有运行中或待迁移的 1.x Docker 部署？
-    ├── 是 -> 核实 1.x 为受支持的 v1.14.x（推荐 v1.14.10）、CPA 为 v8（>= v8.0.55）、离线备份已确认 -> 选【方案 C】
+└── 是 -> 宿主机已有运行中或待迁移的 1.x 部署？
+    ├── 1.x Docker -> 核实 1.x 为受支持的 v1.14.x（推荐 v1.14.10）、CPA 为 v8（>= v8.0.55）、离线备份已确认 -> 选【方案 C】
+    ├── 1.x Native -> 核实 v1.14.x、托管 CPA 为 v8、离线备份及所有路径不在 /home|/root|/run/user -> 选【方案 D：cpampctl migrate-from-v1】
     └── 否（全新部署）-> 目标主机是否使用 Docker？
-        ├── 否 -> 选【方案 D：linux/amd64 原生包】
+        ├── 否 -> 选【方案 D：linux/amd64 原生包（cpampctl install）】
         └── 是 -> 是否需要宿主机单一目录直挂（且目标目录在 ext4/xfs/btrfs/zfs 上）？
             ├── 是 -> 选【方案 B：宿主单一目录存储（支持 full / slim）】
             └── 否 -> 需要内置 CPA（推荐 full）还是纯外部 CPA（slim）？
@@ -165,6 +166,16 @@ sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 - 若需要远程或反向代理访问，必须在执行 `initialize` 前将 `CPAMP_PUBLIC_ORIGIN=<用户确认的Origin>` 写入 `/opt/cpamp/cpamp.env`（`root:root`、`0600`）并执行 `sudo systemctl restart cpamp.service`。
 - `cpamp initialize` 输出后立即暂停，按第 7 节模板交接给用户。
 
+若目标主机需要从 **1.x Native（`v1.14.x`）迁移到 v2 Native**，下载校验并解压到 `/opt/cpamp` 后改用 `cpampctl migrate-from-v1`（**不要**执行 `cpampctl install` 或 `cpamp initialize`）：先确认 1.x 数据、可选 `--from-cpa-dir`、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均不在 `/home`、`/root` 或 `/run/user` 下（`ProtectHome=true`），首次仅执行不带 `--confirm` 的只读 dry-run；经门禁 G3 批准后追加 `--confirm`（如后续编辑 `/opt/cpamp/cpamp.env` 须执行 `sudo systemctl restart cpamp.service`），随后在门禁 G4 按第 7 节模板 B 转交 `https://<public-origin>/.well-known/cpamp-bootstrap/ui`（点击激活后由 `upgrade-worker` 向 `cpamp-launcher` 发送 `SIGUSR1` 并以同 PID 原地 `unix.Exec` 切入正常 `cpamp.service`；日常始终使用 `systemctl`，禁止 `cpampctl start/stop/restart`）：
+
+```bash
+# 1. 只读 dry-run（门禁 G3 批准前禁止加 --confirm；按需传入 --from-home / --from-service / --from-data-dir / --from-cpa-dir）
+sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com
+
+# 2. 获门禁 G3 批准且 1.x 离线备份已确认后执行迁移
+sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com --confirm
+```
+
 ## 7. 人工交接协议（暂停时输出模板）
 
 ### 模板 A：全新部署初始化交接
@@ -241,6 +252,7 @@ bash upgrade-cpamp-v2.sh \
 
 - 仅在人工核实交接后的 Compose 容器已被彻底移除且无其他容器占用目录后，才允许追加 `--confirm-v2-removed`。
 - 回滚只停止 v2 目标并重启升级前实际运行中的 1.x 容器；v2 数据与备份会被保留用于排查，**不会**将升级后写入 v2 的新数据反向同步回 1.x。
+- **1.x Native 回滚（方案 D）**：仅在门禁 G5 授权后运行 `sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback`，停止并禁用 `cpamp.service`、恢复原 1.x 服务且不改动原 1.x 数据。
 
 ## 10. 官方参考链接
 

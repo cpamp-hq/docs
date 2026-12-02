@@ -9,7 +9,7 @@
 - The Docker upgrade flow on this page targets the **v2 Beta prerelease channel**. Always take a complete offline backup first and verify your rollback plan before touching critical production instances. If you want an AI agent to run the upgrade, follow the guardrails in the [AI Agent Deployment and Upgrade Playbook](../deployment/agent-playbook.md).
 :::
 
-Default Docker upgrades no longer require assembling one-shot CLI commands by hand. Run `bin/upgrade-cpamp-v2.sh` from the same v2 source version: it discovers the source, takes the backup, copies in, reconciles, and creates the separate target, then the browser completes the CPA and access-route decisions. The old multi-command `run`/`cpa-import`/`verify`/ownership-correction loop remains only as the advanced CLI path (see Native and the CLI engine below), not the normal Docker flow. For `full`/`slim` image capabilities, see [v2 Docker Installation](../deployment/docker.md).
+Default Docker upgrades no longer require assembling one-shot CLI commands by hand. Run `bin/upgrade-cpamp-v2.sh` from the same v2 source version: it discovers the source, takes the backup, copies in, reconciles, and creates the separate target, then the browser completes the CPA and access-route decisions. The old multi-command `run`/`cpa-import`/`verify`/ownership-correction loop remains only as the advanced CLI path (see the CLI engine below), not the normal Docker flow. For `full`/`slim` image capabilities, see [v2 Docker Installation](../deployment/docker.md); for `linux/amd64` Native 1.x → v2 migration, use the built-in guided command in [Linux Native 1.x → v2 guided migration](#linux-native-1x-v2-guided-migration) below.
 
 ### Step 1: prepare the script, image, and an isolated state directory
 
@@ -108,9 +108,40 @@ The 1.x lock files and `data.key` are owned by `0:0`, while the v2 Manager runs 
 - External sets the control prefix only, and model inference still connects directly to the externally operated CPA. If preparation used `--mode managed`, the script stopped the original CPA; switching to External then requires a separately running and reachable CPA, because the upgrade page cannot start Docker containers.
 - The External address must be reachable from both the target container and the actual clients. Across Docker networks, attach an existing network with `--network`; do not assume a Docker-internal DNS name resolves outside its network or on the host.
 
-### CLI engine and Native (manual path)
+### Linux Native 1.x → v2 guided migration (`cpampctl migrate-from-v1`) {#linux-native-1x-v2-guided-migration}
 
-The script covers Docker deployments only. Native or manually prepared installations are not promised to be upgradeable by the script, and Docker commands must not be copied verbatim as Native commands. The CLI upgrade engine remains a reusable advanced path, and these steps are self-contained:
+`linux/amd64` native deployments (`v1.14.x`) no longer need manual multi-step CLI assembly either. After verifying and extracting `cpamp-native-v2_<ver>_linux_amd64.tar.gz` into `/opt/cpamp` (or extracting outside `/opt/cpamp` and running `./cpampctl migrate-from-v1 --home /opt/cpamp` to stage files into `--home`), run `cpampctl migrate-from-v1` for guided migration; see [Native Packages](../deployment/native.md#migrate-from-v1) for package layout and service details.
+
+- **Root & `ProtectHome=true` rule**: `--confirm` and `--rollback` must run as root via `sudo` (using `sudo` for the dry-run is also recommended). Because `cpamp.service` sets `ProtectHome=true`, 1.x data (`--from-data-dir` or auto-detected), optional 1.x CPA (`--from-cpa-dir` or `<from-home>/cpa`), target `--home`, target `USAGE_DATA_DIR`, and `CPAMP_RUN_DIR` must **not** reside under `/home`, `/root`, or `/run/user`; `migrate-from-v1` fails closed before stopping 1.x if any do.
+- **Empty target & CPA v8 requirement**: target `USAGE_DATA_DIR` (defaults to `<home>/data`) must be empty and non-overlapping with 1.x directories or `--state-dir`, with no symlinks on source, target, or CPA ancestors. Any managed 1.x CPA must already be upgraded to **CPA v8** before stopping (pass `--from-cpa-dir <v1-cpa-dir>` if located outside `<from-home>/cpa`).
+
+```bash
+# 1. Read-only dry-run: inspect 1.x unit/env/data/CPA and print the exact plan without stopping 1.x
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --from-home <v1-home> \
+  --from-service <v1-unit> \
+  --public-origin https://cpamp.example.com
+
+# 2. Execute migration after plan review and offline backup (add --from-data-dir / --from-cpa-dir / --home / --state-dir as needed)
+sudo /opt/cpamp/cpampctl migrate-from-v1 \
+  --from-home <v1-home> \
+  --from-service <v1-unit> \
+  --public-origin https://cpamp.example.com \
+  --confirm
+```
+
+1. `--confirm` stops the 1.x service, runs `upgrade preflight` -> `upgrade run` -> `upgrade reconcile`, **preserves 1.x data byte-for-byte untouched**, writes a `0600` migration manifest in `--state-dir` (default `/var/lib/cpamp-v2-upgrade`) and `<home>/cpamp.env` (`0600`) with `CPAMP_UPGRADE_*`, then installs and starts `cpamp.service` with `upgrade-worker` enabled (do not run `cpamp initialize`).
+2. To set or update `CPAMP_PUBLIC_ORIGIN` afterward, edit `/opt/cpamp/cpamp.env` (preserving `0600` and existing entries) and run `sudo systemctl restart cpamp.service`. Then open `https://<public-origin>/.well-known/cpamp-bootstrap/ui`, sign in with your **original 1.x Manager Admin Key**, finish reconciliation acknowledgements, CPA and prefix setup, and verification, and click **Activate**.
+3. **Linux Native in-place activation**: clicking Activate sends `SIGUSR1` from `upgrade-worker` to `cpamp-launcher`, triggering an orderly drain and **same-PID in-place `unix.Exec`** directly into normal v2 operation under `cpamp.service` (`Restart=on-failure`) while automatically stripping `CPAMP_UPGRADE_*`. Always use `sudo systemctl stop/start/restart cpamp.service` afterward; never run `cpampctl start/stop/restart` to bypass `systemd`.
+4. **Explicit rollback**: before activation or when aborting migration, run the command below to stop and disable `cpamp.service` and restore/start the recorded 1.x service without touching 1.x data (retaining the v2 directory and backup bundle for diagnostics; pass `--state-dir` if customized):
+
+```bash
+sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
+```
+
+### CLI engine (advanced manual path)
+
+`bin/upgrade-cpamp-v2.sh` covers Docker deployments only, and standard Linux Native deployments should use `cpampctl migrate-from-v1` above. Invoke the low-level CLI upgrade engine directly only for custom layouts or manual step-by-step control (these steps are self-contained):
 
 1. Stop the old 1.x Manager, the CPA to be imported, and the target Native launcher/systemd stack. Use the original 1.x absolute data directory as `--legacy` and the new package's absolute `data/` as the target; run `preflight --target-dir ...` → `run --target ...` → `reconcile --target ...` offline. `--target-dir` belongs to `preflight` only; a custom backup directory uses `--bundle` on `run/reconcile` and the same path as `--backup` on `rollback --prepare/--verify`. If host `TMPDIR` points inside `--legacy`, `--target`, or `--backup`, pass an explicit `--scratch-dir <dir>` on `preflight`, `run`, `reconcile`, `cpa-import`, `external-connect`, `verify`, `status`, or `rollback --prepare/--verify` to override `TMPDIR` (overlap checks against source, target, and backup roots still apply).
 2. For External, run `external-connect` with a private host credential file, synchronize `store-cpa-connection` when needed, and run `verify` offline. For Managed, start the configured Native launcher/systemd service after reconciliation succeeds while public traffic stays isolated; the Manager remains read-only and releases its lock until the upgrade completes, and the Runtime Supervisor must be running. Run `cpa-import --legacy <old-dir> --target <new-data-dir> --cpa-dir <old-CPA-dir> --cpa-auth-dir <old-CPA-auth-dir> --cpa-version <actual-CPA-v8-release> --plugins false`, pointing the actual `CPAMP_RUNTIME_URL` and `CPAMP_RUNTIME_TOKEN_FILE` at the running Supervisor (Native defaults are `http://127.0.0.1:18318` and `<package-root>/run/runtime-token`, not Docker's `9081` and `/data/runtime-secret/token`); `cpa-import` also needs `CPA_UPSTREAM_URL` or `--destination-url`. Then run `verify --legacy ... --target ... --control-base-path '/<control-prefix>' --inference-base-path '/<inference-prefix>'` (omit the inference prefix for External).
