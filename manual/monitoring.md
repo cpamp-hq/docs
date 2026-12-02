@@ -1,6 +1,6 @@
 ---
 title: CPA 请求监控与失败诊断
-description: 使用 CPA Manager Plus 按账号、调用方 API Key、Provider、模型、Trace、延迟、缓存和状态筛选持久化请求并分析脱敏失败证据。
+description: 使用 CPAMP 按账号、调用方 API Key、Provider、模型、Trace、延迟、缓存和状态筛选持久化请求并分析脱敏失败证据。
 ---
 
 # CPA 请求监控与失败诊断

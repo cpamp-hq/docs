@@ -1,6 +1,6 @@
 ---
 title: 模型价格与成本估算
-description: 配置 CPA Manager Plus 模型价格、service tier、长上下文倍率及 cache read/write/creation 计费，用于请求监控和用量分析的本地成本估算。
+description: 配置 CPAMP 模型价格、service tier、长上下文倍率及 cache read/write/creation 计费，用于请求监控和用量分析的本地成本估算。
 ---
 
 # 模型价格与成本估算

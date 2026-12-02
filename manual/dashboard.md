@@ -1,6 +1,6 @@
 ---
 title: CPA 管理与可观测性仪表盘
-description: 使用 CPA Manager Plus 仪表盘查看 CPA/Manager Server 连接、请求量、成功率、成本、Token、采集器、Provider 和健康提醒。
+description: 使用 CPAMP 仪表盘查看 CPA/Manager Server 连接、请求量、成功率、成本、Token、采集器、Provider 和健康提醒。
 ---
 
 # CPA 管理与可观测性仪表盘

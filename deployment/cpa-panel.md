@@ -1,11 +1,11 @@
 ---
 title: CPAMP 轻量面板
-description: 不部署 Manager Server，直接让 CPA 在 8317 端口托管 CPA Manager Plus，作为官方 Management Center 的轻量增强替代 WebUI。
+description: 不部署 Manager Server，直接让 CPA 在 8317 端口托管 CPAMP，作为官方 Management Center 的轻量增强替代 WebUI。
 ---
 
 # CPAMP 轻量面板
 
-CPAMP 轻量面板由 CPA 直接托管，用 CPA Manager Plus 的界面替换官方 Management Center。它不需要 Manager Server、SQLite、额外容器或新的端口，适合希望保持轻量部署但更换管理 UI 的用户。
+CPAMP 轻量面板由 CPA 直接托管，用 CPAMP 的界面替换官方 Management Center。它不需要 Manager Server、SQLite、额外容器或新的端口，适合希望保持轻量部署但更换管理 UI 的用户。
 
 ## 最短安装流程
 
@@ -63,7 +63,7 @@ remote-management:
   disable-auto-update-panel: false
 
   # 让 CPA 从 CPAMP Release 下载 management.html。
-  panel-github-repository: 'https://github.com/seakee/CPA-Manager-Plus'
+  panel-github-repository: 'https://github.com/cpamp-hq/cpamp'
 ```
 
 `allow-remote: true` 会开放远程 Management API。只在可信网络、VPN 或受保护的反向代理后使用，不要把管理端口和密钥暴露到不可信网络。
@@ -88,7 +88,7 @@ CPA 会从指定 GitHub 仓库的 `releases/latest`（最新的正式 Release，
 
 当 `disable-auto-update-panel: false` 时，CPA 会定期检查最新面板。升级后仍显示旧界面时：
 
-1. 确认 `panel-github-repository` 仍指向 CPA Manager Plus。
+1. 确认 `panel-github-repository` 仍指向 CPAMP。
 2. 停止 CPA。
 3. 删除 CPA `config.yaml` 同级 `static/` 文件夹中的面板缓存：
 
@@ -119,14 +119,14 @@ CPA 的 `panel-github-repository` 自动更新入口面向 `releases/latest`，�
 
 要试用 v2 Beta 面板，手动放置文件，并保留下述缓存位置与自动更新设置：
 
-1. 从实际已发布的 v2 Beta 预发布页面下载 `management.html`，并核对同版 `checksums.txt`。Stable 地址为 `https://github.com/seakee/CPA-Manager-Plus/releases/latest/download/management.html`；Beta 模板为 `https://github.com/seakee/CPA-Manager-Plus/releases/download/v2.0.0-beta.X/management.html`，其中 `X` 必须替换成真实已发布编号。
+1. 从实际已发布的 v2 Beta 预发布页面下载 `management.html`，并核对同版 `checksums.txt`。Stable 地址为 `https://github.com/cpamp-hq/cpamp/releases/latest/download/management.html`；Beta 模板为 `https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.X/management.html`，其中 `X` 必须替换成真实已发布编号。
 2. 在 CPA `config.yaml` 中设置 `disable-auto-update-panel: true`。否则 CPA 会用 `releases/latest` 的 1.x 面板覆盖手动放置的文件。
 3. 停止 CPA，把文件复制为 CPA `config.yaml` 同级 `static/` 文件夹中的 `management.html`，再启动 CPA。
 4. 打开 `http://<cpa-host>:8317/management.html`，使用 CPA Management Key 登录。
 
 回到 1.x 面板：删除 `static/management.html`，把 `disable-auto-update-panel` 改回 `false`，重启 CPA。
 
-External 完整模式不是这个无后端的轻量面板：它需要 Manager，并由操作者独立运行、升级及备份外部 CPA；CPAMP 不接管其宿主机生命周期，见 [运行模型](../guide/runtime-model.md)。v2 Embedded 则通过固定摘要的 `seakee/cpa-manager-plus` 单镜像（`slim` 或 `full` 变体，见 [v2 Docker 安装](./docker.md)）交付完整控制台，只复制 `management.html` 不会升级 Full Web。项目当前 MIT、官方 CPA MIT 与镜像第三方声明的核验路径见 [发布与许可证](../reference/releases.md)。
+External 完整模式不是这个无后端的轻量面板：它需要 Manager，并由操作者独立运行、升级及备份外部 CPA；CPAMP 不接管其宿主机生命周期，见 [运行模型](../guide/runtime-model.md)。v2 Embedded 则通过固定摘要的 `seakee/cpamp` 单镜像（`slim` 或 `full` 变体，见 [v2 Docker 安装](./docker.md)）交付完整控制台，只复制 `management.html` 不会升级 Full Web。项目当前 MIT、官方 CPA MIT 与镜像第三方声明的核验路径见 [发布与许可证](../reference/releases.md)。
 
 
 ## 轻量面板支持什么

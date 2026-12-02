@@ -12,7 +12,7 @@ Choose a path based on what you need. Both use the CPAMP interface, but installa
 
 Use this when CPA already runs and you only want to replace the official Management Center. It needs no additional service, database, or port.
 
-1. Set CPA `panel-github-repository` to `seakee/CPA-Manager-Plus`.
+1. Set CPA `panel-github-repository` to `https://github.com/cpamp-hq/cpamp`.
 2. Restart or reload CPA.
 3. Open:
 
@@ -26,7 +26,7 @@ Log in with the CPA Management Key. See [Install Lightweight Panel](../deploymen
 
 v2 Beta Full Mode runs as a unified stack (`cpamp-launcher` supervises Runtime Supervisor, Manager, Ingress, and optional managed CPA internally, exposing only port `18317` and a single `/data` volume). Most deployments should use [v2 Docker deployment](../deployment/docker.md); on `linux/amd64` hosts without Docker, use [Native Packages](../deployment/native.md). Upgrading an existing 1.x deployment is an offline migration rather than an in-place image swap; see [Upgrade CPAMP](../operations/update.md).
 
-Shortest single-image Docker installation (you can also use a published version- and digest-pinned image such as `seakee/cpa-manager-plus:<semver>-full@sha256:<digest>`, or `<semver>@sha256:<digest>` for `slim`):
+Shortest single-image Docker installation (you can also use a published version- and digest-pinned image such as `seakee/cpamp:<semver>-full@sha256:<digest>`, or `<semver>@sha256:<digest>` for `slim`):
 
 1. Build the `full` target from the repository root (bundling pinned official CPA `v8.0.55`) and run the container with `--stop-timeout 150` and your real `CPAMP_PUBLIC_ORIGIN` (prefer an `https://` origin behind a configured TLS reverse proxy for production or remote access; see [Reverse Proxy](../deployment/reverse-proxy.md)):
 
@@ -34,20 +34,20 @@ Shortest single-image Docker installation (you can also use a published version-
 docker build --target full \
   --build-arg VERSION=dev \
   --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" \
-  -t cpa-manager-plus:full-local .
+  -t cpamp:full-local .
 docker run -d \
-  --name cpa-manager-plus \
+  --name cpamp \
   --stop-timeout 150 \
   -p 18317:18317 \
   -v cpamp-data:/data \
   -e CPAMP_PUBLIC_ORIGIN='https://cpamp.example.com' \
-  cpa-manager-plus:full-local
+  cpamp:full-local
 ```
 
 2. Run the one-shot host-authorized `initialize` command to print the short-lived claim path:
 
 ```bash
-docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus initialize
+docker exec -u 10002:10002 cpamp cpamp initialize
 ```
 
 3. Append the entire output to `CPAMP_PUBLIC_ORIGIN` and open it in a browser:
@@ -60,7 +60,7 @@ https://cpamp.example.com/.well-known/cpamp-bootstrap/ui#handoff=...
 5. After setup completes, open `<CPAMP_PUBLIC_ORIGIN>/<control-prefix>` and sign in with your Admin Key. If you forget your committed prefixes later, inspect them read-only from the host:
 
 ```bash
-docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus access show
+docker exec -u 10002:10002 cpamp cpamp access show
 ```
 
 ## First CPA connection

@@ -8,22 +8,22 @@ Use `reset-admin-key` while the service is stopped when you need to replace Mana
 2. Back up the single `/data` volume (Manager's `usage.sqlite`, WAL/SHM, `data.key`, and `usage-archives/` when present, plus Embedded `/data/runtime` and `/data/runtime-secret/token`) following [Backup and Restore](./backup.md).
 3. Never delete volumes, `usage.sqlite.manager.lock`, or installation records.
 4. If Fresh setup has not yet accepted an initial Admin Key, do not run `reset-admin-key`; use `initialize` to obtain another Handoff and continue the wizard. Reset does not update Fresh's `AdminInitialized` state, so writing a credential early makes Fresh state inconsistent.
-5. If startup config sets `CPA_MANAGER_ADMIN_KEY` or `CPA_MANAGER_ADMIN_KEY_FILE`, update it to the reset key or remove that startup setting before restarting. A Fresh instance with a startup key differing from the database reports `Fresh authority conflict` and stays unready; it **does not overwrite the database**. An instance upgraded from 1.x retains the existing database credential, which startup environment settings do not overwrite either.
+5. If startup config sets `CPAMP_ADMIN_KEY` or `CPAMP_ADMIN_KEY_FILE`, update it to the reset key or remove that startup setting before restarting. A Fresh instance with a startup key differing from the database reports `Fresh authority conflict` and stays unready; it **does not overwrite the database**. An instance upgraded from 1.x retains the existing database credential, which startup environment settings do not overwrite either.
 
 ## Docker Compose (single image)
 
-From the `docker-compose.yml` directory/project, retaining the digest-pinned `seakee/cpa-manager-plus:<tag>@sha256:<digest>` single image:
+Run in the existing Compose project with its digest-pinned `seakee/cpamp:<tag>@sha256:<digest>` image. For [host bind storage](../deployment/host-bind-storage.md), pass the original Compose files, project name, env file, and handoff override (if any) on each invocation below.
 
 ```bash
 docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpa-manager-plus \
-  cpa-manager-plus reset-admin-key --db-path /data/usage.sqlite
+docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
+  cpamp reset-admin-key --db-path /data/usage.sqlite
 ```
 
-`-u 10002:10002 --entrypoint cpa-manager-plus` invokes the CLI directly as the unprivileged Manager identity (`10002:10002`), avoiding starting the PID 1 launcher and keeping SQLite, WAL, and lock-file ownership on `10002:10002` rather than `0:0`. When no key flag is supplied, a random key is printed once:
+`-u 10002:10002 --entrypoint cpamp` invokes the CLI directly as the unprivileged Manager identity (`10002:10002`), avoiding starting the PID 1 launcher and keeping SQLite, WAL, and lock-file ownership on `10002:10002` rather than `0:0`. When no key flag is supplied, a random key is printed once:
 
 ```text
-CPA Manager Plus admin key reset.
+CPAMP admin key reset.
 New admin key: cpamp_...
 Save this value now. It will not be shown again.
 ```
@@ -42,9 +42,9 @@ To set a chosen key explicitly, pass `--admin-key-file` (cannot be combined with
 sudo install -m 0400 -o 10002 -g 10002 /dev/null /srv/new-cpamp-admin-key.txt
 sudo sh -c "printf '%s\n' 'replace-with-a-long-random-admin-key' > /srv/new-cpamp-admin-key.txt"
 docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpa-manager-plus \
+docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
   -v /srv/new-cpamp-admin-key.txt:/run/secrets/new_admin_key:ro \
-  cpa-manager-plus reset-admin-key \
+  cpamp reset-admin-key \
   --db-path /data/usage.sqlite \
   --admin-key-file /run/secrets/new_admin_key
 docker compose up -d
@@ -57,19 +57,19 @@ When a key is provided, only its digest is stored and the plaintext is never ech
 Stop the complete launcher / `systemd` service and back up `data/` first, then run from the extracted package root:
 
 ```bash
-sudo ./bin/cpa-manager-plus reset-admin-key --db-path "$PWD/data/usage.sqlite"
+sudo ./bin/cpamp reset-admin-key --db-path "$PWD/data/usage.sqlite"
 ```
 
 With `--admin-key-file`, pass a restricted private host file; after success restart the original service and verify login rather than rerunning `initialize`.
 
 ::: details Advanced: command internals
-`cpa-manager-plus reset-admin-key` (alias `reset-admin-password`) acquires the exclusive process lock, verifies that the target file exists, is non-empty, and contains the `settings` and `usage_events` tables, and writes a new salted HMAC credential to `settings.admin_credential_v1` (preserving an existing `CreatedAtMS` and updating `RotatedAtMS`). It does not start the HTTP server, collector, or background workers, and does not read `data.key` or `/data/runtime-secret/token`.
+`cpamp reset-admin-key` (alias `reset-admin-password`) acquires the exclusive process lock, verifies that the target file exists, is non-empty, and contains the `settings` and `usage_events` tables, and writes a new salted HMAC credential to `settings.admin_credential_v1` (preserving an existing `CreatedAtMS` and updating `RotatedAtMS`). It does not start the HTTP server, collector, or background workers, and does not read `data.key` or `/data/runtime-secret/token`.
 :::
 
 ## Troubleshooting
 
 - `acquire admin reset lock; stop Manager Server and retry`: the service is still running or another process holds the lock. Confirm `docker compose stop` or `systemctl stop` finished; never delete lock files manually.
-- `SQLite database not found at ...` / `is empty` / `does not look like a CPA Manager Plus Manager Server database`: `--db-path` points to the wrong path or a newly created empty volume. Leave services stopped and inspect the actual volume mapping.
+- `SQLite database not found at ...` / `is empty` / `does not look like a CPAMP Manager Server database`: `--db-path` points to the wrong path or a newly created empty volume. Leave services stopped and inspect the actual volume mapping.
 - The generated key was not saved: run the same command again while the service remains stopped to generate a fresh random key.
 
 ## 1.X (before upgrading)

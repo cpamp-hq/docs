@@ -2,36 +2,36 @@
 
 ## v2 Beta：仅 linux/amd64
 
-首个 v2 Beta 原生发行资产是 **`cpa-manager-plus-native-v2_<ver>_linux_amd64.tar.gz`**，从对应的 GitHub Prerelease 手动下载并按同版 `checksums.txt` 核验。不要用 1.x 的 `cpa-manager-plus_<ver>_<os>_<arch>` 命名推算 v2 下载地址。v2 Beta **不发布** `darwin_amd64`、`darwin_arm64`、`linux_arm64`、`windows_amd64`、`windows_arm64` 原生包；这些平台继续使用 1.x Stable，或在满足 `linux/amd64` 平台要求的 Docker 主机上运行 [Embedded Beta](./docker.md)。External 是 CPA 的运维模式，不会使未支持平台获得 v2 原生包。
+首个 v2 Beta 原生发行资产是 **`cpamp-native-v2_<ver>_linux_amd64.tar.gz`**，从对应的 GitHub Prerelease 手动下载并按同版 `checksums.txt` 核验。不要用 1.x 的 `cpa-manager-plus_<ver>_<os>_<arch>` 命名推算 v2 下载地址。v2 Beta **不发布** `darwin_amd64`、`darwin_arm64`、`linux_arm64`、`windows_amd64`、`windows_arm64` 原生包；这些平台继续使用 1.x Stable，或在满足 `linux/amd64` 平台要求的 Docker 主机上运行 [Embedded Beta](./docker.md)。External 是 CPA 的运维模式，不会使未支持平台获得 v2 原生包。
 
 ### 包内容与运行边界
 
 与下方 1.x 单二进制包不同，v2 包内有：
 
-- `bin/cpa-manager-plus`、`bin/cpa-manager-plus-ingress`、`bin/cpa-manager-plus-runtime-supervisor`、`bin/cli-proxy-api`（固定官方 CPA `v8.0.55`）。
-- `cpa-manager-plus-launcher`（根目录与 `bin/` 中）、`cpa-manager-plusctl`、`cpa-manager-plus.service`。
+- `bin/cpamp`、`bin/cpamp-ingress`、`bin/cpamp-runtime-supervisor`、`bin/cli-proxy-api`（固定官方 CPA `v8.0.55`）。
+- `cpamp-native-launcher`（根目录与 `bin/` 中）、`cpampctl`、`cpamp.service`。
 - `share/cpamp/runtime/cpa-artifact.json`、`share/cpamp/runtime/config.seed.yaml`、根 `LICENSE` 与 `share/licenses/cli-proxy-api/LICENSE`。
 - `data/`、`run/`、`logs/`；默认 Manager 数据位于 `data/usage.sqlite`、`data/data.key`，Runtime 数据位于 `data/runtime/`。备份还要包含 SQLite WAL/SHM、`usage-archives/`（存在时）与 Runtime 状态，见 [备份](../operations/backup.md)。
 
-Launcher 管理 Runtime Supervisor、Manager、Ingress，并由 Runtime 托管 CPA；不能仅启动 Manager 二进制替代完整栈。Launcher 以 root 运行，只有 CPA 子进程降权到专用身份；`cpa-manager-plusctl install` 创建 `cpamp-cpa` 账号及隔离目录。不要套用下方 1.x 的单进程 systemd 示例。
+Launcher 管理 Runtime Supervisor、Manager、Ingress，并由 Runtime 托管 CPA；不能仅启动 Manager 二进制替代完整栈。Launcher 以 root 运行，只有 CPA 子进程降权到专用身份；`cpampctl install` 创建 `cpamp-cpa` 账号及隔离目录。不要套用下方 1.x 的单进程 systemd 示例。
 
 ### 安装与首次认领
 
-将包解压到固定目录（以下以 `/opt/cpa-manager-plus` 为例，目录里应直接包含 `bin/` 与控制脚本，而非再嵌套一层归档目录）。在该目录执行：
+将包解压到固定目录（以下以 `/opt/cpamp` 为例，目录里应直接包含 `bin/` 与控制脚本，而非再嵌套一层归档目录）。在该目录执行：
 
 ```bash
-sudo ./cpa-manager-plusctl install --home /opt/cpa-manager-plus
-sudo env USAGE_DATA_DIR=/opt/cpa-manager-plus/data \
-  ./bin/cpa-manager-plus initialize
+sudo ./cpampctl install --home /opt/cpamp
+sudo env USAGE_DATA_DIR=/opt/cpamp/data \
+  ./bin/cpamp initialize
 ```
 
-记录命令输出的短期 `/.well-known/cpamp-bootstrap/ui#handoff=...`（命令不会向日志或 URL 输出管理员密钥、客户端密钥或 CPA 管理密钥）；不要把它当成日志或管理员密钥。生成的 systemd 服务读取 **`<home>/cpa-manager-plus.env`**，此例为 `/opt/cpa-manager-plus/cpa-manager-plus.env`。创建/编辑时保留该文件已有配置，并限制为 root 所有、`0600`：
+记录命令输出的短期 `/.well-known/cpamp-bootstrap/ui#handoff=...`（命令不会向日志或 URL 输出管理员密钥、客户端密钥或 CPA 管理密钥）；不要把它当成日志或管理员密钥。生成的 systemd 服务读取 **`<home>/cpamp.env`**，此例为 `/opt/cpamp/cpamp.env`。创建/编辑时保留该文件已有配置，并限制为 root 所有、`0600`：
 
 ```bash
-sudo touch /opt/cpa-manager-plus/cpa-manager-plus.env
-sudo chown root:root /opt/cpa-manager-plus/cpa-manager-plus.env
-sudo chmod 0600 /opt/cpa-manager-plus/cpa-manager-plus.env
-sudoedit /opt/cpa-manager-plus/cpa-manager-plus.env
+sudo touch /opt/cpamp/cpamp.env
+sudo chown root:root /opt/cpamp/cpamp.env
+sudo chmod 0600 /opt/cpamp/cpamp.env
+sudoedit /opt/cpamp/cpamp.env
 ```
 
 在文件中设置真实公开 origin，例如已配置 TLS 反向代理的域名：
@@ -43,11 +43,11 @@ CPAMP_PUBLIC_ORIGIN=https://cpamp.example.com
 优先使用 HTTPS，确保反向代理与证书已正确配置，并将示例替换成实际可达域名。明文 HTTP 仅用于可信本地/隔离测试网络，不用于经非可信网络传递 Handoff、Admin Key 或 Client Key。修改环境文件后通过重启服务生效（首次也可用 restart 启动）：
 
 ```bash
-sudo systemctl restart cpa-manager-plus.service
-sudo systemctl status cpa-manager-plus.service
+sudo systemctl restart cpamp.service
+sudo systemctl status cpamp.service
 ```
 
-在浏览器将公开 origin 与完整 Handoff 路径拼接，设置 Admin Key、配置独立随机生成的控制入口前缀与（Managed/Adopt 所需的）推理前缀（新安装不再使用固定的 `/console` 默认值；支持独立自定义/重新随机，或显式勾选共用入口确认项；External 仅配置控制前缀且客户端直连外部 CPA 真实地址），再选择 New Managed / Adopt / External 并完成资格检查（v2 仅支持 CPA v8，内置固定 `v8.0.55`，拒绝 `< 8` 且不承诺未来主版本；公开 Fresh Adopt 仅接纳网络既有 CPA v8 `network_existing` 并拒绝 `legacy_managed`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查）。New Managed 会在完成页一次性展示首次 Client Key，随后应按实际推理前缀（如 OpenAI `<origin><inference-prefix>/v1`，Claude/Gemini `<origin><inference-prefix>`）完成首次请求验证；Admin Key 与 Client Key 严格分离。安装完成后，后续登录打开提交的控制前缀（例如 `https://cpamp.example.com/<你的控制前缀>`，前端 API 位于 `<控制前缀>/api/v2/*`；此前已提交 `/console` 的旧 v2 实例继续保留 `/console`，若缺少推理前缀则在登录后完成一次性补全，且不会回退到 `/` 或无前缀 `/v1`）；普通补丁升级会保留已提交前缀，没有通用前缀编辑页或环境变量覆盖开关。v2 不提供 `/management.html`，访问返回 404。若前置反向代理，须完整透传带前缀路径（不要二次剥离）并支持 SSE 与 WebSocket，见[反向代理](./reverse-proxy.md)。重新签发 `initialize`、重置管理员密钥、备份或迁移前先停止整个服务；不要并行运行 systemd 和 `cpa-manager-plusctl start`。升级已有 1.x 必须使用 [v1.14.10 离线迁移和回滚手册](../operations/update.md)（Managed 升级来源在停机导入前也须已升级到 CPA v8；升级验证同样会要求配置控制/推理前缀，完成后进入对应控制前缀，而非 `/management.html`），不得指向原 1.x 目录直接启动 v2。
+在浏览器将公开 origin 与完整 Handoff 路径拼接，设置 Admin Key、配置独立随机生成的控制入口前缀与（Managed/Adopt 所需的）推理前缀（新安装不再使用固定的 `/console` 默认值；支持独立自定义/重新随机，或显式勾选共用入口确认项；External 仅配置控制前缀且客户端直连外部 CPA 真实地址），再选择 New Managed / Adopt / External 并完成资格检查（v2 仅支持 CPA v8，内置固定 `v8.0.55`，拒绝 `< 8` 且不承诺未来主版本；公开 Fresh Adopt 仅接纳网络既有 CPA v8 `network_existing` 并拒绝 `legacy_managed`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查）。New Managed 会在完成页一次性展示首次 Client Key，随后应按实际推理前缀（如 OpenAI `<origin><inference-prefix>/v1`，Claude/Gemini `<origin><inference-prefix>`）完成首次请求验证；Admin Key 与 Client Key 严格分离。安装完成后，后续登录打开提交的控制前缀（例如 `https://cpamp.example.com/<你的控制前缀>`，前端 API 位于 `<控制前缀>/api/v2/*`；此前已提交 `/console` 的旧 v2 实例继续保留 `/console`，若缺少推理前缀则在登录后完成一次性补全，且不会回退到 `/` 或无前缀 `/v1`）；普通补丁升级会保留已提交前缀，没有通用前缀编辑页或环境变量覆盖开关。v2 不提供 `/management.html`，访问返回 404。若前置反向代理，须完整透传带前缀路径（不要二次剥离）并支持 SSE 与 WebSocket，见[反向代理](./reverse-proxy.md)。重新签发 `initialize`、重置管理员密钥、备份或迁移前先停止整个服务；不要并行运行 systemd 和 `cpampctl start`。升级已有 1.x 必须使用 [v1.14.10 离线迁移和回滚手册](../operations/update.md)（Managed 升级来源在停机导入前也须已升级到 CPA v8；升级验证同样会要求配置控制/推理前缀，完成后进入对应控制前缀，而非 `/management.html`），不得指向原 1.x 目录直接启动 v2。
 
 当前 Native 包的许可证查验以实际包内 `LICENSE` 与 `share/licenses/cli-proxy-api/LICENSE` 为准；镜像的第三方清单与 Provenance 路径不适用于 Native，见 [发布与许可证](../reference/releases.md)。
 
@@ -94,7 +94,7 @@ v6.10.8+
 
 ## 下载
 
-从 [GitHub Releases](https://github.com/seakee/CPA-Manager-Plus/releases/latest) 下载对应平台包。
+从 [GitHub Releases](https://github.com/cpamp-hq/cpamp/releases/latest) 下载对应平台包。
 
 常见包名：
 
@@ -212,7 +212,7 @@ sudo chown -R cpa-manager-plus:cpa-manager-plus /opt/cpa-manager-plus /var/lib/c
 
 ```ini
 [Unit]
-Description=CPA Manager Plus Manager Server
+Description=CPAMP Manager Server
 After=network-online.target
 Wants=network-online.target
 

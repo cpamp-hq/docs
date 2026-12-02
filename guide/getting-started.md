@@ -12,7 +12,7 @@
 
 适合已经运行 CPA、只想替换官方 Management Center 的用户。不需要额外服务、数据库或端口。
 
-1. 在 CPA 配置中将 `panel-github-repository` 指向 `seakee/CPA-Manager-Plus`。
+1. 在 CPA 配置中将 `panel-github-repository` 设为 `https://github.com/cpamp-hq/cpamp`。
 2. 重启或重新加载 CPA。
 3. 打开：
 
@@ -26,7 +26,7 @@ http://<cpa-host>:8317/management.html
 
 v2 Beta 完整模式使用单一集成栈（`cpamp-launcher` 在内部统一监管 Runtime Supervisor、Manager、Ingress 与可选托管 CPA，对外只暴露 `18317` 端口与单一 `/data` 数据卷）。大多数环境建议使用 [v2 单镜像 Docker 部署](../deployment/docker.md)；`linux/amd64` 主机不使用 Docker 时可使用 [原生包部署](../deployment/native.md)。从既有 1.x 升级不属于原地覆盖，请按[更新与升级](../operations/update.md)执行离线迁移。
 
-Docker 单镜像最短安装流程（也可改用带固定版本与摘要的已发布镜像标签，如 `seakee/cpa-manager-plus:<semver>-full@sha256:<digest>` 或 `slim` 版 `<semver>@sha256:<digest>`）：
+Docker 单镜像最短安装流程（也可改用带固定版本与摘要的已发布镜像标签，如 `seakee/cpamp:<semver>-full@sha256:<digest>` 或 `slim` 版 `<semver>@sha256:<digest>`）：
 
 1. 在源码仓库根目录构建 `full` 目标（内置固定官方 CPA `v8.0.55`），并带上 `--stop-timeout 150` 与真实的 `CPAMP_PUBLIC_ORIGIN` 启动容器（生产或跨网访问请先配好 TLS 反向代理并使用 `https://` Origin，见[反向代理](../deployment/reverse-proxy.md)）：
 
@@ -34,20 +34,20 @@ Docker 单镜像最短安装流程（也可改用带固定版本与摘要的已�
 docker build --target full \
   --build-arg VERSION=dev \
   --build-arg SOURCE_COMMIT="$(git rev-parse HEAD)" \
-  -t cpa-manager-plus:full-local .
+  -t cpamp:full-local .
 docker run -d \
-  --name cpa-manager-plus \
+  --name cpamp \
   --stop-timeout 150 \
   -p 18317:18317 \
   -v cpamp-data:/data \
   -e CPAMP_PUBLIC_ORIGIN='https://cpamp.example.com' \
-  cpa-manager-plus:full-local
+  cpamp:full-local
 ```
 
 2. 在宿主机执行一次性授权命令 `initialize`，获取短期认领片段：
 
 ```bash
-docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus initialize
+docker exec -u 10002:10002 cpamp cpamp initialize
 ```
 
 3. 将输出完整拼到 `CPAMP_PUBLIC_ORIGIN` 后在浏览器打开：
@@ -60,7 +60,7 @@ https://cpamp.example.com/.well-known/cpamp-bootstrap/ui#handoff=...
 5. 初始化完成后，打开已提交的 `<CPAMP_PUBLIC_ORIGIN>/<control-prefix>` 并使用 Admin Key 登录。如果之后忘记接入前缀，可在宿主机只读查询：
 
 ```bash
-docker exec -u 10002:10002 cpa-manager-plus cpa-manager-plus access show
+docker exec -u 10002:10002 cpamp cpamp access show
 ```
 
 ## 首次连接 CPA

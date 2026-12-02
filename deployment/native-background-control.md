@@ -1,6 +1,6 @@
 # 原生包后台运行控制
 
-原生发布包内置控制脚本，可以让 CPA Manager Plus 在后台运行，不需要一直占用终端。
+本页的后台脚本、运行文件和环境变量仅适用于 **1.x Stable**。v2 Beta 仅提供 Linux `amd64` 原生包，使用 `cpampctl install --home /opt/cpamp` 安装服务，再用 `systemctl` 和 `journalctl -u cpamp.service` 管理进程及日志。见 [v2 原生包部署](./native.md)。
 
 请在解压后的原生包目录中使用脚本。
 

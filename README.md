@@ -1,6 +1,6 @@
-# CPA Manager Plus documentation
+# CPAMP documentation
 
-Standalone bilingual documentation for [CPA Manager Plus](https://github.com/seakee/CPA-Manager-Plus), a CPA / CLIProxyAPI management panel.
+Standalone bilingual documentation for [CPAMP](https://github.com/cpamp-hq/cpamp), a CPA / CLIProxyAPI management panel.
 
 - `main`: **1.x Stable**, published at <https://cpamp-docs.seakee.dev/>.
 - `next`: **v2 Beta**, published at <https://cpamp-docs.seakee.dev/next/>. Every Beta page is marked `noindex`; it is not in the Stable sitemap.
@@ -25,7 +25,7 @@ PRs targeting `main` or `next` run content checks and a production build, then u
 
 ## Coordinating product and docs PRs
 
-Open user-facing documentation changes here, targeting `main` for 1.x or `next` for v2. In the product PR's Docs section, link the corresponding `cpamp-hq/docs` PR (or explain why none is needed), and cross-link the product PR from the docs PR. Merge the docs PR before the related release. Product source and release assets remain in `seakee/CPA-Manager-Plus`; this repo owns documentation only.
+Open user-facing documentation changes here, targeting `main` for 1.x or `next` for v2. In the product PR's Docs section, link the corresponding `cpamp-hq/docs` PR (or explain why none is needed), and cross-link the product PR from the docs PR. Merge the docs PR before the related release. Product source and release assets live in [cpamp-hq/cpamp](https://github.com/cpamp-hq/cpamp); this repo owns documentation only. The edit links deliberately point to `cpamp-hq/docs` on the branch for the current channel.
 
 ## Imported history
 

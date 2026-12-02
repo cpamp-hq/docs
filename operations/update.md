@@ -1,4 +1,4 @@
-# 更新 CPA Manager Plus
+# 更新 CPAMP
 
 ## v2 Beta：从 1.x 升级，不是原地换镜像
 
@@ -13,10 +13,10 @@
 
 ### 第 1 步：准备脚本、镜像与独立状态目录
 
-1. **固定精确 v2 镜像**：`--image` 必须是实际 v2 版本的完整引用，例如 slim 的 `seakee/cpa-manager-plus:2.0.0-beta.1`、full 的 `seakee/cpa-manager-plus:2.0.0-beta.1-full`，或带 `@sha256:<digest>` 的完整摘要。不接受 `latest`、`slim`、`full` 这类浮动标签；脚本还会核对镜像内 OCI version 与 40 位 revision，因此本地自建且无这些标签的镜像不能作为目标。该版本是否已发布见[发布资产与门禁](../reference/releases.md)。
+1. **固定精确 v2 镜像**：`--image` 必须是实际 v2 版本的完整引用，例如 slim 的 `seakee/cpamp:2.0.0-beta.1`、full 的 `seakee/cpamp:2.0.0-beta.1-full`，或带 `@sha256:<digest>` 的完整摘要。不接受 `latest`、`slim`、`full` 这类浮动标签；脚本还会核对镜像内 OCI version 与 40 位 revision，因此本地自建且无这些标签的镜像不能作为目标。该版本是否已发布见[发布资产与门禁](../reference/releases.md)。
 2. **取得并审阅脚本**：脚本位于同一 v2 版本的源码仓库 `bin/upgrade-cpamp-v2.sh`，不是单独的发布资产，本页不提供下载 URL。从你选定的 v2 tag/commit 取出该文件（例如 `git show <tag>:bin/upgrade-cpamp-v2.sh > upgrade-cpamp-v2.sh`），保存到 Docker 宿主机并审阅后，再运行保存后的本地文件。
 3. **选择独立状态目录**：`--state-dir` 保存操作清单（不含凭证）。它必须位于原 Manager 数据、CPA 配置/认证目录之外，也要避开经符号链接、VM 共享别名或当前工作目录解析后仍落在这些目录内的位置；默认在当前目录创建 `.cpamp-v2-<Manager ID 前缀>`。脚本会在创建目录前拒绝重叠路径。
-4. **保持原数据只读**：原 1.x 容器、原数据/配置/认证和脚本生成的备份都不会被删除或改写；目标 `/data`、`/runtime` 与备份是三个独立新卷，脚本会打印名称。升级前仍建议按[备份](./backup.md)另行保留原数据副本。
+4. **保持原数据只读**：原 1.x 容器不会删除，原数据、配置和认证不改写。默认新建 `/data`、`/runtime` 与备份三个独立卷；也可[直接升级到宿主目录](#host-bind-upgrade)。升级前仍建议按[备份](./backup.md)另行保留原数据副本。
 
 ### 第 2 步：在 Docker 宿主机运行脚本
 
@@ -51,7 +51,7 @@ bash upgrade-cpamp-v2.sh \
 4. **完成升级验证**：「完成升级验证」是唯一完成门禁；通过后点「激活 v2 并重启」，由受控容器重启让已提交路由生效。
 5. **最终验收**：打开规范控制台 `<origin><控制前缀>`（不加 `/ui`；管理 API 位于 `<控制前缀>/api/v2/*`），用原管理员密钥登录。Managed 用正确 Client Key 请求 `<origin><推理前缀>/v1/models` 应返回 `200`，错误 key 应返回 `401`；External 则直接验证外部 CPA 的模型入口。之后不要再运行常规终端迁移命令（`cpa-import`/`verify`/属主修正或反复 `docker compose up`）；需要恢复时回到脚本同一 `--state-dir`。
 
-完成页可以复制不含密钥的接入地址。若只忘记前缀，用 [`cpa-manager-plus access show`](../deployment/docker.md#忘记接入前缀) 在目标 v2 容器内查询，不需要重跑升级或保留原 `--state-dir`。
+完成页可以复制不含密钥的接入地址。若只忘记前缀，用 [`cpamp access show`](../deployment/docker.md#忘记接入前缀) 在目标 v2 容器内查询，不需要重跑升级或保留原 `--state-dir`。
 
 ### 第 4 步：恢复、重跑与显式回滚
 
@@ -63,6 +63,37 @@ bash upgrade-cpamp-v2.sh --state-dir '/绝对路径/独立状态目录' --rollba
 ```
 
 `--rollback` 是显式操作：脚本先核对来源身份、已验证的目标与三个操作卷，再停止该目标，并只重启升级前实际在运行的旧容器。它**不会**把 v2 写入反向迁移回 1.x；v2 的 data、backup、runtime 三个卷保留用于诊断并再次打印。回滚后不要继续同一操作，新的升级必须重新评估来源。
+
+
+### 直接升级到宿主目录 {#host-bind-upgrade}
+
+默认仍用命名卷。若要选择[单一宿主目录存储](../deployment/host-bind-storage.md)，在第 2 步命令中添加 `--target-data-dir`。此时一个绑定到 `/data` 的目录取代新目标的数据卷和运行时卷，仍保留独立的升级备份卷。选择受支持的 Linux 本地文件系统上已存在的空目录，不能是符号链接，也不能与 `--state-dir` 或原 Manager/CPA 的挂载重叠。脚本在**停止 1.x 前**用固定镜像运行 `cpamp-launcher storage-check --require-empty`。失败时请修正目标或继续用默认命名卷。不要提前准备存储身份：升级脚本会自行初始化并固定 `CPAMP_STORAGE_ID`。
+
+按第 1 步将 `CPAMP_IMAGE` 设为确切的已发布 v2 镜像引用。此示例使用自动探测；如有需要，添加第 2 步中的来源、网络与公开 origin 参数。
+
+```bash
+mkdir -p /srv/cpamp/data
+bash bin/upgrade-cpamp-v2.sh \
+  --image "$CPAMP_IMAGE" \
+  --target-data-dir /srv/cpamp/data \
+  --state-dir /srv/cpamp/upgrade-state
+```
+
+按第 3 步在升级界面完成对账、激活和验证。然后使用**同一**状态目录，将运行中的 v2 交给 `docker-compose.bind.yml` 的 `cpamp` 服务：
+
+```bash
+bash bin/upgrade-cpamp-v2.sh --state-dir /srv/cpamp/upgrade-state --handoff-compose
+```
+
+可选交接参数：`--compose-file PATH`、`--compose-project NAME` 和 `--handoff-env-file PATH`。脚本写出 Compose 环境文件和覆盖文件，在停止临时升级容器前验证渲染后的项目，验证替代服务成功后才移除原容器。保存脚本打印的 Compose 调用方式，并保留状态目录、环境文件及覆盖文件。不要对同一绑定目录另行执行 `docker compose up`。交接中断时，用相同状态目录重跑 `--handoff-compose`，从已记录的检查点继续。
+
+交接前后均可显式回滚到 1.x：
+
+```bash
+bash bin/upgrade-cpamp-v2.sh --state-dir /srv/cpamp/upgrade-state --rollback
+```
+
+回滚会核验并停止 v2 后才重启原 1.x 容器。如果 Compose 重建过服务，替代容器必须匹配记录的操作、项目及绑定挂载。如果交接后的服务已彻底删除，核实后可用 `--rollback --confirm-v2-removed` 重试；该参数不会忽略 Docker 检查错误，也不允许在其他容器仍占用目录时重启 1.x。回滚保留 v2 目录与备份，不会把 v2 写入同步回 1.x。
 
 ### 误挂 1.x 数据卷时
 
@@ -114,16 +145,16 @@ bash upgrade-cpamp-v2.sh --state-dir '/绝对路径/独立状态目录' --rollba
 
 跨越 `base_epoch` 基础运行库代际，或按常规运维习惯手动更新底座镜像/原生包时，系统更新页同样会生成匹配当前变体（无 `v` 前缀的 `<semver>` 对应 `slim`、`<semver>-full` 对应 `full`）且绑定 `@sha256:<digest>` 的升级命令：
 
-- **Docker 单镜像**：按页面给出的固定摘要引用更新 `docker-compose.yml` 或执行 `docker pull` 重建容器。冷启动时 `cpamp-launcher` 自动仲裁 `BaseVersion >= SlotVersion`：只要底座镜像版本不低于槽位版本，新镜像即自动优先接管并清理已被超越的旧槽位。
-- **Linux `amd64` 原生包**：将新版本 `cpa-manager-plus-native-v2_<tag>_linux_amd64.tar.gz` 解压到现有安装目录**之外**的独立目录，进入解压目录执行原子升级命令（拒绝直接对 1.x 原生目录执行原地覆盖，自动保留自定义 `Environment=` / `EnvironmentFile=` / `ReadWritePaths=` 与 `150s` 停机排空预算，并在启动后健康检查失败时自动回滚二进制与 `systemd` 单元）：
+- **Docker 单镜像**：按页面给出的固定摘要引用更新现有部署的镜像并重建容器。命名卷部署更新 `docker-compose.yml`；绑定目录部署更新 `CPAMP_IMAGE`，沿用原 Compose 参数、`CPAMP_DATA_DIR` 与 `CPAMP_STORAGE_ID`（如有）。冷启动时 `cpamp-launcher` 自动仲裁 `BaseVersion >= SlotVersion`：只要底座镜像版本不低于槽位版本，新镜像即自动优先接管并清理已被超越的旧槽位。
+- **Linux `amd64` 原生包**：将新版本 `cpamp-native-v2_<tag>_linux_amd64.tar.gz` 解压到现有安装目录**之外**的独立目录，进入解压目录执行原子升级命令（拒绝直接对 1.x 原生目录执行原地覆盖，自动保留自定义 `Environment=` / `EnvironmentFile=` / `ReadWritePaths=` 与 `150s` 停机排空预算，并在启动后健康检查失败时自动回滚二进制与 `systemd` 单元）：
 
 ```bash
-sudo ./cpa-manager-plusctl upgrade --home /opt/cpa-manager-plus
+sudo ./cpampctl upgrade --home /opt/cpamp
 ```
 
 ### 跨代际数据库围栏与 `recovery_required` 人工恢复
 
-v2 在 SQLite 中维护单调递增的 `upgrade_schema_meta` 与 `PRAGMA user_version` 降级围栏：旧版本二进制检测到高代际数据库时会在零写入状态下拒绝启动，防止误回退损坏数据。新版本完成迁移并开放业务写入后，系统**不会**静默自动还原旧快照，以免无声丢弃升级后新产生的用量与配置记录。若自动回滚异常中断使槽位状态进入 `recovery_required` 横幅锁定态，或确需放弃升级后新增写入并人工回退数据库，请先停止服务再按[升级前自动快照与事后人工恢复](./backup.md#升级前自动快照与事后人工恢复-restore-pre-migrate)执行 `cpa-manager-plus restore-pre-migrate`。
+v2 在 SQLite 中维护单调递增的 `upgrade_schema_meta` 与 `PRAGMA user_version` 降级围栏：旧版本二进制检测到高代际数据库时会在零写入状态下拒绝启动，防止误回退损坏数据。新版本完成迁移并开放业务写入后，系统**不会**静默自动还原旧快照，以免无声丢弃升级后新产生的用量与配置记录。若自动回滚异常中断使槽位状态进入 `recovery_required` 横幅锁定态，或确需放弃升级后新增写入并人工回退数据库，请先停止服务再按[升级前自动快照与事后人工恢复](./backup.md#升级前自动快照与事后人工恢复-restore-pre-migrate)执行 `cpamp restore-pre-migrate`。
 
 ### 内置 CPA 引擎更新与切回内置基线
 
@@ -136,25 +167,27 @@ Managed 模式的「系统更新 → CPA 引擎」仅接受官方 CPA `v8`（最
 
 - **普通补丁更新保留既有前缀**：已部署的 v2 实例（包括此前已提交 `/console` 作为控制前缀的实例）在普通补丁更新后原样保留其已提交的 `controlBasePath` 与 `inferenceBasePath`；控制台与环境变量均不提供二次修改入口。
 - **缺少推理前缀的旧 Managed v2 实例**：若升级前仅提交了控制前缀（例如 `/console`）而尚未设置 `inferenceBasePath`，重启后模型网关保持关闭（返回 `503`，不回退到 `/` 或无前缀 `/v1`）。管理员使用原管理员密钥登录既有控制入口后，界面会触发**一次性推理前缀补全**：可输入自定义合法前缀或使用预填的 16 位加密随机前缀，也可以在了解安全边界后显式勾选与控制入口共用。补全提交后既有控制前缀保持不变，网关按新推理前缀开放。
-- **早期未记录控制前缀的已完成升级库**：若升级库处于 `complete` 但未提交任何控制前缀，服务会拒绝静默放行；停止写入服务后执行一次 `cpa-manager-plus upgrade verify --target <v2_data_dir> --control-base-path '/<你的控制前缀>' [--inference-base-path '/<你的推理前缀>']`（External 不传推理前缀）即可一次性锁定前缀，无需重新挂载旧 1.x 源。
+- **早期未记录控制前缀的已完成升级库**：若升级库处于 `complete` 但未提交任何控制前缀，服务会拒绝静默放行；停止写入服务后执行一次 `cpamp upgrade verify --target <v2_data_dir> --control-base-path '/<你的控制前缀>' [--inference-base-path '/<你的推理前缀>']`（External 不传推理前缀）即可一次性锁定前缀，无需重新挂载旧 1.x 源。
 
 ## 离线派生索引与数据维护（`cleanup-derived`）
 
 为保证大库启动阶段有界监听，缺失的大表查询索引和旧派生数据清理不会在启动时无界阻塞；当控制台全局提示出现离线数据库维护横幅（`databaseMaintenance.required = true`）时，先停止整个 v2 服务再以 Manager 身份运行 `cleanup-derived`（不会删除或改写权威 `usage_events`）：
 
+使用宿主目录时，下方 Docker 命令也要带原部署的 Compose 文件、项目、环境文件与覆盖文件参数（见[宿主目录部署](../deployment/host-bind-storage.md)），确保操作的是已有实例。
+
 ```bash
 docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpa-manager-plus \
-  cpa-manager-plus cleanup-derived --db-path /data/usage.sqlite
+docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
+  cpamp cleanup-derived --db-path /data/usage.sqlite
 docker compose up -d
 ```
 
 `linux/amd64` 原生包在停止完整 launcher / `systemd` 服务后执行：
 
 ```bash
-sudo ./bin/cpa-manager-plus cleanup-derived --db-path "$PWD/data/usage.sqlite"
+sudo ./bin/cpamp cleanup-derived --db-path "$PWD/data/usage.sqlite"
 ```
 
 ## 1.x（升级前）
 
-早于受支持 family 的 1.x，或任何未经预检证明的 1.x 来源，都必须先按原 1.x 部署方式升级到受支持的 **v1.14.x** 并验证运行正常，再执行本页的 v2 升级；不要只修改 `--source-version` 来冒充。继续留在 1.x Stable 分支内的日常更新步骤，请参阅 1.x 稳定版文档：[更新 CPA Manager Plus（1.x Stable）](https://cpamp-docs.seakee.dev/operations/update.html)。
+早于受支持 family 的 1.x，或任何未经预检证明的 1.x 来源，都必须先按原 1.x 部署方式升级到受支持的 **v1.14.x** 并验证运行正常，再执行本页的 v2 升级；不要只修改 `--source-version` 来冒充。继续留在 1.x Stable 分支内的日常更新步骤，请参阅 1.x 稳定版文档：[更新 CPAMP（1.x Stable）](https://cpamp-docs.seakee.dev/operations/update.html)。

@@ -189,3 +189,49 @@ test(
 
   }
 );
+
+test('v2 examples use CPAMP coordinates and retain the 1.x source service', { skip: !channel.beta }, async () => {
+  const md = await getMarkdownRenderer();
+  for (const locale of ['', 'en/']) {
+    const docker = parseDocTokens(md, locale + 'deployment/docker.md');
+    const v2Examples = docker.content.split(/^## 1\.x stable[:：]/im)[0];
+    assert.match(v2Examples, /docker compose exec -T -u 10002:10002 cpamp cpamp initialize/);
+    assert.match(v2Examples, /cpamp-data:\/data/);
+    assert.doesNotMatch(v2Examples, /cpa-manager-plus/);
+
+    const native = parseDocTokens(md, locale + 'deployment/native.md');
+    assert.match(native.raw, /cpamp-native-v2_.*_linux_amd64\.tar\.gz/);
+    assert.match(native.raw, /cpamp-native-launcher/);
+    assert.match(native.raw, /\/opt\/cpamp\/cpamp\.env/);
+    assert.match(native.raw, /systemctl restart cpamp\.service/);
+
+    const releases = fs.readFileSync(path.join(ROOT, locale + 'reference/releases.md'), 'utf8');
+    for (const coordinate of ['github.com/cpamp-hq/cpamp', 'seakee/cpamp', 'ghcr.io/cpamp-hq/cpamp', 'seakee/cpa-manager-plus:latest']) {
+      assert(releases.includes(coordinate), `${locale}reference/releases.md: missing ${coordinate}`);
+    }
+    const upgrade = fs.readFileSync(path.join(ROOT, locale + 'operations/update.md'), 'utf8');
+    assert(upgrade.includes('`cpa-manager-plus`'), `${locale}operations/update.md: missing 1.x source service`);
+  }
+});
+
+test('v2 host bind examples use supported commands and mount at /data', { skip: !channel.beta }, async () => {
+  const md = await getMarkdownRenderer();
+  for (const locale of ['', 'en/']) {
+    const bind = parseDocTokens(md, locale + 'deployment/host-bind-storage.md');
+    const commands = bind.fences.map(({ content }) => content).join('\n');
+    assert.deepEqual(
+      [...commands.matchAll(/bin\/cpamp-docker-storage\.sh\s+(\S+)/g)].map(([, command]) => command),
+      ['prepare', 'migrate'],
+    );
+    assert.match(commands, /type=bind,src=\/srv\/cpamp\/data,dst=\/data\b/);
+    assert.doesNotMatch(commands, /dst=\/app\/data\b/);
+    assert.match(commands, /storage-check --data-dir \/data --expect-storage-id/);
+    assert.match(commands, /docker compose -f docker-compose\.bind\.yml --env-file \.env\.bind up -d/);
+
+    const upgrade = parseDocTokens(md, locale + 'operations/update.md');
+    const upgradeCommands = upgrade.fences.map(({ content }) => content).join('\n');
+    assert.match(upgradeCommands, /--target-data-dir \/srv\/cpamp\/data/);
+    assert.match(upgradeCommands, /--state-dir \/srv\/cpamp\/upgrade-state --handoff-compose/);
+    assert.match(upgradeCommands, /--state-dir \/srv\/cpamp\/upgrade-state --rollback/);
+  }
+});

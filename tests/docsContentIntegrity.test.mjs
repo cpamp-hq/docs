@@ -45,6 +45,7 @@ const routeToMarkdownPath = (route) => {
 const CHANGED_BILINGUAL_PAIRS = [
   'deployment/cpa-panel.md',
   'deployment/docker.md',
+  'deployment/host-bind-storage.md',
   'deployment/installer.md',
   'deployment/native.md',
   'deployment/reverse-proxy.md',
@@ -57,11 +58,13 @@ const CHANGED_BILINGUAL_PAIRS = [
   'manual/plugins.md',
   'migration/from-cpa-manager.md',
   'operations/backup.md',
+  'operations/configuration.md',
   'operations/manager-server.md',
   'operations/reset-admin-key.md',
   'operations/update.md',
   'reference/capability-matrix.md',
   'reference/faq.md',
+  'reference/releases.md',
   'troubleshooting/request-monitoring.md',
 ];
 
@@ -323,7 +326,7 @@ describe('documentation content integrity', () => {
     }
   });
 
-  it('keeps Markdown structure, code examples, and links aligned across all 20 changed bilingual pairs', async () => {
+  it('keeps Markdown structure, code examples, and links aligned across changed bilingual pairs', async () => {
     const md = await getMarkdownRenderer();
 
     for (const zhPath of CHANGED_BILINGUAL_PAIRS) {

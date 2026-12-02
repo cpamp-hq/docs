@@ -33,7 +33,7 @@ Official project: [`router-for-me/Cli-Proxy-API-Management-Center`](https://gith
 The CPAMP Lightweight Panel uses the same CPA port and Management API while replacing the official interface with CPAMP navigation, forms, cards, and information hierarchy.
 
 - It does not require Manager Server, SQLite, or another container.
-- Point CPA `panel-github-repository` at CPA Manager Plus.
+- Point CPA `panel-github-repository` at CPAMP.
 - Keep the native CPA configuration, auth file, OAuth, quota, log, and plugin workflows.
 - Use it when you want a clearer interface while preserving a single-process, single-port deployment.
 

@@ -1,6 +1,6 @@
 ---
 title: CPA management and observability dashboard
-description: Use the CPA Manager Plus dashboard to inspect CPA/Manager Server connectivity, requests, success rate, cost, tokens, collector state, providers, and health alerts.
+description: Use the CPAMP dashboard to inspect CPA/Manager Server connectivity, requests, success rate, cost, tokens, collector state, providers, and health alerts.
 ---
 
 # CPA management and observability dashboard

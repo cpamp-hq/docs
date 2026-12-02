@@ -8,22 +8,22 @@
 2. 按 [备份与恢复](./backup.md) 停机备份单一 `/data` 数据卷（含 Manager 的 `usage.sqlite`、WAL/SHM、`data.key`、存在时的 `usage-archives/`，以及 Embedded 的 `/data/runtime` 与 `/data/runtime-secret/token`）。
 3. 不要删除数据卷、`usage.sqlite.manager.lock` 或安装记录。
 4. 若 Fresh 首次引导尚未提交管理员密钥，不要运行 `reset-admin-key`；使用 `initialize` 重新取得 Handoff 并继续向导。重置命令不会同步 Fresh 的 `AdminInitialized` 状态，提前写入凭证会使 Fresh 状态不一致。
-5. 若启动配置含 `CPA_MANAGER_ADMIN_KEY` 或 `CPA_MANAGER_ADMIN_KEY_FILE`，在重启前同步为重置后的密钥，或移除该启动配置。Fresh 实例发现启动密钥与数据库不一致会报 `Fresh authority conflict` 并保持未就绪，**不会覆盖数据库**；从 1.x 升级的实例保留已有数据库凭证，启动环境也不会覆盖它。
+5. 若启动配置含 `CPAMP_ADMIN_KEY` 或 `CPAMP_ADMIN_KEY_FILE`，在重启前同步为重置后的密钥，或移除该启动配置。Fresh 实例发现启动密钥与数据库不一致会报 `Fresh authority conflict` 并保持未就绪，**不会覆盖数据库**；从 1.x 升级的实例保留已有数据库凭证，启动环境也不会覆盖它。
 
 ## Docker Compose（单镜像）
 
-在 `docker-compose.yml` 所在目录/同一项目下执行（保留固定摘要的 `seakee/cpa-manager-plus:<tag>@sha256:<digest>` 单镜像）：
+在原实例的 Compose 项目下执行（保留固定摘要的 `seakee/cpamp:<tag>@sha256:<digest>`）。使用[宿主目录](../deployment/host-bind-storage.md)时，下列每次调用都要传入原部署的 Compose 文件、项目名、环境文件和交接覆盖文件（如有）。
 
 ```bash
 docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpa-manager-plus \
-  cpa-manager-plus reset-admin-key --db-path /data/usage.sqlite
+docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
+  cpamp reset-admin-key --db-path /data/usage.sqlite
 ```
 
-`-u 10002:10002 --entrypoint cpa-manager-plus` 直接以 Manager 非特权运行身份（`10002:10002`）调用 CLI，避免默认 PID 1 启动器拉起服务，并确保 SQLite、WAL 与锁文件属主保持 `10002:10002`（不改为 `0:0`）。未传密钥参数时，终端仅输出一次随机生成的密钥：
+`-u 10002:10002 --entrypoint cpamp` 直接以 Manager 非特权运行身份（`10002:10002`）调用 CLI，避免默认 PID 1 启动器拉起服务，并确保 SQLite、WAL 与锁文件属主保持 `10002:10002`（不改为 `0:0`）。未传密钥参数时，终端仅输出一次随机生成的密钥：
 
 ```text
-CPA Manager Plus admin key reset.
+CPAMP admin key reset.
 New admin key: cpamp_...
 Save this value now. It will not be shown again.
 ```
@@ -42,9 +42,9 @@ docker compose up -d
 sudo install -m 0400 -o 10002 -g 10002 /dev/null /srv/new-cpamp-admin-key.txt
 sudo sh -c "printf '%s\n' 'replace-with-a-long-random-admin-key' > /srv/new-cpamp-admin-key.txt"
 docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpa-manager-plus \
+docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
   -v /srv/new-cpamp-admin-key.txt:/run/secrets/new_admin_key:ro \
-  cpa-manager-plus reset-admin-key \
+  cpamp reset-admin-key \
   --db-path /data/usage.sqlite \
   --admin-key-file /run/secrets/new_admin_key
 docker compose up -d
@@ -57,19 +57,19 @@ docker compose up -d
 停止完整 launcher / `systemd` 服务并完成备份后，从解压后的包根目录执行：
 
 ```bash
-sudo ./bin/cpa-manager-plus reset-admin-key --db-path "$PWD/data/usage.sqlite"
+sudo ./bin/cpamp reset-admin-key --db-path "$PWD/data/usage.sqlite"
 ```
 
 如需使用 `--admin-key-file`，传入权限受限的宿主机私有文件；成功后重启原服务并验证登录，不要重新运行 `initialize`。
 
 ::: details 高级：命令内部行为
-`cpa-manager-plus reset-admin-key`（别名 `reset-admin-password`）在获取独占进程锁后校验目标文件存在、非空且包含 `settings` 与 `usage_events` 表，随后更新 `settings.admin_credential_v1`（保留已有 `CreatedAtMS` 并刷新 `RotatedAtMS`）。命令不启动 HTTP 服务、采集器或后台任务，也不读取 `data.key` 或 `/data/runtime-secret/token`。
+`cpamp reset-admin-key`（别名 `reset-admin-password`）在获取独占进程锁后校验目标文件存在、非空且包含 `settings` 与 `usage_events` 表，随后更新 `settings.admin_credential_v1`（保留已有 `CreatedAtMS` 并刷新 `RotatedAtMS`）。命令不启动 HTTP 服务、采集器或后台任务，也不读取 `data.key` 或 `/data/runtime-secret/token`。
 :::
 
 ## 排障
 
 - `acquire admin reset lock; stop Manager Server and retry`：服务仍在运行或锁被占用；确认 `docker compose stop` 或 `systemctl stop` 已完成，切勿手动删除锁文件。
-- `SQLite database not found at ...` / `is empty` / `does not look like a CPA Manager Plus Manager Server database`：`--db-path` 指向了错误路径或新挂载的空卷；保持服务停止并核对实际数据卷映射。
+- `SQLite database not found at ...` / `is empty` / `does not look like a CPAMP Manager Server database`：`--db-path` 指向了错误路径或新挂载的空卷；保持服务停止并核对实际数据卷映射。
 - 生成的新密钥未及时保存：在服务保持停止的状态下重新运行同一命令，会生成新的随机密钥。
 
 ## 1.x（升级前）

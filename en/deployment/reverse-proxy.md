@@ -58,11 +58,11 @@ This `/v8/management/config/api-keys[/*]` read-only route belongs to the 1.x Sta
 ```text
 Browser
   -> https://your-domain.com
-      -> /management.html       -> CPA Manager Plus :18317
-      -> /usage-service/*       -> CPA Manager Plus :18317
-      -> /v0/management/*       -> CPA Manager Plus :18317
-      -> /v0/resource/plugins/* -> CPA Manager Plus :18317
-      -> /v8/management/config/api-keys[/*] -> CPA Manager Plus :18317
+      -> /management.html       -> CPAMP :18317
+      -> /usage-service/*       -> CPAMP :18317
+      -> /v0/management/*       -> CPAMP :18317
+      -> /v0/resource/plugins/* -> CPAMP :18317
+      -> /v8/management/config/api-keys[/*] -> CPAMP :18317
       -> /v8/management/* (rest)  -> 404 (not forwarded)
       -> /v1/*, /backend-api/*  -> CPA :8317
       -> fallback               -> CPA :8317
@@ -76,7 +76,7 @@ CPA and CPAMP are two services. Common ports:
 
 ```text
 CPA / CLI Proxy API: 8317
-CPA Manager Plus:    18317
+CPAMP:    18317
 ```
 
 CPA must have Management API enabled:
@@ -155,7 +155,7 @@ If CPA already runs on the host machine, omit the CPA service and point the Ngin
 
 ## Nginx HTTP example
 
-The full split example below targets the **1.x Stable** `/management.html` panel. For **v2 Beta**, do not reuse `location = / { return 302 /management.html; }` or the 1.x path split—the snippet below is a **self-contained minimal v2 Beta `nginx.conf`** (`events` plus `http`-scoped `map $http_upgrade $connection_upgrade`, `upstream cpamp`, and `server` all live in the same config so `$connection_upgrade` is never undefined; if you use a `conf.d/*.conf` layout instead, keep `map` inside `http {}` in `nginx.conf` and place `upstream`/`server` in `conf.d/`, switching `127.0.0.1:18317` to `cpa-manager-plus:18317` when Nginx shares the Docker Compose network):
+The full split example below targets the **1.x Stable** `/management.html` panel. For **v2 Beta**, do not reuse `location = / { return 302 /management.html; }` or the 1.x path split—the snippet below is a **self-contained minimal v2 Beta `nginx.conf`** (`events` plus `http`-scoped `map $http_upgrade $connection_upgrade`, `upstream cpamp`, and `server` all live in the same config so `$connection_upgrade` is never undefined; if you use a `conf.d/*.conf` layout instead, keep `map` inside `http {}` in `nginx.conf` and place `upstream`/`server` in `conf.d/`, switching `127.0.0.1:18317` to `cpamp:18317` when Nginx shares the Docker Compose network):
 
 ```nginx
 # Self-contained minimal v2 Beta nginx.conf (http-scoped map, SSE + WebSocket enabled, exact encoded URI preserved)
@@ -170,7 +170,7 @@ http {
     }
 
     upstream cpamp {
-        server 127.0.0.1:18317; # Use cpa-manager-plus:18317 when Nginx shares the Docker Compose network
+        server 127.0.0.1:18317; # Use cpamp:18317 when Nginx shares the Docker Compose network
     }
 
     server {
@@ -251,7 +251,7 @@ server {
         return 302 /management.html;
     }
 
-    # ===== CPA Manager Plus =====
+    # ===== CPAMP =====
 
     location = /management.html { proxy_pass http://cpamp; }
     location = /health          { proxy_pass http://cpamp; }
@@ -374,7 +374,7 @@ ports:
 
 ## CPAMP first setup (1.x Stable)
 
-For v2 Beta, do not use this `/management.html` first-setup flow; run host `cpa-manager-plus initialize` and complete the browser Handoff wizard as described in [v2 Docker deployment](./docker.md).
+For v2 Beta, do not use this `/management.html` first-setup flow; run host `cpamp initialize` and complete the browser Handoff wizard as described in [v2 Docker deployment](./docker.md).
 
 Open:
 
