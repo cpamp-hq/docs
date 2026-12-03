@@ -4,16 +4,16 @@
 
 ::: warning 支持的来源、停止条件与验证范围
 - **支持已证明的 v1.14.x 来源**：预检同时核对 1.x 的物理 schema 与语义 profile（历史、定价、覆盖、身份等）后才放行。不是要求精确 `v1.14.10`，也不代表任意 1.x 都能直升；更早的 1.x 先在原部署内升级到受支持的 v1.14.x 并验证。来源补丁未知时保持未知，`--source-version` 只是如实声明，不会把不兼容格式变成兼容。
-- **CPA 只支持 v8 主版本**（`8.0.0` 起、含 8.x；拒绝 7.x 与 9+，也不承诺未来主版本）。`full` 镜像内置官方固定 `v8.0.55`；Managed 导入要求原 1.x 托管 CPA 已是 CPA v8（低于 v8 必须先在 1.x 栈内升级并验证再停机）；External 要求外部 CPA 已是 CPA v8 并提供 v8 配置文档。
+- **CPA 只支持 v8 主版本**（`8.0.0` 起、含 8.x；拒绝 7.x 与 9+，也不承诺未来主版本）。当前 `v2`（`v2.0.0-beta.3+`）`full` 镜像内置官方固定 `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`）；Managed 导入要求原 1.x 托管 CPA 已是 CPA v8（`>= v8.0.55`，低于 v8 必须先在 1.x 栈内升级并验证再停机）；External 要求外部 CPA 已是 CPA v8 并提供 v8 配置文档。
 - **结构上不支持或无法安全归类的来源、配置与加密路径在停机前拒绝**：例如使用外部 `CPA_MANAGER_CONFIG`、外部 data-key secret 或 `config.json` 挂载的旧 Manager，无法安全归类的数据路径，嵌套来源挂载，多个不同发布端口，或 `host`/`none` 网络；拒绝时不会停止旧服务。来源数据本身的 schema/profile 由停机后的离线预检判定，不兼容时不会写入目标，原数据不变，修正后按同一 `--state-dir` 恢复或显式回滚。
 - 本页的 Docker 升级流程面向 **v2 Beta 预发布通道**，升级前仍请先做好完整离线备份，且不要在未验证回滚方案的情况下直接操作关键生产实例。如需交给 AI Agent 执行升级，请配合 [AI Agent 部署与升级指南](../deployment/agent-playbook.md) 的安全护栏操作。
 :::
 
-默认 Docker 升级不再要求人工拼接一次性 CLI。运行与所选 v2 源码同版的 `bin/upgrade-cpamp-v2.sh`，由它完成来源发现、备份、copy-in、对账与独立目标创建，再在浏览器完成 CPA 与访问入口决策。旧的多命令 `run`/`cpa-import`/`verify`/属主修正循环只是 CLI 高级路径（见下方 CLI 引擎），不是常规 Docker 流程。镜像的 `full`/`slim` 能力见 [v2 Docker 安装](../deployment/docker.md)；`linux/amd64` 原生包 1.x → v2 迁移请使用内置引导命令，见下方 [Linux Native 1.x → v2 引导迁移](#linux-native-1x-v2-guided-migration)。
+默认 Docker 升级不再要求人工拼接一次性 CLI。运行与所选 v2 源码同版的 `bin/upgrade-cpamp-v2.sh`，由它完成来源发现、备份、copy-in、对账与独立目标创建，再在浏览器完成 CPA 与访问入口决策。旧的多命令 `run`/`cpa-import`/`verify`/属主修正循环只是 CLI 高级路径（见下方 CLI 引擎），不是常规 Docker 流程。镜像的 `full`/`slim` 能力见 [v2 Docker 安装](../deployment/docker.md)；Linux（`linux/amd64` 与 `linux/arm64`）原生包 1.x → v2 迁移请使用内置引导命令，见下方 [Linux Native 1.x → v2 引导迁移](#linux-native-1x-v2-guided-migration)。
 
 ### 第 1 步：准备脚本、镜像与独立状态目录
 
-1. **固定精确 v2 镜像**：`--image` 必须是实际 v2 版本的完整引用，例如 slim 的 `seakee/cpamp:2.0.0-beta.1`、full 的 `seakee/cpamp:2.0.0-beta.1-full`，或带 `@sha256:<digest>` 的完整摘要。不接受 `latest`、`slim`、`full` 这类浮动标签；脚本还会核对镜像内 OCI version 与 40 位 revision，因此本地自建且无这些标签的镜像不能作为目标。该版本是否已发布见[发布资产与门禁](../reference/releases.md)。
+1. **固定精确 v2 镜像**：`--image` 必须是实际 v2 版本的完整引用，例如 slim 的 `seakee/cpamp:2.0.0-beta.1`、full 的 `seakee/cpamp:2.0.0-beta.1-full`，或带 `@sha256:<digest>` 的完整摘要（注：`v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 并内置 CPA `v8.0.55`；`linux/arm64` 与内置 CPA `v8.1.12` 需使用 `v2.0.0-beta.3+`）。不接受 `latest`、`slim`、`full` 这类浮动标签；脚本还会核对镜像内 OCI version 与 40 位 revision，因此本地自建且无这些标签的镜像不能作为目标。该版本是否已发布见[发布资产与门禁](../reference/releases.md)。
 2. **取得并审阅脚本**：`bin/upgrade-cpamp-v2.sh` 是自包含单文件脚本（已内置 `docker-compose.bind.yml` 模板）。未克隆仓库的宿主机可直接按精确发布 tag 下载（例如 `curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh`），也可从本地仓库提取（`git show v2.0.0-beta.1:bin/upgrade-cpamp-v2.sh > upgrade-cpamp-v2.sh`）；请先审阅保存后的本地文件，再执行运行。更多单文件脚本用法见 [脚本手动部署与升级](../deployment/installer.md)。
 3. **选择独立状态目录**：`--state-dir` 保存操作清单（不含凭证）。它必须位于原 Manager 数据、CPA 配置/认证目录之外，也要避开经符号链接、VM 共享别名或当前工作目录解析后仍落在这些目录内的位置；默认在当前目录创建 `.cpamp-v2-<Manager ID 前缀>`。脚本会在创建目录前拒绝重叠路径。
 4. **保持原数据只读**：原 1.x 容器不会删除，原数据、配置和认证不改写。默认新建 `/data`、`/runtime` 与备份三个独立卷；也可[直接升级到宿主目录](#host-bind-upgrade)。升级前仍建议按[备份](./backup.md)另行保留原数据副本。
@@ -110,7 +110,7 @@ bash bin/upgrade-cpamp-v2.sh --state-dir /srv/cpamp/upgrade-state --rollback
 
 ### Linux Native 1.x → v2 引导迁移（`cpampctl migrate-from-v1`） {#linux-native-1x-v2-guided-migration}
 
-`linux/amd64` 原生包部署（`v1.14.x`）同样不需要手动拼接多条底层 CLI。校验并解压 `cpamp-native-v2_<ver>_linux_amd64.tar.gz` 到 `/opt/cpamp`（或先解压在 `/opt/cpamp` 之外再运行 `./cpampctl migrate-from-v1 --home /opt/cpamp` 自动发布包文件）后，使用内置 `cpampctl migrate-from-v1` 完成引导迁移；包布局与服务细节见 [原生包部署](../deployment/native.md#migrate-from-v1)。
+Linux（`linux/amd64` 与 `linux/arm64`）原生包部署（`v1.14.x`）同样不需要手动拼接多条底层 CLI。校验并解压与宿主机同架构的 `cpamp-native-v2_<ver>_linux_amd64.tar.gz` 或 `cpamp-native-v2_<ver>_linux_arm64.tar.gz`（`linux_arm64` 自 `v2.0.0-beta.3+` 起提供）到 `/opt/cpamp`（或先解压在 `/opt/cpamp` 之外再运行 `./cpampctl migrate-from-v1 --home /opt/cpamp` 自动发布包文件）后，使用内置 `cpampctl migrate-from-v1` 完成引导迁移；包布局与服务细节见 [原生包部署](../deployment/native.md#migrate-from-v1)。
 
 - **root 与 `ProtectHome=true` 约束**：`--confirm` 与 `--rollback` 必须通过 `sudo` 以 root 运行（dry-run 也建议加 `sudo`）。由于 `cpamp.service` 设置了 `ProtectHome=true`，1.x 数据目录（`--from-data-dir` 或自动探测）、可选 1.x CPA 目录（`--from-cpa-dir` 或 `<from-home>/cpa`）、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均**不得**位于 `/home`、`/root` 或 `/run/user` 下；命中任一路径时命令会在停止 1.x 前直接拒绝。
 - **空目标与 CPA v8 要求**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空且不与 1.x 目录或 `--state-dir` 重叠，路径与祖先目录不得含符号链接；若原 1.x 托管了 CPA，停机前须已升级至 **CPA v8**（不在 `<from-home>/cpa` 时显式传入 `--from-cpa-dir <v1-cpa-dir>`）。
@@ -168,7 +168,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 
 在单容器 Docker（`slim` / `full`）及以 root 运行的 Linux Native（`systemd`）部署中，v2 由 `cpamp-launcher` 在应用内完成控制面自更新，无需挂载 `/var/run/docker.sock` 或额外部署伴生容器：
 
-1. **离线 Ed25519 验签与只读槽位暂存**：在「系统管理 → 系统更新」中可在线拉取或离线上传同架构的 `cpamp-slot_<tag>_linux_amd64.tar.gz` 槽位包。`cpamp-launcher` 先使用编译期内置的离线根公钥（`cpamp-root-2026-01`）验证 `slot-manifest.json.sig`、校验 `min_base_epoch` 与全量成员 SHA-256，再将静态二进制与运行时种子写入 `/data/runtime/cpamp/slots/<ver>/`（属主 `0:0`、二进制 `0555`，Manager `10002`、Supervisor `10001` 与 Ingress `10003` 均无写权限）。
+1. **离线 Ed25519 验签与只读槽位暂存**：在「系统管理 → 系统更新」中可按 `host_platform` 在线自动匹配拉取或离线上传同架构的 `cpamp-slot_<tag>_linux_amd64.tar.gz` / `cpamp-slot_<tag>_linux_arm64.tar.gz` 槽位包（`linux_arm64` 槽位自 `v2.0.0-beta.3+` 起随版签发）。`cpamp-launcher` 先使用编译期内置的离线根公钥（`cpamp-root-2026-01`）验证 `slot-manifest.json.sig`、校验 `min_base_epoch` 与全量成员 SHA-256，再将静态二进制与运行时种子写入 `/data/runtime/cpamp/slots/<ver>/`（属主 `0:0`、二进制 `0555`，Manager `10002`、Supervisor `10001` 与 Ingress `10003` 均无写权限）。
 2. **在线快照、写围栏与原地换代**：点击激活后，Manager 先通过 `VACUUM INTO` 在 `<dataDir>/backups/` 生成停机前在线 SQLite 快照并开启试运行写围栏（暂停外部与后台写入，保持只读查询可用）；`cpamp-launcher` 有序排空子进程后调用 `unix.Exec` 原地替换 `PID 1` 进程镜像（容器不退出），并启动 60 秒 Trial 看门狗与 5 秒零重启稳定期检查（验证 `/health` 返回 `200` 且子进程稳定存活）。
 3. **提交前自动回滚与同代际一键回退**：若新槽位在开放业务写入前未通过健康检查或稳定期，看门狗会自动还原停机前快照并切回上一可用槽位或底座版本；已提交且 SQLite `schema_generation` 未跨代变化的槽位，可在系统更新页一键回退。控制台顶栏、系统更新页与 `/health` 会同时展示当前运行版本（`version`）与底座镜像/原生包版本（`base_version`）。
 
@@ -177,7 +177,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 跨越 `base_epoch` 基础运行库代际，或按常规运维习惯手动更新底座镜像/原生包时，系统更新页同样会生成匹配当前变体（无 `v` 前缀的 `<semver>` 对应 `slim`、`<semver>-full` 对应 `full`）且绑定 `@sha256:<digest>` 的升级命令：
 
 - **Docker 单镜像**：按页面给出的固定摘要引用更新现有部署的镜像并重建容器。命名卷部署更新 `docker-compose.yml`；绑定目录部署更新 `CPAMP_IMAGE`，沿用原 Compose 参数、`CPAMP_DATA_DIR` 与 `CPAMP_STORAGE_ID`（如有）。冷启动时 `cpamp-launcher` 自动仲裁 `BaseVersion >= SlotVersion`：只要底座镜像版本不低于槽位版本，新镜像即自动优先接管并清理已被超越的旧槽位。
-- **Linux `amd64` 原生包**：将新版本 `cpamp-native-v2_<tag>_linux_amd64.tar.gz` 解压到现有安装目录**之外**的独立目录，进入解压目录执行原子升级命令（拒绝直接对 1.x 原生目录执行原地覆盖，自动保留自定义 `Environment=` / `EnvironmentFile=` / `ReadWritePaths=` 与 `150s` 停机排空预算，并在启动后健康检查失败时自动回滚二进制与 `systemd` 单元）：
+- **Linux 原生包（`linux/amd64` 与 `linux/arm64`）**：将同架构的新版本 `cpamp-native-v2_<tag>_linux_amd64.tar.gz` 或 `cpamp-native-v2_<tag>_linux_arm64.tar.gz` 解压到现有安装目录**之外**的独立目录，进入解压目录执行原子升级命令（拒绝直接对 1.x 原生目录执行原地覆盖，自动保留自定义 `Environment=` / `EnvironmentFile=` / `ReadWritePaths=` 与 `150s` 停机排空预算，并在启动后健康检查失败时自动回滚二进制与 `systemd` 单元）：
 
 ```bash
 sudo ./cpampctl upgrade --home /opt/cpamp
@@ -189,7 +189,7 @@ v2 在 SQLite 中维护单调递增的 `upgrade_schema_meta` 与 `PRAGMA user_ve
 
 ### 内置 CPA 引擎更新与切回内置基线
 
-Managed 模式的「系统更新 → CPA 引擎」仅接受官方 CPA `v8`（最低 `v8.0.55`），并在目标制品通过摘要与运行确认后记录来源血统（`selection-provenance.json`）：
+Managed 模式的「系统更新 → CPA 引擎」仅接受官方 CPA `v8`（最低 `v8.0.55`；当前 `v2` / `v2.0.0-beta.3+` 内置基线为 `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`），并在目标制品通过摘要与运行确认后记录来源血统（`selection-provenance.json`）：
 
 - **`:full` 切回内置基线（`adopt-baseline`）**：若此前通过面板将内置 CPA 热更新到了其他 `v8.x` 版本（标记为 `user_update`），可在 CPA 引擎卡片一键执行「切回内置基线」，清除外部覆盖选择并回归当前底座内置且校验通过的 CPA 基线。
 - **`:slim` 跨版本基线演进（`baseline_acquire`）**：当 `:slim` 实例更新底座镜像且新镜像锁定更高版本的官方 CPA 时，若当前仍处于初始基线（未由管理员手动覆写为 `user_update`），可在面板或向导中按固定摘要获取新基线 CPA 制品，不会覆盖管理员主动锁定的自定义 CPA 版本。
@@ -213,7 +213,7 @@ docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
 docker compose up -d
 ```
 
-`linux/amd64` 原生包在停止完整 launcher / `systemd` 服务后执行：
+Linux 原生包（`linux/amd64` 与 `linux/arm64`）在停止完整 launcher / `systemd` 服务后执行：
 
 ```bash
 sudo ./bin/cpamp cleanup-derived --db-path "$PWD/data/usage.sqlite"

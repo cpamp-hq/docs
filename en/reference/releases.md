@@ -6,23 +6,23 @@ v2 Beta is a **Prerelease**, not Stable. `releases/latest`, automatic 1.x panel 
 
 The primary v2 repositories are `seakee/cpamp` (Docker Hub) and `ghcr.io/cpamp-hq/cpamp` (GHCR). During the dual-track Beta transition, the old Docker Hub repository `seakee/cpa-manager-plus` receives identical-digest aliases at publication for `2.0.0-beta.1`, `2.0.0-beta.1-full`, `beta`, and `beta-full`. **These do not overwrite 1.x `seakee/cpa-manager-plus:latest` or `:1.14`.** The 1.x GHCR repository remains `ghcr.io/seakee/cpa-manager-plus`. Deploy from a primary repository using a fixed version and digest, not a rolling alias.
 
-Current source provides single-image `slim` / `full` build targets: `slim` acquires digest-pinned official CPA `v8.0.55` in the wizard, while `full` bundles the same CPA. These are build capabilities, **not proof of published single-image releases, rolling tags, or multi-architecture availability**. Choose local tags such as `cpamp:full-local` / `slim-local` when building from source instead of overwriting local 1.x `:latest`. The source `docker-compose.yml` is not a downloadable release asset; see [v2 Docker Installation](../deployment/docker.md) for deployment examples.
+Current source provides dual-arch (`linux/amd64` and `linux/arm64`) single-image `slim` / `full` build targets: `slim` acquires architecture-matched, digest-pinned official CPA `v8.1.12` in the wizard, while `full` bundles the same CPA. These are build capabilities, **not proof of published single-image releases or rolling tags**. Choose local tags such as `cpamp:full-local` / `slim-local` when building from source instead of overwriting local 1.x `:latest`. The source `docker-compose.yml` is not a downloadable release asset; see [v2 Docker Installation](../deployment/docker.md) for deployment examples.
 
-Current release workflows permit only explicitly opted-in v2 **`DRY_RUN=true`** rehearsals by default; live publication and channel-index writes remain behind a maintainer gate. `update-contract.mjs` pins the target platform to **`linux/amd64`** and unifies single-image Docker roles onto prefixless `<semver>` (`slim`, such as `2.0.0-beta.1`) and `<semver>-full` (`full`, such as `2.0.0-beta.1-full`), strictly preserving 1.x `:latest`, `:preview`, `:1`, and `:1.x` tags. Before installing, verify that the Release's `@sha256` image digests, platform, and Compose template match.
+Current release workflows permit only explicitly opted-in v2 **`DRY_RUN=true`** rehearsals by default; live publication and channel-index writes remain behind a maintainer gate. `update-contract.mjs` defines the target platforms as **`linux/amd64` and `linux/arm64`** (historical `v2.0.0-beta.1` and `v2.0.0-beta.2` releases shipped `linux/amd64`-only with bundled CPA `v8.0.55`, while `linux/arm64` support and bundled CPA `v8.1.12` arrive with current `v2` / upcoming `v2.0.0-beta.3+` releases), unifies single-image Docker roles onto prefixless `<semver>` (`slim`, such as `2.0.0-beta.1`) and `<semver>-full` (`full`, such as `2.0.0-beta.1-full`), and strictly preserves 1.x `:latest`, `:preview`, `:1`, and `:1.x` tags. Before installing, verify that the Release's `@sha256` image digests (multi-arch OCI Image Index or per-platform manifest), platform, and Compose template match.
 
 The v2 Beta release bundle defines the following assets:
 
 | File | Purpose |
 | --- | --- |
-| `cpamp-native-v2_<tag>_linux_amd64.tar.gz` | linux/amd64 Native; `<tag>` includes its `v` prefix; no v2 macOS, Windows, or linux/arm64 native packages |
-| `cpamp-slot_<tag>_linux_amd64.tar.gz` | Offline Ed25519-signed control-plane slot archive (emitted from `v2.0.0-beta.1` when the signing key is configured and required from `v2.0.0-beta.2` onward; contains `slot-manifest.json` and `slot-manifest.json.sig` verified by `cpamp-launcher` against embedded root key `cpamp-root-2026-01`) |
+| `cpamp-native-v2_<tag>_linux_amd64.tar.gz`<br>`cpamp-native-v2_<tag>_linux_arm64.tar.gz` | `linux/amd64` and `linux/arm64` Native; `<tag>` includes its `v` prefix (`v2.0.0-beta.1` / `beta.2` shipped `linux_amd64` only; `v2.0.0-beta.3+` adds `linux_arm64`); no v2 macOS or Windows native packages |
+| `cpamp-slot_<tag>_linux_amd64.tar.gz`<br>`cpamp-slot_<tag>_linux_arm64.tar.gz` | Offline Ed25519-signed control-plane slot archive, matched automatically by `host_platform` (`linux_amd64` emitted from `v2.0.0-beta.1` when the signing key is configured, required from `v2.0.0-beta.2` onward, and dual-arch emitted from `v2.0.0-beta.3+`; contains `slot-manifest.json` and `slot-manifest.json.sig` verified by `cpamp-launcher` against embedded root key `cpamp-root-2026-01`) |
 | `management.html` | Independent CPA lightweight panel, not Embedded Full Web |
 | `docker-compose.v2-embedded.yml` | Generated single-image Embedded Compose template, not the repository's source `docker-compose.yml` |
-| `embedded-release-pairing.json` | Matching single-image `slim` / `full` digest and build pairing evidence |
+| `embedded-release-pairing.json` | Matching dual-arch single-image `slim` / `full` pairing and build evidence (`schema_version: 2`: `images.<role>.manifest_digest` holds the multi-arch OCI Image Index digest alongside per-platform digests in `images.<role>.platforms.{linux/amd64,linux/arm64}`) |
 | `release-info.json` | Matching release metadata (`schema_version: 2`) |
 | `checksums.txt` | Matching SHA-256 asset checksums |
 
-The v2 Beta `release-info.json` contract uses `schema_version: 2`, `minimum_direct_upgrade_version: v1.14.10`, and `minimum_cpa_version: v8.0.55`. Update discovery is physically split across two channel indexes: 1.x exclusively uses `update-index.json` (`schema_version: 1`) and `stable-version.txt`, while v2 publishes to **`update-index-v2.json`** (`schema_version: 2`, carrying a monotonic `revision`, `channels.beta`, and `release_info_sha256`). See [Native Deployment](../deployment/native.md) and [Lightweight Panel](../deployment/cpa-panel.md) for Native and Stable/Beta panel download details.
+The v2 Beta `release-info.json` contract uses `schema_version: 2` and `minimum_direct_upgrade_version: v1.14.10`; new dual-arch v2 releases (`v2.0.0-beta.3+`) set `minimum_cpa_version: v8.1.12` (historical `v2.0.0-beta.1` / `beta.2` entries remain `v8.0.55`), and dual-arch qualification `consumer.json` uses `schemaVersion: 2`. Update discovery is physically split across two channel indexes: 1.x exclusively uses `update-index.json` (`schema_version: 1`) and `stable-version.txt`, while v2 publishes to **`update-index-v2.json`** (`schema_version: 2`, carrying a monotonic `revision`, `channels.beta`, `host_platform`-matched slot archive coordinates, and `release_info_sha256`). See [Native Deployment](../deployment/native.md) and [Lightweight Panel](../deployment/cpa-panel.md) for Native and Stable/Beta panel download details.
 
 **Strict isolation between 1.x and v2 in-app updates:** 1.x instances read `update-index.json` only and never display or install v2 Beta releases even on the `beta` channel; migrating from 1.x requires [Offline Preflight, Copy-In, and Reconciliation](../operations/update.md). Running v2 instances read `update-index-v2.json` and ship from `v2.0.0-beta.1` onward with built-in one-click Ed25519-verified slot updates, 60-second Trial Watchdog rollback, and `:full` bundled CPA baseline adoption alongside variant-matched `@sha256` Docker commands and `cpampctl upgrade` guidance (see [Updating an existing v2 installation](../operations/update.md#updating-an-existing-v2-installation-signed-slot-self-updates-manual-upgrades-and-cpa-baselines)).
 
@@ -30,6 +30,7 @@ The v2 Beta `release-info.json` contract uses `schema_version: 2`, `minimum_dire
 
 - Fresh installation and upgrade completion screens can copy access details without keys, and read-only [`access show`](../deployment/docker.md#recover-a-forgotten-access-prefix) recovers a forgotten prefix without rerunning migration.
 - Single-image `update-index-v2.json` channel isolation, signed-slot `unix.Exec` self-updates with 60-second watchdog rollback, SQLite `upgrade_schema_meta` downgrade fences and `restore-pre-migrate`, `seed-lineage.json` verification, bundled CPA `adopt-baseline`, and atomic `cpampctl upgrade` are merged on `v2`.
+- Dual-arch `linux/amd64` + `linux/arm64` support (multi-arch OCI Image Index, `cpamp-native-v2_<tag>_linux_{amd64,arm64}.tar.gz`, and `host_platform`-matched `cpamp-slot_<tag>_linux_{amd64,arm64}.tar.gz`), bundled official CPA `v8.1.12` baseline (verified on both `linux/amd64` and `linux/arm64`, while Managed CPA engine hot-updates and External CPA minimum remain CPA `v8 >= v8.0.55`), `embedded-release-pairing.json` `schema_version: 2`, and dual-arch qualification `consumer.json` `schemaVersion: 2` are merged on `v2`.
 
 ## Current licensing and inspectable files
 
@@ -41,7 +42,7 @@ The v2 Beta `release-info.json` contract uses `schema_version: 2`, `minimum_dire
 | --- | --- |
 | `/usr/local/share/licenses/cpamp/LICENSE` | CPAMP project license in both `slim` and `full` variants |
 | `/usr/local/share/licenses/cli-proxy-api/LICENSE` | Official bundled CPA license in the `full` variant (`slim` omits the CPA binary and this file) |
-| `/usr/local/share/cpamp/runtime/cpa-artifact.json` | Image-pinned official CPA version (`8.0.55`) and `artifactId` SHA256 manifest |
+| `/usr/local/share/cpamp/runtime/cpa-artifact.json` | Image-pinned official CPA version (`8.1.12` on current `v2`; `8.0.55` on `v2.0.0-beta.1` / `beta.2`) and architecture-matched `artifactId` SHA256 manifest |
 | `/usr/local/share/cpamp/runtime/seed-lineage.json` | Read-only lineage manifest accepting historical and current gateway `config.seed.yaml` bootstrap digests |
 | `/usr/local/share/cpamp/release/base-abi.json` | Base runtime ABI epoch record (`base_epoch`, checked against `min_base_epoch` before staging signed slots) |
 | `/usr/local/share/cpamp/release/third-party-inventory.txt` | Aggregate license collection inventory containing JSON, despite the `.txt` suffix |
@@ -70,7 +71,7 @@ docker compose exec -T cpamp \
 
 Compare version, `sourceCommit`, platform, and image digest with the matching GitHub Release notes and `checksums.txt`, and inspect individual notices using inventory paths/digests. Provenance is an **unsigned build-source claim**, not protected-producer proof, a signature, or a legal conclusion. Checksums prove correspondence with a record; you must still trust the release source supplying it.
 
-### Linux/amd64 native
+### Linux native (linux/amd64 and linux/arm64)
 
 From the extracted package root:
 

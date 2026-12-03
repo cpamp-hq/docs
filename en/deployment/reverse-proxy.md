@@ -89,7 +89,7 @@ remote-management:
 
 Even when both containers are in the same Docker network, CPA usually does not see the request source as `localhost`, so `allow-remote: true` is required.
 
-1.x Stable recommended CPA version (1.x Stable historical compatibility only; v2 Beta supports CPA v8 only—pinned `v8.0.55` for Embedded, CPA v8 at `v8.0.55` or newer within v8 plus actual qualification for External—rejecting `< 8` without promising future major versions):
+1.x Stable recommended CPA version (1.x Stable historical compatibility only; v2 Beta supports CPA v8 only—current `v2` Embedded pins `v8.1.12` (`v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`), External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification—rejecting `< 8` and `9+` without promising future major versions):
 
 ```text
 v7.1.39+

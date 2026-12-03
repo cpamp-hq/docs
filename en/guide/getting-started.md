@@ -26,9 +26,9 @@ Log in with the CPA Management Key. See [Install Lightweight Panel](../deploymen
 
 ## Path 2: Install Full Mode
 
-v2 Beta Full Mode runs as a unified stack (`cpamp-launcher` supervises Runtime Supervisor, Manager, Ingress, and optional managed CPA internally, exposing only port `18317` and a single `/data` volume). Most deployments should use [v2 Docker deployment](../deployment/docker.md); on `linux/amd64` hosts without Docker, use [Native Packages](../deployment/native.md). Upgrading an existing 1.x deployment is an offline migration rather than an in-place image swap; see [Upgrade CPAMP](../operations/update.md).
+v2 Beta Full Mode runs as a unified stack (`cpamp-launcher` supervises Runtime Supervisor, Manager, Ingress, and optional managed CPA internally, exposing only port `18317` and a single `/data` volume). Most deployments should use [v2 Docker deployment](../deployment/docker.md); on `linux/amd64` or `linux/arm64` hosts without Docker, use [Native Packages](../deployment/native.md) (`linux/arm64` arrives from `v2.0.0-beta.3+`). Upgrading an existing 1.x deployment is an offline migration rather than an in-place image swap; see [Upgrade CPAMP](../operations/update.md).
 
-Shortest Docker single-container setup (uses the official `v2.0.0-beta.1` Compose file with bundled CPA `v8.0.55`; for `slim` images or single-directory host bind storage, see [Script Deployment and Upgrade](../deployment/installer.md) and [Docker Deployment](../deployment/docker.md)):
+Shortest Docker single-container setup (current `v2` / `v2.0.0-beta.3+` multi-arch images support `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.12`; the command below uses the published `v2.0.0-beta.1` Compose file, which was `linux/amd64`-only with bundled CPA `v8.0.55`—substitute the target release tag when deploying newer releases; for `slim` images or single-directory host bind storage, see [Script Deployment and Upgrade](../deployment/installer.md) and [Docker Deployment](../deployment/docker.md)):
 
 1. Download the digest-pinned `docker-compose.v2-embedded.yml`, set your real `CPAMP_PUBLIC_ORIGIN`, and start the container (for production or remote access, configure a TLS reverse proxy with an `https://` origin as described in [Reverse Proxy](../deployment/reverse-proxy.md); omit `CPAMP_PUBLIC_ORIGIN` only for local loopback testing):
 
@@ -62,7 +62,7 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 
 Choose the connection mode inside the `initialize` Handoff wizard (v2 supports the CPA v8 major only):
 
-1. **New Managed**: `full` images bundle pinned official CPA `v8.0.55` (`slim` images download or upload the pinned artifact in the wizard) and connect internally without manually entering a CPA URL or CPA Management Key.
+1. **New Managed**: current `v2` (`v2.0.0-beta.3+`) `full` images bundle pinned official CPA `v8.1.12` (`v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`; `slim` images download or upload the architecture-matched pinned artifact in the wizard) and connect internally without manually entering a CPA URL or CPA Management Key.
 2. **Adopt**: imports an existing network CPA v8 (`network_existing`) into managed runtime after passing wizard qualification.
 3. **External**: connects an independently operated CPA v8 by entering its URL and CPA Management Key in the wizard and passing v8 qualification; model clients continue calling the External CPA's actual URL directly.
 

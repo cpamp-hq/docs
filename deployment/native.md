@@ -1,14 +1,14 @@
-# 原生包部署（v2 Beta 仅支持 linux/amd64）
+# 原生包部署（v2 Beta 支持 linux/amd64 与 linux/arm64）
 
-## v2 Beta：仅 linux/amd64
+## v2 Beta：Linux 双架构（linux/amd64 与 linux/arm64）
 
-首个 v2 Beta 原生发行资产是 **`cpamp-native-v2_<ver>_linux_amd64.tar.gz`**，从对应的 GitHub Prerelease 手动下载并按同版 `checksums.txt` 核验。不要用 1.x 的 `cpa-manager-plus_<ver>_<os>_<arch>` 命名推算 v2 下载地址。v2 Beta **不发布** `darwin_amd64`、`darwin_arm64`、`linux_arm64`、`windows_amd64`、`windows_arm64` 原生包；这些平台继续使用 1.x Stable，或在满足 `linux/amd64` 平台要求的 Docker 主机上运行 [Embedded Beta](./docker.md)。External 是 CPA 的运维模式，不会使未支持平台获得 v2 原生包。
+v2 Beta 原生发行资产按宿主机架构分为 **`cpamp-native-v2_<ver>_linux_amd64.tar.gz`**（`x86_64`）与 **`cpamp-native-v2_<ver>_linux_arm64.tar.gz`**（`aarch64` / `arm64`），从对应的 GitHub Prerelease 手动下载并按同版 `checksums.txt` 核验。历史预发布 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`），`linux_arm64` 原生包与内置 CPA `v8.1.12` 自当前 `v2` / `v2.0.0-beta.3+` 起提供。不要用 1.x 的 `cpa-manager-plus_<ver>_<os>_<arch>` 命名推算 v2 下载地址。v2 Beta 仍**不发布** `darwin_amd64`、`darwin_arm64`、`windows_amd64`、`windows_arm64` 原生包；这些平台继续使用 1.x Stable，或在 `linux/amd64` 或 `linux/arm64` Docker 主机上运行 [Embedded Beta](./docker.md)。External 是 CPA 的运维模式，不会使未支持平台获得 v2 原生包。
 
 ### 包内容与运行边界
 
 与下方 1.x 单二进制包不同，v2 包内有：
 
-- `bin/cpamp`、`bin/cpamp-ingress`、`bin/cpamp-runtime-supervisor`、`bin/cli-proxy-api`（固定官方 CPA `v8.0.55`）。
+- `bin/cpamp`、`bin/cpamp-ingress`、`bin/cpamp-runtime-supervisor`、`bin/cli-proxy-api`（当前 `v2` 基线为固定官方 CPA `v8.1.12`；历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`）。
 - `cpamp-native-launcher`（根目录与 `bin/` 中）、`cpampctl`、`cpamp.service`。
 - `share/cpamp/runtime/cpa-artifact.json`、`share/cpamp/runtime/config.seed.yaml`、根 `LICENSE` 与 `share/licenses/cli-proxy-api/LICENSE`。
 - `data/`、`run/`、`logs/`；默认 Manager 数据位于 `data/usage.sqlite`、`data/data.key`，Runtime 数据位于 `data/runtime/`。备份还要包含 SQLite WAL/SHM、`usage-archives/`（存在时）与 Runtime 状态，见 [备份](../operations/backup.md)。
@@ -47,24 +47,24 @@ sudo systemctl restart cpamp.service
 sudo systemctl status cpamp.service
 ```
 
-在浏览器将公开 origin 与完整 Handoff 路径拼接，设置 Admin Key、配置独立随机生成的控制入口前缀与（Managed/Adopt 所需的）推理前缀（新安装不再使用固定的 `/console` 默认值；支持独立自定义/重新随机，或显式勾选共用入口确认项；External 仅配置控制前缀且客户端直连外部 CPA 真实地址），再选择 New Managed / Adopt / External 并完成资格检查（v2 仅支持 CPA v8，内置固定 `v8.0.55`，拒绝 `< 8` 且不承诺未来主版本；公开 Fresh Adopt 仅接纳网络既有 CPA v8 `network_existing` 并拒绝 `legacy_managed`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查）。New Managed 会在完成页一次性展示首次 Client Key，随后应按实际推理前缀（如 OpenAI `<origin><inference-prefix>/v1`，Claude/Gemini `<origin><inference-prefix>`）完成首次请求验证；Admin Key 与 Client Key 严格分离。安装完成后，后续登录打开提交的控制前缀（例如 `https://cpamp.example.com/<你的控制前缀>`，前端 API 位于 `<控制前缀>/api/v2/*`；此前已提交 `/console` 的旧 v2 实例继续保留 `/console`，若缺少推理前缀则在登录后完成一次性补全，且不会回退到 `/` 或无前缀 `/v1`）；普通补丁升级会保留已提交前缀，没有通用前缀编辑页或环境变量覆盖开关。v2 不提供 `/management.html`，访问返回 404。若前置反向代理，须完整透传带前缀路径（不要二次剥离）并支持 SSE 与 WebSocket，见[反向代理](./reverse-proxy.md)。重新签发 `initialize`、重置管理员密钥、备份或迁移前先停止整个服务；不要并行运行 systemd 和 `cpampctl start`。升级已有 1.x 原生部署请按下方 [`cpampctl migrate-from-v1`](#migrate-from-v1) 与 [v1.14.10 离线迁移和回滚手册](../operations/update.md) 执行（Managed 升级来源在停机导入前也须已升级到 CPA v8；升级验证同样会要求配置控制/推理前缀，完成后进入对应控制前缀，而非 `/management.html`），不得指向原 1.x 目录直接启动 v2。
+在浏览器将公开 origin 与完整 Handoff 路径拼接，设置 Admin Key、配置独立随机生成的控制入口前缀与（Managed/Adopt 所需的）推理前缀（新安装不再使用固定的 `/console` 默认值；支持独立自定义/重新随机，或显式勾选共用入口确认项；External 仅配置控制前缀且客户端直连外部 CPA 真实地址），再选择 New Managed / Adopt / External 并完成资格检查（v2 仅支持 CPA v8，当前 `v2` 内置固定 `v8.1.12`——历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`，拒绝 `< 8` 与 `9+` 且不承诺未来主版本；公开 Fresh Adopt 仅接纳网络既有 CPA v8 `network_existing` 并拒绝 `legacy_managed`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查）。New Managed 会在完成页一次性展示首次 Client Key，随后应按实际推理前缀（如 OpenAI `<origin><inference-prefix>/v1`，Claude/Gemini `<origin><inference-prefix>`）完成首次请求验证；Admin Key 与 Client Key 严格分离。安装完成后，后续登录打开提交的控制前缀（例如 `https://cpamp.example.com/<你的控制前缀>`，前端 API 位于 `<控制前缀>/api/v2/*`；此前已提交 `/console` 的旧 v2 实例继续保留 `/console`，若缺少推理前缀则在登录后完成一次性补全，且不会回退到 `/` 或无前缀 `/v1`）；普通补丁升级会保留已提交前缀，没有通用前缀编辑页或环境变量覆盖开关。v2 不提供 `/management.html`，访问返回 404。若前置反向代理，须完整透传带前缀路径（不要二次剥离）并支持 SSE 与 WebSocket，见[反向代理](./reverse-proxy.md)。重新签发 `initialize`、重置管理员密钥、备份或迁移前先停止整个服务；不要并行运行 systemd 和 `cpampctl start`。升级已有 1.x 原生部署请按下方 [`cpampctl migrate-from-v1`](#migrate-from-v1) 与 [v1.14.10 离线迁移和回滚手册](../operations/update.md) 执行（Managed 升级来源在停机导入前也须已升级到 CPA v8；升级验证同样会要求配置控制/推理前缀，完成后进入对应控制前缀，而非 `/management.html`），不得指向原 1.x 目录直接启动 v2。
 
 当前 Native 包的许可证查验以实际包内 `LICENSE` 与 `share/licenses/cli-proxy-api/LICENSE` 为准；镜像的第三方清单与 Provenance 路径不适用于 Native，见 [发布与许可证](../reference/releases.md)。
 
 ### 从 1.x 原生部署迁移到 v2（`cpampctl migrate-from-v1`） {#migrate-from-v1}
 
-如需将现有的 Linux `amd64` 1.x 原生部署（`v1.14.x`，例如 `/opt/cpa-manager-plus` 与 `cpa-manager-plus.service`）迁移到 v2 Native，请使用发行包内置的 `cpampctl migrate-from-v1` 引导流程（完整来源前提、对账说明与故障代码见[更新与回滚手册](../operations/update.md#linux-native-1x-v2-guided-migration)）。
+如需将现有的 Linux（`amd64` 或 `arm64`）1.x 原生部署（`v1.14.x`，例如 `/opt/cpa-manager-plus` 与 `cpa-manager-plus.service`）迁移到同架构的 v2 Native（`linux_arm64` 需使用 `v2.0.0-beta.3+` 及以上发行包），请使用发行包内置的 `cpampctl migrate-from-v1` 引导流程（完整来源前提、对账说明与故障代码见[更新与回滚手册](../operations/update.md#linux-native-1x-v2-guided-migration)）。
 
 **前置约束（停机前 Fail-Closed 校验）**
 
 - **必须具备 root 权限**：`--confirm` 与 `--rollback` 必须通过 `sudo` 以 root 权限运行，dry-run 同样建议使用 `sudo` 以只读检查 1.x unit、环境文件、数据与 CPA 目录。
 - **`ProtectHome=true` 路径限制**：由于 `cpamp.service` 启用了 `ProtectHome=true`（隐藏 `/home`、`/root` 与 `/run/user`），1.x 数据目录（`--from-data-dir` 或自动探测值）、可选 1.x CPA 目录（`--from-cpa-dir` 或 `<from-home>/cpa`）、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均**不得**位于 `/home`、`/root` 或 `/run/user` 下；命中任一路径时，命令会在停止 1.x 服务之前直接拒绝。
 - **非重叠空目标与禁止符号链接**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空目录且不与 1.x 目录或 `--state-dir` 重叠；源、目标、CPA 目录及其祖先路径上的符号链接均会被拒绝。
-- **CPA v8 前提**：若原 1.x 部署包含托管 CPA，停机导入前必须已在 1.x 栈内升级到 **CPA v8**（推荐 `v8.0.55+`）；如该 CPA 目录不在 `<from-home>/cpa`，需通过 `--from-cpa-dir <v1-cpa-dir>` 显式指定。
+- **CPA v8 前提**：若原 1.x 部署包含托管 CPA，停机导入前必须已在 1.x 栈内升级到 **CPA v8**（`>= v8.0.55`，推荐 `v8.1.12`）；如该 CPA 目录不在 `<from-home>/cpa`，需通过 `--from-cpa-dir <v1-cpa-dir>` 显式指定。
 
 **第 1 步：解压、只读 dry-run 预览与 `--confirm` 执行**
 
-校验 `checksums.txt` 后，将 `cpamp-native-v2_<ver>_linux_amd64.tar.gz` 解压到 `/opt/cpamp`（或先解压到 `/opt/cpamp` 之外的临时解包目录并运行 `sudo ./cpampctl migrate-from-v1 --home /opt/cpamp ...`，命令会在对账完成后自动把 v2 程序发布到 `--home`）。先运行不带 `--confirm` 的只读 dry-run，核对计划并完成 1.x 离线备份后再追加 `--confirm`：
+校验 `checksums.txt` 后，将与宿主机同架构的 `cpamp-native-v2_<ver>_linux_amd64.tar.gz` 或 `cpamp-native-v2_<ver>_linux_arm64.tar.gz`（`linux_arm64` 自 `v2.0.0-beta.3+` 起提供）解压到 `/opt/cpamp`（或先解压到 `/opt/cpamp` 之外的临时解包目录并运行 `sudo ./cpampctl migrate-from-v1 --home /opt/cpamp ...`，命令会在对账完成后自动把 v2 程序发布到 `--home`）。先运行不带 `--confirm` 的只读 dry-run，核对计划并完成 1.x 离线备份后再追加 `--confirm`：
 
 ```bash
 # 1. 只读 dry-run（默认 /opt/cpa-manager-plus 布局；按需补充 --from-* / --home / --public-origin）

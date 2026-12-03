@@ -201,6 +201,7 @@ test('v2 examples use CPAMP coordinates and retain the 1.x source service', { sk
 
     const native = parseDocTokens(md, locale + 'deployment/native.md');
     assert.match(native.raw, /cpamp-native-v2_.*_linux_amd64\.tar\.gz/);
+    assert.match(native.raw, /cpamp-native-v2_.*_linux_arm64\.tar\.gz/);
     assert.match(native.raw, /cpamp-native-launcher/);
     assert.match(native.raw, /\/opt\/cpamp\/cpamp\.env/);
     assert.match(native.raw, /systemctl restart cpamp\.service/);

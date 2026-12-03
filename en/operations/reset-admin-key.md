@@ -1,10 +1,10 @@
 # Reset Admin Key
 
-Use `reset-admin-key` while the service is stopped when you need to replace Manager's administrator login credential. The command updates only `settings.admin_credential_v1` (salt and HMAC digest) in SQLite. It cannot recover a lost `/data/data.key`, does not modify `/data/runtime` or `/data/runtime-secret/token`, and does not rotate the CPA Management Key / Client Keys, claim a Fresh installation, or finish an incomplete upgrade. For first installation use [Host Initialize and Handoff](../deployment/docker.md); for upgrade refusals follow [Upgrade and Rollback](./update.md) (starting from `v1.14.10` is recommended, and supported `v1.14.x` schemas/profiles must pass offline preflight; v2 supports CPA v8 only: Embedded pins `v8.0.55`, External requires CPA v8 at `v8.0.55` or newer with qualification, and Managed upgrade sources must also already run CPA v8).
+Use `reset-admin-key` while the service is stopped when you need to replace Manager's administrator login credential. The command updates only `settings.admin_credential_v1` (salt and HMAC digest) in SQLite. It cannot recover a lost `/data/data.key`, does not modify `/data/runtime` or `/data/runtime-secret/token`, and does not rotate the CPA Management Key / Client Keys, claim a Fresh installation, or finish an incomplete upgrade. For first installation use [Host Initialize and Handoff](../deployment/docker.md); for upgrade refusals follow [Upgrade and Rollback](./update.md) (starting from `v1.14.10` is recommended, and supported `v1.14.x` schemas/profiles must pass offline preflight; v2 supports CPA v8 only: current `v2` Embedded pins `v8.1.12` while historical `v2.0.0-beta.1` / `beta.2` pinned `v8.0.55`, External requires CPA v8 at `v8.0.55` or newer with qualification, and Managed upgrade sources must also already run CPA v8).
 
 ## Before you run it
 
-1. Stop the entire v2 service (`docker compose stop` for Docker, or stop the complete launcher / `systemd` unit for `linux/amd64` Native) so the SQLite process lock is released.
+1. Stop the entire v2 service (`docker compose stop` for Docker, or stop the complete launcher / `systemd` unit for Linux Native (`linux/amd64` and `linux/arm64`)) so the SQLite process lock is released.
 2. Back up the single `/data` volume (Manager's `usage.sqlite`, WAL/SHM, `data.key`, and `usage-archives/` when present, plus Embedded `/data/runtime` and `/data/runtime-secret/token`) following [Backup and Restore](./backup.md).
 3. Never delete volumes, `usage.sqlite.manager.lock`, or installation records.
 4. If Fresh setup has not yet accepted an initial Admin Key, do not run `reset-admin-key`; use `initialize` to obtain another Handoff and continue the wizard. Reset does not update Fresh's `AdminInitialized` state, so writing a credential early makes Fresh state inconsistent.
@@ -52,7 +52,7 @@ docker compose up -d
 
 When a key is provided, only its digest is stored and the plaintext is never echoed (`Use the provided admin key to log in after restarting Manager Server.`). Remove `/srv/new-cpamp-admin-key.txt` after verifying console login and the CPA connection.
 
-## Linux/amd64 native package
+## Linux native package (linux/amd64 and linux/arm64)
 
 Stop the complete launcher / `systemd` service and back up `data/` first, then run from the extracted package root:
 

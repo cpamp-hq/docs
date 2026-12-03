@@ -142,7 +142,7 @@ docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
   --data-key-path /data/data.key --confirm
 ```
 
-Linux `amd64` 原生包在停止 `systemd` 服务后执行（如需指定特定快照目录，将 `--latest` 替换为 `--snapshot-dir <绝对路径>`）：
+Linux 原生包（`linux/amd64` 与 `linux/arm64`）在停止 `systemd` 服务后执行（如需指定特定快照目录，将 `--latest` 替换为 `--snapshot-dir <绝对路径>`）：
 
 ```bash
 sudo systemctl stop cpamp.service

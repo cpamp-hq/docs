@@ -10,18 +10,18 @@ v2 Beta 不需要整仓 `git clone`，即可直接通过版本锁定的单文件
 
 | 目标场景 | 使用的脚本 / 文件 | 是否需要整仓 | 说明与详细文档 |
 | --- | --- | --- | --- |
-| 全新单容器部署（`full`，推荐） | `docker-compose.v2-embedded.yml` | 否（Release 资产） | 内置固定 CPA `v8.0.55` 且锁定镜像摘要，见 [Docker 部署](./docker.md) |
+| 全新单容器部署（`full`，推荐） | `docker-compose.v2-embedded.yml` | 否（Release 资产） | 当前 `v2`（`v2.0.0-beta.3+`）支持 `linux/amd64` 与 `linux/arm64` 并内置固定 CPA `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` + `v8.0.55`），见 [Docker 部署](./docker.md) |
 | 宿主机单目录 Bind 存储（Linux） | `bin/cpamp-docker-storage.sh` + `docker-compose.bind.yml` | 否（2 个单文件） | 支持 `prepare` 目录预检与 `migrate` 无损卷迁移，见 [宿主机单目录存储](./host-bind-storage.md) |
 | 1.x Docker → v2 受控升级与回滚 | `bin/upgrade-cpamp-v2.sh` | 否（单文件自包含） | 自动发现 1.x、离线备份、对账与可选 `--handoff-compose`，见 [更新 CPAMP](../operations/update.md) |
-| `linux/amd64` Linux 原生部署 | 发行包内 `cpampctl` + `cpamp.service` | 否（Release 压缩包） | 附 `checksums.txt` SHA-256 校验，见 [原生包部署](./native.md) |
+| Linux 原生部署（`linux/amd64` 与 `linux/arm64`） | 发行包内 `cpampctl` + `cpamp.service` | 否（Release 压缩包） | 附 `checksums.txt` SHA-256 校验（`linux_arm64` 自 `v2.0.0-beta.3+` 起提供），见 [原生包部署](./native.md) |
 
 ::: tip 生产与安全原则
-所有脚本链接均锁定到具体发布 tag（如 `v2.0.0-beta.1`）。运行任何从网络下载的脚本前，请先下载到本地审阅，再执行 `bash ...`；不要直接 `curl | bash`。
+所有脚本链接均锁定到具体发布 tag（下方示例以已发布的 `v2.0.0-beta.1` 为例；请注意 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 与内置 CPA `v8.0.55`，`linux/arm64` 多架构支持与内置 CPA `v8.1.12` 自 `v2.0.0-beta.3+` 起提供，部署新版时请将 tag 与镜像版本替换为实际目标版本号）。运行任何从网络下载的脚本前，请先下载到本地审阅，再执行 `bash ...`；不要直接 `curl | bash`。
 :::
 
 ## 方式一：单容器快速部署（`docker-compose.v2-embedded.yml`）
 
-适合全新部署、希望一步到位启用内置 CPA `v8.0.55` 的环境（`CPAMP_PUBLIC_ORIGIN` 替换为浏览器实际访问地址；仅本机测试可省略）：
+适合全新部署、希望一步到位启用内置固定 CPA 的环境（当前 `v2` / `v2.0.0-beta.3+` 为双架构镜像并内置 `v8.1.12`；下方 `v2.0.0-beta.1` 示例为已发布资产，`linux/amd64` 且内置 `v8.0.55`；`CPAMP_PUBLIC_ORIGIN` 替换为浏览器实际访问地址，仅本机测试可省略）：
 
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
@@ -95,7 +95,7 @@ bash upgrade-cpamp-v2.sh \
 
 ## 方式四：Linux 原生安装包（`cpampctl`）
 
-适用于 `linux/amd64` Linux 主机（带 systemd）：
+适用于 `linux/amd64` 与 `linux/arm64` Linux 主机（带 systemd；下方命令以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例，`linux/arm64` 请改用 `v2.0.0-beta.3+` 发布的 `cpamp-native-v2_<tag>_linux_arm64.tar.gz`）：
 
 ```bash
 # 1. 下载发行包与校验文件并验证 SHA-256

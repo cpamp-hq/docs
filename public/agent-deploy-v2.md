@@ -1,19 +1,21 @@
-# CPAMP v2 Beta (`v2.0.0-beta.1`) AI Agent 运行手册
+# CPAMP v2 Beta AI Agent 运行手册
 
-你是一名负责在目标主机上执行 **CPAMP v2 Beta（`v2.0.0-beta.1`）** 全新部署或 1.x（Docker / Linux Native）受控升级的运维 Agent。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
+你是一名负责在目标主机上执行 **CPAMP v2 Beta**（`v2.0.0-beta.3+` 支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.12`；历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`）全新部署或 1.x（Docker / Linux Native）受控升级的运维 Agent。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
 
 - 本文件规范地址：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
 - 英文版本：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
 - 完整文档页：[AI Agent 部署与升级手册](https://cpamp-docs.seakee.dev/next/deployment/agent-playbook.html)
 
-## 1. 已验证的 `v2.0.0-beta.1` 基础事实
+## 1. 已验证的 v2 Beta 基础事实
 
-- **支持平台**：仅支持 **`linux/amd64`**（宿主机 `uname -m` 必须为 `x86_64`）。无 macOS、Windows 或 `linux/arm64` 原生包。
-- **OCI 镜像标签（无前导 `v`，不发布 `:latest`）**：
-  - `full`（推荐，内置固定官方 CPA `v8.0.55`）：`seakee/cpamp:2.0.0-beta.1-full`
-  - `slim`（适配外部 CPA `>= v8.0.55` 或向导内拉取/上传 CPA）：`seakee/cpamp:2.0.0-beta.1`
-  - GHCR 镜像：`ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1-full`、`ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1`
-  - Docker Hub 过渡别名：`seakee/cpa-manager-plus:2.0.0-beta.1-full`、`seakee/cpa-manager-plus:2.0.0-beta.1`
+- **支持平台**：**`linux/amd64`**（`x86_64`）与 **`linux/arm64`**（`aarch64` / `arm64`，自 `v2.0.0-beta.3+` 起提供；历史已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅支持 `linux/amd64`）。仍无 macOS 或 Windows 原生包。
+- **OCI 镜像标签与架构矩阵（无前导 `v`，不发布 `:latest`）**：
+  - 当前 `v2` / `v2.0.0-beta.3+`（双架构 `linux/amd64` + `linux/arm64` 多架构 Index）：
+    - `full`（推荐，内置固定官方 CPA `v8.1.12`）：`seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
+    - `slim`（适配外部 CPA `>= v8.0.55` 或向导内拉取/上传 CPA `v8.1.12`）：`seakee/cpamp:<semver>` / `ghcr.io/cpamp-hq/cpamp:<semver>`
+  - 历史已发布的 `v2.0.0-beta.1` / `beta.2`（仅 `linux/amd64`，内置官方 CPA `v8.0.55`）：
+    - `full`：`seakee/cpamp:2.0.0-beta.1-full`（GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1-full`，Docker Hub 过渡别名 `seakee/cpa-manager-plus:2.0.0-beta.1-full`）
+    - `slim`：`seakee/cpamp:2.0.0-beta.1`（GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1`，Docker Hub 过渡别名 `seakee/cpa-manager-plus:2.0.0-beta.1`）
 - **默认对外端口**：单端口 `18317`。v2 完整模式不再提供 `/management.html`（返回 `404` 属正常），控制台与 Managed 模型入口均走安装/升级时提交的访问前缀。
 
 ## 2. 硬性停止与人工审批门禁
@@ -21,7 +23,7 @@
 遇到以下任一门禁，必须**停止并等待人工明确答复**后再继续：
 
 1. **门禁 G0（写操作前）**：未完成 Phase 0 只读探测并向用户汇报结果前，禁止下载、写入文件、拉取镜像或启停容器。
-2. **门禁 G1（架构门禁）**：若 `uname -m` 不是 `x86_64` 或系统不是 Linux，立即终止并向用户报告 `v2.0.0-beta.1` 仅支持 `linux/amd64`。
+2. **门禁 G1（架构门禁）**：若系统不是 `Linux` 或 `uname -m` 不是 `x86_64`、`aarch64` 或 `arm64`，立即终止（不支持 macOS / Windows 原生部署）。若 `uname -m` 为 `aarch64` / `arm64` 且目标标签为仅支持 `linux/amd64` 的 `v2.0.0-beta.1` / `beta.2`，立即终止并要求改用 `v2.0.0-beta.3+`。
 3. **门禁 G2（方案与 Origin 确认）**：必须获得用户对以下项的明确确认：
    - 执行路径（方案 A / B / C / D）与镜像变体（`full` 或 `slim`）；
    - `CPAMP_PUBLIC_ORIGIN`（公网/跨网必须为真实 `https://` 域名且已配置 TLS 反向代理；明文 `http://` 仅限可信本地或隔离测试网）；
@@ -56,7 +58,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 向用户汇总以下字段并请求确认：
 
-- 操作系统与 CPU 架构（是否满足 `Linux x86_64`）
+- 操作系统与 CPU 架构（是否满足 `Linux x86_64` 或 `Linux aarch64` / `arm64`）
 - Docker 与 Docker Compose 版本（是否可用）
 - 现有 CPAMP / CPA 容器、版本与端口 `18317` 占用情况
 - 若拟使用宿主目录：目标路径文件系统类型（必须为 `ext4`、`xfs`、`btrfs` 或 `zfs`）
@@ -65,24 +67,27 @@ df -T /srv 2>/dev/null || df -T /var/lib
 ## 5. 路径决策树
 
 ```text
-uname -s == Linux && uname -m == x86_64 ?
-├── 否 -> 立即停止并报告：v2.0.0-beta.1 仅支持 linux/amd64
-└── 是 -> 宿主机已有运行中或待迁移的 1.x 部署？
-    ├── 1.x Docker -> 核实 1.x 为受支持的 v1.14.x（推荐 v1.14.10）、CPA 为 v8（>= v8.0.55）、离线备份已确认 -> 选【方案 C】
-    ├── 1.x Native -> 核实 v1.14.x、托管 CPA 为 v8、离线备份及所有路径不在 /home|/root|/run/user -> 选【方案 D：cpampctl migrate-from-v1】
-    └── 否（全新部署）-> 目标主机是否使用 Docker？
-        ├── 否 -> 选【方案 D：linux/amd64 原生包（cpampctl install）】
-        └── 是 -> 是否需要宿主机单一目录直挂（且目标目录在 ext4/xfs/btrfs/zfs 上）？
-            ├── 是 -> 选【方案 B：宿主单一目录存储（支持 full / slim）】
-            └── 否 -> 需要内置 CPA（推荐 full）还是纯外部 CPA（slim）？
-                ├── full -> 选【方案 A：docker-compose.v2-embedded.yml】
-                └── slim -> 使用 docker run 指定 seakee/cpamp:2.0.0-beta.1，或显式修改 docker-compose.yml 的 image:，或改用方案 B
+uname -s == Linux && uname -m in {x86_64, aarch64, arm64} ?
+├── 否 -> 立即停止并报告：v2 仅支持 Linux x86_64 / aarch64（不支持 macOS / Windows 原生部署）
+└── 是 -> 是否为 aarch64/arm64 且目标为 v2.0.0-beta.1 / beta.2 ?
+    ├── 是 -> 立即停止并报告：linux/arm64 需使用 v2.0.0-beta.3+
+    └── 否 -> 宿主机已有运行中或待迁移的 1.x 部署？
+        ├── 1.x Docker -> 核实 1.x 为受支持的 v1.14.x（推荐 v1.14.10）、CPA 为 v8（>= v8.0.55）、离线备份已确认 -> 选【方案 C】
+        ├── 1.x Native -> 核实 v1.14.x、托管 CPA 为 v8、离线备份及所有路径不在 /home|/root|/run/user -> 选【方案 D：cpampctl migrate-from-v1】
+        └── 否（全新部署）-> 目标主机是否使用 Docker？
+            ├── 否 -> 选【方案 D：Linux 原生包（linux_amd64 或 linux_arm64，cpampctl install）】
+            └── 是 -> 是否需要宿主机单一目录直挂（且目标目录在 ext4/xfs/btrfs/zfs 上）？
+                ├── 是 -> 选【方案 B：宿主单一目录存储（支持 full / slim）】
+                └── 否 -> 需要内置 CPA（推荐 full）还是纯外部 CPA（slim）？
+                    ├── full -> 选【方案 A：docker-compose.v2-embedded.yml】
+                    └── slim -> 使用 docker run 指定 seakee/cpamp:<semver>，或显式修改 docker-compose.yml 的 image:，或改用方案 B
 ```
 
 ## 6. 四种受控执行流程
 
 ### 方案 A：全新部署 — Embedded 单容器（`full` 默认）
 
+下方命令以已发布的 `v2.0.0-beta.1`（`linux/amd64` + CPA `v8.0.55`）为例；部署 `v2.0.0-beta.3+`（双架构 + CPA `v8.1.12`）时将 `v2.0.0-beta.1` 替换为目标 `<tag>`（`slim` 同理将 `2.0.0-beta.1` 替换为 `<semver>`）。
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
 CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
@@ -150,8 +155,9 @@ bash upgrade-cpamp-v2.sh \
   --handoff-compose
 ```
 
-### 方案 D：`linux/amd64` 原生包部署
+### 方案 D：Linux 原生包部署（`linux_amd64` 与 `linux_arm64`）
 
+下方以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例；在 `aarch64` / `arm64` 主机部署 `v2.0.0-beta.3+`（内置 CPA `v8.1.12`）时，请将版本号与 `linux_amd64` 替换为目标 `<tag>` 与 `linux_arm64`。
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
@@ -264,3 +270,4 @@ bash upgrade-cpamp-v2.sh \
 - [备份与恢复](https://cpamp-docs.seakee.dev/next/operations/backup.html)
 - [反向代理配置](https://cpamp-docs.seakee.dev/next/deployment/reverse-proxy.html)
 - [GitHub Release v2.0.0-beta.1](https://github.com/cpamp-hq/cpamp/releases/tag/v2.0.0-beta.1)
+- [GitHub Releases（含后续双架构 Beta）](https://github.com/cpamp-hq/cpamp/releases)

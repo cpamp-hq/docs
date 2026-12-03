@@ -142,7 +142,7 @@ docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
   --data-key-path /data/data.key --confirm
 ```
 
-For the Linux `amd64` native package, stop the `systemd` service first (replace `--latest` with `--snapshot-dir <absolute-path>` to target a specific snapshot directory):
+For the Linux native package (`linux/amd64` and `linux/arm64`), stop the `systemd` service first (replace `--latest` with `--snapshot-dir <absolute-path>` to target a specific snapshot directory):
 
 ```bash
 sudo systemctl stop cpamp.service

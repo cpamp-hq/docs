@@ -26,9 +26,9 @@ http://<cpa-host>:8317/management.html
 
 ## 路线二：安装完整模式
 
-v2 Beta 完整模式使用单一集成栈（`cpamp-launcher` 在内部统一监管 Runtime Supervisor、Manager、Ingress 与可选托管 CPA，对外只暴露 `18317` 端口与单一 `/data` 数据卷）。大多数环境建议使用 [v2 单镜像 Docker 部署](../deployment/docker.md)；`linux/amd64` 主机不使用 Docker 时可使用 [原生包部署](../deployment/native.md)。从既有 1.x 升级不属于原地覆盖，请按[更新与升级](../operations/update.md)执行离线迁移。
+v2 Beta 完整模式使用单一集成栈（`cpamp-launcher` 在内部统一监管 Runtime Supervisor、Manager、Ingress 与可选托管 CPA，对外只暴露 `18317` 端口与单一 `/data` 数据卷）。大多数环境建议使用 [v2 单镜像 Docker 部署](../deployment/docker.md)；`linux/amd64` 或 `linux/arm64` 主机不使用 Docker 时可使用 [原生包部署](../deployment/native.md)（`linux/arm64` 自 `v2.0.0-beta.3+` 起支持）。从既有 1.x 升级不属于原地覆盖，请按[更新与升级](../operations/update.md)执行离线迁移。
 
-Docker 单容器最短安装流程（直接使用官方发布的 `v2.0.0-beta.1` Compose 文件，内置固定 CPA `v8.0.55`；如需 `slim` 镜像或宿主机单目录存储，见[脚本手动部署与升级](../deployment/installer.md)与[Docker 部署](../deployment/docker.md)）：
+Docker 单容器最短安装流程（当前 `v2` / `v2.0.0-beta.3+` 多架构镜像支持 `linux/amd64` 与 `linux/arm64` 并内置固定 CPA `v8.1.12`；下方命令以已发布的 `v2.0.0-beta.1` Compose 文件为例，该历史版本仅支持 `linux/amd64` 且内置 CPA `v8.0.55`，部署新版时请改用对应版本的 `docker-compose.v2-embedded.yml`；如需 `slim` 镜像或宿主机单目录存储，见[脚本手动部署与升级](../deployment/installer.md)与[Docker 部署](../deployment/docker.md)）：
 
 1. 下载锁定镜像摘要的 `docker-compose.v2-embedded.yml`，设置真实的 `CPAMP_PUBLIC_ORIGIN` 并启动容器（生产或跨网访问请先配好 TLS 反向代理并使用 `https://` Origin，见[反向代理](../deployment/reverse-proxy.md)；仅本机回环测试时可省略 `CPAMP_PUBLIC_ORIGIN`）：
 
@@ -62,7 +62,7 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 
 在 `initialize` Handoff 向导中选择适合当前拓扑的模式完成 CPA 连接（v2 仅支持 CPA v8 主版本）：
 
-1. **New Managed**：`full` 镜像内置官方固定版本 `v8.0.55`（`slim` 镜像可在向导内下载或上传固定版本产物），向导自动完成内部连接，无需手工填写 CPA 地址与 CPA Management Key。
+1. **New Managed**：当前 `v2`（`v2.0.0-beta.3+`）`full` 镜像内置官方固定版本 `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`；`slim` 镜像可在向导内下载或上传对应架构的固定版本产物），向导自动完成内部连接，无需手工填写 CPA 地址与 CPA Management Key。
 2. **Adopt**：接管网络中已运行的 CPA v8（`network_existing`），在向导中提交目标地址与凭据并通过资格校验后导入托管。
 3. **External**：连接外部独立运维的 CPA v8，在向导中填写外部 CPA 地址与 CPA Management Key 并通过 v8 资格校验；模型客户端仍直连外部 CPA 的真实地址。
 
