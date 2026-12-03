@@ -1,6 +1,6 @@
 # Native background control
 
-The background scripts, runtime files, and environment variables on this page are for **1.x Stable** only. v2 Beta ships Linux `amd64` packages only: install the service with `cpampctl install --home /opt/cpamp`, then use `systemctl` and `journalctl -u cpamp.service` to manage the service and logs. See [v2 native deployment](./native.md).
+The background scripts, runtime files, and environment variables on this page are for **1.x Stable** only. v2 Beta native packages target Linux (`linux/amd64` and `linux/arm64` from `v2.0.0-beta.3+`; historical `v2.0.0-beta.1` / `beta.2` shipped `linux/amd64` only): install the service with `cpampctl install --home /opt/cpamp`, then use `systemctl` and `journalctl -u cpamp.service` to manage the service and logs. See [v2 native deployment](./native.md).
 
 Use the script from the extracted native package directory.
 

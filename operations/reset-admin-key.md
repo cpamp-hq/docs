@@ -1,10 +1,10 @@
 # 重置管理员密钥
 
-忘记 CPAMP 管理员密钥时，在停机状态下使用 `reset-admin-key` 重置 Manager 的管理员登录凭证。该命令只替换 SQLite 中的 `settings.admin_credential_v1`（盐与 HMAC 摘要），不会恢复丢失的 `/data/data.key`，不会修改 `/data/runtime` 或 `/data/runtime-secret/token`，也不会轮换 CPA Management Key / Client Key、重新认领全新安装或完成未结束的升级。全新安装请使用 [Host initialize 与 Handoff](../deployment/docker.md)，升级中的拒绝按 [升级与回滚](./update.md)（推荐从 `v1.14.10` 升级，支持通过离线预检的 `v1.14.x` schema 与语义 profile；v2 仅支持 CPA v8：Embedded 固定 `v8.0.55`，External 要求 CPA v8 且最低 `v8.0.55` 并通过资格检查，Managed 升级来源也须先为 CPA v8）处理。
+忘记 CPAMP 管理员密钥时，在停机状态下使用 `reset-admin-key` 重置 Manager 的管理员登录凭证。该命令只替换 SQLite 中的 `settings.admin_credential_v1`（盐与 HMAC 摘要），不会恢复丢失的 `/data/data.key`，不会修改 `/data/runtime` 或 `/data/runtime-secret/token`，也不会轮换 CPA Management Key / Client Key、重新认领全新安装或完成未结束的升级。全新安装请使用 [Host initialize 与 Handoff](../deployment/docker.md)，升级中的拒绝按 [升级与回滚](./update.md)（推荐从 `v1.14.10` 升级，支持通过离线预检的 `v1.14.x` schema 与语义 profile；v2 仅支持 CPA v8：当前 `v2` Embedded 固定 `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`，External 要求 CPA v8 且最低 `v8.0.55` 并通过资格检查，Managed 升级来源也须先为 CPA v8）处理。
 
 ## 执行前检查
 
-1. 停止整个 v2 服务（Docker 执行 `docker compose stop`，`linux/amd64` 原生包停止完整 launcher / `systemd` 服务），释放 SQLite 进程锁。
+1. 停止整个 v2 服务（Docker 执行 `docker compose stop`，Linux 原生包（`linux/amd64` 与 `linux/arm64`）停止完整 launcher / `systemd` 服务），释放 SQLite 进程锁。
 2. 按 [备份与恢复](./backup.md) 停机备份单一 `/data` 数据卷（含 Manager 的 `usage.sqlite`、WAL/SHM、`data.key`、存在时的 `usage-archives/`，以及 Embedded 的 `/data/runtime` 与 `/data/runtime-secret/token`）。
 3. 不要删除数据卷、`usage.sqlite.manager.lock` 或安装记录。
 4. 若 Fresh 首次引导尚未提交管理员密钥，不要运行 `reset-admin-key`；使用 `initialize` 重新取得 Handoff 并继续向导。重置命令不会同步 Fresh 的 `AdminInitialized` 状态，提前写入凭证会使 Fresh 状态不一致。
@@ -52,7 +52,7 @@ docker compose up -d
 
 显式指定密钥时，命令只写入摘要、不回显明文（输出 `Use the provided admin key to log in after restarting Manager Server.`）。验证控制台登录与 CPA 连接正常后，删除宿主机上的临时密钥文件 `/srv/new-cpamp-admin-key.txt`。
 
-## linux/amd64 原生包
+## Linux 原生包（linux/amd64 与 linux/arm64）
 
 停止完整 launcher / `systemd` 服务并完成备份后，从解压后的包根目录执行：
 

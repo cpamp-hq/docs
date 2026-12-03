@@ -272,7 +272,7 @@ RESP mode must directly reach the CPA API port. It cannot pass through a normal 
 USAGE_COLLECTOR_MODE=auto
 ```
 
-On 1.x Stable, use CPA `v6.10.8+` for the HTTP usage queue or the 1.x historical recommendation `v7.1.39+`; v2 Beta supports CPA v8 only (Embedded pins `v8.0.55`, External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification, rejecting `< 8` without promising future major versions).
+On 1.x Stable, use CPA `v6.10.8+` for the HTTP usage queue or the 1.x historical recommendation `v7.1.39+`; v2 Beta supports CPA v8 only (current `v2` Embedded pins `v8.1.12`, historical `v2.0.0-beta.1` / `beta.2` pinned `v8.0.55`; External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification, rejecting `< 8` and `9+` without promising future major versions).
 
 If you must use RESP, set CPA URL to a direct address:
 
@@ -352,7 +352,7 @@ Wrong (missing `/data` mount and using the floating `:latest` tag):
 docker run seakee/cpa-manager-plus:latest
 ```
 
-Use a version- and digest-pinned image for v2 Beta (for example, `seakee/cpamp:2.0.0-beta.1-full@sha256:...`), not floating tags like `:latest`, `:full`, or `:slim`. Mount the default persistent `cpamp-data` volume at `/data`, or opt in to [host bind storage](../deployment/host-bind-storage.md).
+Use a version- and digest-pinned image for v2 Beta (for example, `seakee/cpamp:2.0.0-beta.1-full@sha256:...`; note that `v2.0.0-beta.1` / `beta.2` were `linux/amd64`-only with bundled CPA `v8.0.55`, whereas `v2.0.0-beta.3+` publishes `linux/amd64` + `linux/arm64` multi-arch Index digests with bundled CPA `v8.1.12`), not floating tags like `:latest`, `:full`, or `:slim`. Mount the default persistent `cpamp-data` volume at `/data`, or opt in to [host bind storage](../deployment/host-bind-storage.md).
 
 Watch volume names across versions and legacy migrations:
 

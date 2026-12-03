@@ -5,7 +5,7 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 
 # AI Agent 部署与升级手册（v2 Beta）
 
-本页适用于计划将 **CPAMP v2 Beta（`v2.0.0-beta.1`）** 的全新部署或 1.x（Docker 或 Linux Native）到 v2 的受控升级交由 AI 编程/运维 Agent（如 Claude Code、Codex、OpenClaw、Cursor）协助执行的用户。文档明确划分了 Agent 可自动执行的命令边界、必须停机确认的门禁，以及只能由运维人员在浏览器亲自完成的交接步骤。
+本页适用于计划将 **CPAMP v2 Beta**（`v2.0.0-beta.3+` 支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.12`；历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`）的全新部署或 1.x（Docker 或 Linux Native）到 v2 的受控升级交由 AI 编程/运维 Agent（如 Claude Code、Codex、OpenClaw、Cursor）协助执行的用户。文档明确划分了 Agent 可自动执行的命令边界、必须停机确认的门禁，以及只能由运维人员在浏览器亲自完成的交接步骤。
 
 可直接交给 Agent 抓取的独立纯 Markdown 运行手册（无网页排版噪音、仅含绝对链接）：[中文纯 Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md) ｜ [English pure Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md)。
 
@@ -22,9 +22,9 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 - 中文：https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md
 - English: https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md
 
-任务：在当前主机全新部署 CPAMP v2.0.0-beta.1。
+任务：在当前主机全新部署 CPAMP v2 Beta（目标版本：<v2-tag，例如 v2.0.0-beta.3 或已发布的 v2.0.0-beta.1>）。
 执行规则：
-1. 先只执行 Phase 0 只读环境检查（主机架构、Docker/Compose、端口 :18317 占用、现有容器与磁盘文件系统），向我汇报并推荐部署方式。
+1. 先只执行 Phase 0 只读环境检查（主机系统与架构 x86_64 / aarch64、Docker/Compose、端口 :18317 占用、现有容器与磁盘文件系统），向我汇报并推荐部署方式（注意 v2.0.0-beta.1 / beta.2 仅支持 linux/amd64，linux/arm64 需使用 v2.0.0-beta.3+）。
 2. 在我明确确认部署方式（Embedded 命名卷 / 宿主目录 / Native）与 CPAMP_PUBLIC_ORIGIN 之前，不要下载、修改或启动任何服务。
 3. 严禁运行 1.x 的 install-cpamp.sh，严禁使用 :latest 或带 v 前缀的镜像标签，也不要向 docker-compose.v2-embedded.yml 传入 CPAMP_IMAGE。
 4. 服务启动后运行 cpamp initialize，将包含 #handoff= 的完整 /.well-known/cpamp-bootstrap/ui 链接交给我，由我在浏览器完成初始化；随后协助我做只读验收。
@@ -37,7 +37,7 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 - 中文：https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md
 - English: https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md
 
-任务：将当前主机的 1.x Docker 部署受控升级到 CPAMP v2.0.0-beta.1。
+任务：将当前主机的 1.x Docker 部署受控升级到 CPAMP v2 Beta（目标版本：<v2-tag>）。
 执行规则：
 1. 先只执行 Phase 0 只读环境检查，核实 1.x 是否已在受支持的 v1.14.x（推荐 v1.14.10）、CPA 是否为 v8（>= v8.0.55），并汇报现有数据卷与网络配置。
 2. 在我明确确认已完成 1.x 离线全量备份（data.key、usage.sqlite 及 -wal/-shm、usage-archives/）并核对 CPAMP_PUBLIC_ORIGIN 之前，不要停止 1.x 服务。
@@ -54,7 +54,7 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 | 规则 | 禁止行为 | 正确做法 |
 | --- | --- | --- |
 | 先做只读探测 | 未做环境检查或未经用户确认就下载文件、修改配置、启停容器 | 先执行 Phase 0 只读命令并汇报架构、端口、存储与升级前置条件，获得明确确认后再执行写操作 |
-| 平台架构门禁 | 在 `arm64`/`aarch64`、macOS Native 或 Windows Native 上强行部署 `v2.0.0-beta.1` | 核对 `uname -m` 必须为 `x86_64`（`v2.0.0-beta.1` 仅支持 `linux/amd64`）；不匹配则立即停止 |
+| 平台架构门禁 | 在 macOS Native、Windows Native 上强行部署 v2，或在 `arm64`/`aarch64` 主机上强行部署仅支持 `linux/amd64` 的 `v2.0.0-beta.1` / `beta.2` | 核对 `uname -s` 必须为 `Linux` 且 `uname -m` 为 `x86_64`（`linux/amd64`）或 `aarch64`/`arm64`（`linux/arm64`，需 `v2.0.0-beta.3+`；若目标为 `v2.0.0-beta.1` / `beta.2` 则仅允许 `x86_64`）；不匹配则立即停止 |
 | 停服前强制离线备份 | 未经人工确认备份就直接停止或升级 1.x 实例 | 升级前必须由人工确认已完成 `data.key`、完整数据目录（`usage.sqlite`、`-wal`、`-shm`）及 `usage-archives/` 的离线备份 |
 | 首次运行禁止 `--confirm` | 首次调用 `upgrade-cpamp-v2.sh` 或 `cpampctl migrate-from-v1` 时附带 `--confirm` 跳过计划审阅 | 首次运行不带 `--confirm`，让脚本打印完整停机与迁移计划，待人工审阅确认后再推进 |
 | 严禁对 v2 运行 `install-cpamp.sh` | 调用 1.x 的 `bin/install-cpamp.sh` 来安装或升级 v2 Beta | `bin/install-cpamp.sh` 仅用于 1.x Stable；v2 必须使用本文规定的 4 种受控路径之一 |
@@ -70,7 +70,7 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 在执行任何下载或写操作之前，Agent 应仅运行以下只读命令，并将结果汇总给用户：
 
 ```bash
-# 1. 核对系统与架构（v2.0.0-beta.1 仅支持 linux/amd64，uname -m 必须为 x86_64）
+# 1. 核对系统与架构（v2.0.0-beta.3+ 支持 linux/amd64 [x86_64] 与 linux/arm64 [aarch64/arm64]；v2.0.0-beta.1 / beta.2 仅支持 x86_64）
 uname -s -m
 
 # 2. 检查 Docker 与 Docker Compose 可用性
@@ -94,18 +94,18 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 ## 执行路径（按场景选择）
 
-`v2.0.0-beta.1` 的 OCI 镜像标签均**不带前导 `v`**，也不发布 `:latest`：主要仓库为 `seakee/cpamp:2.0.0-beta.1-full`（内置固定官方 CPA `v8.0.55`）与 `seakee/cpamp:2.0.0-beta.1`（`slim`，适配外部 CPA `>= v8.0.55` 或向导内准备 CPA），同时镜像至 `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1-full` / `2.0.0-beta.1`，并在过渡期保留 `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1`。
+v2 Beta 的 OCI 镜像标签均**不带前导 `v`**，也不发布 `:latest`：当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index，主要仓库为 `seakee/cpamp:<semver>-full`（内置固定官方 CPA `v8.1.12`）与 `seakee/cpamp:<semver>`（`slim`，适配外部 CPA `>= v8.0.55` 或向导内准备 CPA `v8.1.12`），同时镜像至 `ghcr.io/cpamp-hq/cpamp:<semver>-full` / `<semver>`。历史已发布的 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 且内置 CPA `v8.0.55`（例如 `seakee/cpamp:2.0.0-beta.1-full`、`seakee/cpamp:2.0.0-beta.1`，并在过渡期保留 `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1` 别名）。
 
 | 方案 | 适用场景 | 镜像或安装包 | 存储方式 |
 | --- | --- | --- | --- |
-| 方案 A：Embedded 单容器 | 全新 Docker 部署（默认首选） | `seakee/cpamp:2.0.0-beta.1-full`（内置 CPA `v8.0.55`） | Docker 命名卷 |
-| 方案 B：宿主目录存储 | 全新 Docker 部署且需直接在宿主机管理/备份数据目录 | `seakee/cpamp:2.0.0-beta.1-full` 或 `seakee/cpamp:2.0.0-beta.1` | 单一 Linux 本地 POSIX 宿主目录 |
-| 方案 C：1.x Docker 升级 | 将受支持的 `v1.14.x` Docker 实例受控迁移到 v2 | `seakee/cpamp:2.0.0-beta.1-full` 或 `seakee/cpamp:2.0.0-beta.1` | 新建独立命名卷或指定 `--target-data-dir` |
-| 方案 D：Linux 原生包 | 无 Docker 的 `linux/amd64` 主机（全新部署或 1.x Native 迁移，`systemd` 托管） | `cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz` | `/opt/cpamp/data` 宿主目录 |
+| 方案 A：Embedded 单容器 | 全新 Docker 部署（默认首选） | `seakee/cpamp:<semver>-full`（如 `2.0.0-beta.1-full` 内置 `v8.0.55`；`v2.0.0-beta.3+` 双架构内置 `v8.1.12`） | Docker 命名卷 |
+| 方案 B：宿主目录存储 | 全新 Docker 部署且需直接在宿主机管理/备份数据目录 | `seakee/cpamp:<semver>-full` 或 `seakee/cpamp:<semver>` | 单一 Linux 本地 POSIX 宿主目录 |
+| 方案 C：1.x Docker 升级 | 将受支持的 `v1.14.x` Docker 实例受控迁移到 v2 | `seakee/cpamp:<semver>-full` 或 `seakee/cpamp:<semver>` | 新建独立命名卷或指定 `--target-data-dir` |
+| 方案 D：Linux 原生包 | 无 Docker 的 Linux 主机（`linux/amd64` 与 `linux/arm64`，全新部署或 1.x Native 迁移，`systemd` 托管；`arm64` 需 `v2.0.0-beta.3+`） | `cpamp-native-v2_<tag>_linux_amd64.tar.gz` / `cpamp-native-v2_<tag>_linux_arm64.tar.gz` | `/opt/cpamp/data` 宿主目录 |
 
 ### 方案 A：全新部署 — Embedded 单容器（推荐 `full`）
 
-下载发布资产 `docker-compose.v2-embedded.yml`，传入用户确认的 `CPAMP_PUBLIC_ORIGIN` 启动容器，并执行一次性初始化认领：
+下载发布资产 `docker-compose.v2-embedded.yml`，传入用户确认的 `CPAMP_PUBLIC_ORIGIN` 启动容器，并执行一次性初始化认领（下方命令以已发布的 `v2.0.0-beta.1` 为例，适用于 `linux/amd64` + CPA `v8.0.55`；部署 `v2.0.0-beta.3+` 多架构与 CPA `v8.1.12` 时请将版本号替换为目标 tag）：
 
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
@@ -183,9 +183,9 @@ bash upgrade-cpamp-v2.sh \
 
 仅当交接后的 Compose 容器已被人工核实并手动移除、且无其他容器占用目录时，才可追加 `--confirm-v2-removed`。回滚会保留 v2 数据与备份目录供排查，不会将升级后 v2 新增的写入反向迁移回 1.x。
 
-### 方案 D：Linux `linux/amd64` 原生包部署
+### 方案 D：Linux 原生包部署（linux/amd64 与 linux/arm64）
 
-`v2.0.0-beta.1` 仅提供 `linux/amd64` 原生包，下载后必须用同版 `checksums.txt` 完成 SHA-256 校验再解压安装：
+当前 `v2`（`v2.0.0-beta.3+`）同时提供 `linux_amd64` 与 `linux_arm64` 原生包（内置 CPA `v8.1.12`）；历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`）。下方以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例，在 `aarch64`/`arm64` 主机部署 `v2.0.0-beta.3+` 时请将版本号与 `linux_amd64` 替换为目标 `<tag>` 与 `linux_arm64`，并务必先用同版 `checksums.txt` 完成 SHA-256 校验再解压安装：
 
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz

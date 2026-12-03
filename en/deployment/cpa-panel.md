@@ -36,7 +36,7 @@ Browser
 
 ## Requirements
 
-- The 1.x Stable panel retains its historical CPA compatibility range. v2 Beta supports CPA v8 only (releases below v8 are rejected, and future major versions are not promised): lightweight panel acceptance targets pinned official CPA `v8.0.55`, and External Full Mode requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification; 1.x CPA recommendations do not prove Beta qualification.
+- The 1.x Stable panel retains its historical CPA compatibility range. v2 Beta supports CPA v8 only (releases below v8 and 9+ are rejected, and future major versions are not promised): lightweight panel acceptance targets pinned official CPA `v8.1.12` on current `v2` (historical `v2.0.0-beta.1` / `beta.2` targeted `v8.0.55`), and External Full Mode requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification; 1.x CPA recommendations do not prove Beta qualification.
 - Configure `remote-management.secret-key`; otherwise the Management API and panel are disabled.
 - Keep `remote-management.disable-control-panel` set to `false`.
 - CPA must be able to reach GitHub Releases, directly or through its configured proxy, to download `management.html`.
@@ -147,7 +147,7 @@ The lightweight panel does not connect to or read a separately running Manager S
 
 When you need request history, cost analytics, or server-side automation:
 
-1. Start v2 with [v2 Docker Installation](./docker.md) or [linux/amd64 Native Package](./native.md).
+1. Start v2 with [v2 Docker Installation](./docker.md) or [Linux Native Package (linux/amd64 & linux/arm64)](./native.md).
 2. Complete browser setup via the host `initialize` Handoff, or open the committed full-console address (`http://<cpamp-host>:18317<control-prefix>`) and sign in with the CPAMP Admin Key. New installations do not use a fixed `/console` path.
 3. Verify the CPA connection and request collection in the console.
 

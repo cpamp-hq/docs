@@ -6,7 +6,7 @@
 本节面向 v2 单镜像部署。下文原有的 1.x 单服务或独立 CPA Compose 示例仍属 **1.x 稳定线**说明；`bin/install-cpamp.sh` 默认也仍安装 1.x。切勿把 1.x 数据卷直接挂进 v2：从 1.x 升级默认运行与所选 v2 版本同版的 `bin/upgrade-cpamp-v2.sh`，再在浏览器完成升级向导，见[升级与回滚](../operations/update.md)。
 :::
 
-镜像使用 `seakee/cpamp` 或 `ghcr.io/cpamp-hq/cpamp`，生产部署请固定已发布镜像的摘要。旧 Docker Hub 仓库上的 Beta 过渡别名不会覆盖 1.x `:latest`，见[发布与镜像通道](../reference/releases.md)。
+镜像使用 `seakee/cpamp` 或 `ghcr.io/cpamp-hq/cpamp`，当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index 镜像（历史 `v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` 单架构）。生产部署请固定已发布镜像的摘要。旧 Docker Hub 仓库上的 Beta 过渡别名不会覆盖 1.x `:latest`，见[发布与镜像通道](../reference/releases.md)。
 
 ### 镜像构建目标：`full` 与 `slim`
 
@@ -14,7 +14,7 @@
 
 | 构建目标 | 内置组件 | 当前支持范围 |
 | --- | --- | --- |
-| `full`（当前 Compose 默认） | CPAMP 全套组件 + 官方固定版本 CPA `v8.0.55` | 支持离线完成 **Fresh New / New Managed（新建托管 CPA）** 与 **External（连接外部 CPA）** |
+| `full`（当前 Compose 默认） | CPAMP 全套组件 + 官方固定版本 CPA `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`） | 支持离线完成 **Fresh New / New Managed（新建托管 CPA）** 与 **External（连接外部 CPA）** |
 | `slim` | 仅 CPAMP 组件（不含 `cli-proxy-api` 二进制） | 支持 **External**，也可在向导中准备固定版本 CPA（**Fresh New / Adopt** 在确认页，**Upgrade Managed** 在 `cpa_import` 步骤；支持官方 GitHub、CDN 前缀或浏览器上传，并校验 SHA-256 摘要） |
 
 ### 单容器运行或 Docker Compose 启动
@@ -68,7 +68,7 @@ docker compose exec -T -u 10002:10002 cpamp cpamp initialize
 在浏览器中先设置并保存 CPAMP Admin Key，再完成访问前缀与安装模式配置（新安装不再使用固定的 `/console` 默认值）：
 
 - **控制入口前缀（Control Base Path）**与 **Managed 推理前缀（Inference Base Path）**：向导默认分别预填互相独立的 **16 位加密随机前缀**（例如 `/<随机16字符>`），支持各自独立自定义或独立重新随机生成。默认推荐保持两套前缀独立，将控制台与模型流量隔离；若确需共用同一前缀，必须显式勾选“共用同一入口”确认项（共用模式下仅放行受支持的模型协议子路径，`/v0`、`/v8`、`/management.html`、健康检查与 OAuth 回调等仍保持阻断）。
-- **安装模式**：v2 仅支持 **CPA v8 主版本**（`8.0.0` 起、含 8.x，拒绝 7.x 与 9+，不承诺未来主版本；内置官方固定版本 `v8.0.55` 是镜像自带版本，不是外部或迁移来源的最低版本）。选择 **New Managed**（新建托管 CPA；`slim` 镜像会在安装完成前先由向导准备固定版本 CPA 引擎）、**Adopt**（收纳迁移网络中既有的 CPA v8，即 `network_existing`；公开 Fresh 向导仍拒绝 `legacy_managed` 来源，1.x 托管 CPA 须走[升级脚本与升级向导](../operations/update.md)；`slim` 镜像同样会先由向导准备固定版本 CPA 引擎）或 **External**（连接独立维护的外部 CPA，`full` 与 `slim` 均支持）。**External 只设置控制前缀**，不分配推理前缀、也不能共享入口，客户端仍直接连接外部 CPA 的真实地址。Adopt / External 不是无条件成功路径：遇到向导提示的源配置、版本、凭据或证据拒绝时必须按提示修正或中止，不得手改安装记录绕过。External 要求外部 CPA 已是 CPA v8 并能提供 v8 配置文档，须通过真实资格检查，详见[运行时模型说明](../guide/runtime-model.md)。
+- **安装模式**：v2 仅支持 **CPA v8 主版本**（`8.0.0` 起、含 8.x，拒绝 7.x 与 9+，不承诺未来主版本；当前 `v2` 内置官方固定版本 `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`），这只是镜像自带版本，外部 CPA 与 1.x 托管迁移来源的最低要求仍为 CPA v8 `>= v8.0.55`）。选择 **New Managed**（新建托管 CPA；`slim` 镜像会在安装完成前先由向导准备固定版本 CPA 引擎）、**Adopt**（收纳迁移网络中既有的 CPA v8，即 `network_existing`；公开 Fresh 向导仍拒绝 `legacy_managed` 来源，1.x 托管 CPA 须走[升级脚本与升级向导](../operations/update.md)；`slim` 镜像同样会先由向导准备固定版本 CPA 引擎）或 **External**（连接独立维护的外部 CPA，`full` 与 `slim` 均支持）。**External 只设置控制前缀**，不分配推理前缀、也不能共享入口，客户端仍直接连接外部 CPA 的真实地址。Adopt / External 不是无条件成功路径：遇到向导提示的源配置、版本、凭据或证据拒绝时必须按提示修正或中止，不得手改安装记录绕过。External 要求外部 CPA 已是 CPA v8 并能提供 v8 配置文档，须通过真实资格检查，详见[运行时模型说明](../guide/runtime-model.md)。
 - **既有的旧版 v2 实例**：先前版本已经提交过 `/console` 等控制前缀的实例，升级后会继续保留既有控制前缀；若是尚未设置推理前缀的旧 Managed 实例，管理员登录现有控制入口后会触发一次性推理前缀补全引导（可自定义/随机独立前缀，或显式勾选与控制入口共用），补全前网关保持关闭且不回退到根路径 `/` 或无前缀 `/v1`。访问前缀一经提交即固化保存在本地加密数据库，普通补丁更新会原样保留，不提供通用页面修改入口或环境变量覆盖。
 
 New Managed 完成后会在完成页**一次性展示**安装生成的首把 Client Key（关闭或刷新向导后不再重发；密钥工作区及接入规则见[接入客户端](../gateway/clients.md)），随后应通过统一推理入口（例如 OpenAI 基础地址 `<origin><inference-prefix>/v1`，Claude/Gemini 原生基础地址 `<origin><inference-prefix>`）完成首次模型请求验证再接入业务流量。Admin Key、CPA Management Key 与 Client Key 职责严格分离，不可混用，也不要把明文密钥放入 URL 或日志。进程 `/health` 返回 200 不代表安装完成或网关已放行，必须以向导完成、前缀提交、路由校验与客户端实测为准。

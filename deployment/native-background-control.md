@@ -1,6 +1,6 @@
 # 原生包后台运行控制
 
-本页的后台脚本、运行文件和环境变量仅适用于 **1.x Stable**。v2 Beta 仅提供 Linux `amd64` 原生包，使用 `cpampctl install --home /opt/cpamp` 安装服务，再用 `systemctl` 和 `journalctl -u cpamp.service` 管理进程及日志。见 [v2 原生包部署](./native.md)。
+本页的后台脚本、运行文件和环境变量仅适用于 **1.x Stable**。v2 Beta 原生包面向 Linux（`v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64`；历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64`），使用 `cpampctl install --home /opt/cpamp` 安装服务，再用 `systemctl` 和 `journalctl -u cpamp.service` 管理进程及日志。见 [v2 原生包部署](./native.md)。
 
 请在解压后的原生包目录中使用脚本。
 

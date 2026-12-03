@@ -272,7 +272,7 @@ RESP 模式必须直连 CPA API 端口，不能穿过普通 HTTP 反代。推荐
 USAGE_COLLECTOR_MODE=auto
 ```
 
-1.x Stable 可使用 CPA `v6.10.8+` 的 HTTP 用量队列或 1.x 历史推荐的 CPA `v7.1.39+`；v2 Beta 仅支持 CPA v8（Embedded 固定 `v8.0.55`，External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查，拒绝 `< 8` 且不承诺未来主版本）。
+1.x Stable 可使用 CPA `v6.10.8+` 的 HTTP 用量队列或 1.x 历史推荐的 CPA `v7.1.39+`；v2 Beta 仅支持 CPA v8（当前 `v2` Embedded 固定 `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查，拒绝 `< 8` 与 `9+` 且不承诺未来主版本）。
 
 如果必须使用 RESP，CPA URL 应该是直连地址：
 
@@ -352,7 +352,7 @@ v2 Beta：在安装未完成或旧 Managed 实例尚未完成一次性推理前�
 docker run seakee/cpa-manager-plus:latest
 ```
 
-v2 Beta 应使用固定版本和摘要（例如 `seakee/cpamp:2.0.0-beta.1-full@sha256:...`），而不是 `:latest`、`:full`、`:slim` 等浮动标签。默认将持久化卷 `cpamp-data` 挂载到 `/data`，也可选择[宿主目录存储](../deployment/host-bind-storage.md)。
+v2 Beta 应使用固定版本和摘要（例如 `seakee/cpamp:2.0.0-beta.1-full@sha256:...`；注：`v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` 单架构并内置 CPA `v8.0.55`，`v2.0.0-beta.3+` 起发布 `linux/amd64` + `linux/arm64` 多架构 Index 摘要并内置 CPA `v8.1.12`），而不是 `:latest`、`:full`、`:slim` 等浮动标签。默认将持久化卷 `cpamp-data` 挂载到 `/data`，也可选择[宿主目录存储](../deployment/host-bind-storage.md)。
 
 区分版本与旧项目的 volume 命名：
 

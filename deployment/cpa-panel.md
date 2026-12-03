@@ -36,7 +36,7 @@ CPAMP 轻量面板由 CPA 直接托管，用 CPAMP 的界面替换官方 Managem
 
 ## 前置条件
 
-- 1.x Stable 面板保留原 CPA 历史兼容范围；v2 Beta 仅支持 CPA v8（拒绝低于 v8 的版本，也不承诺未来主版本）：轻量面板按固定官方 CPA `v8.0.55` 验收，External 完整模式要求 CPA v8 且最低为 `v8.0.55` 并通过真实资格检查，不能将 1.x 的旧 CPA 推荐版本当成 Beta 资格证明。
+- 1.x Stable 面板保留原 CPA 历史兼容范围；v2 Beta 仅支持 CPA v8（拒绝低于 v8 的版本与 9+，也不承诺未来主版本）：当前 `v2` 轻量面板按固定官方 CPA `v8.1.12` 验收（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`），External 完整模式要求 CPA v8 且最低为 `v8.0.55` 并通过真实资格检查，不能将 1.x 的旧 CPA 推荐版本当成 Beta 资格证明。
 - CPA 必须配置 `remote-management.secret-key`，否则 Management API 和面板无法使用。
 - `remote-management.disable-control-panel` 必须为 `false`。
 - CPA 需要能够访问 GitHub Release，或通过它已经配置的代理下载 `management.html`。
@@ -147,7 +147,7 @@ External 完整模式不是这个无后端的轻量面板：它需要 Manager，
 
 当你需要请求历史、成本分析或服务端自动化时：
 
-1. 按 [v2 Docker 安装](./docker.md) 或 [linux/amd64 原生包](./native.md) 启动 v2 服务。
+1. 按 [v2 Docker 安装](./docker.md) 或 [Linux 原生包（linux/amd64 与 linux/arm64）](./native.md) 启动 v2 服务。
 2. 通过 `initialize` Handoff 打开浏览器完成首次向导，或访问安装时提交的完整控制台地址（`http://<cpamp-host>:18317<control-prefix>`）并用 CPAMP 管理员密钥登录；新安装不固定使用 `/console`。
 3. 在控制台核对 CPA 连接与请求采集状态。
 

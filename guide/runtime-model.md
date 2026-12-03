@@ -2,7 +2,7 @@
 
 ## v2 Beta：Embedded 与 External
 
-v2 Beta 的完整模式不等同于 1.x 的单 Manager 部署。v2 仅支持 **CPA v8**（拒绝低于 v8 的版本，也不承诺未来主版本）：内置官方 CPA 固定为 **`v8.0.55`**；External 目标要求 CPA v8 且最低为 **`v8.0.55`**，仍需通过实际资格检查。1.x 直升来源须为受支持的 **`v1.14.x`**（推荐从 **`v1.14.10`** 升级，由离线预检校验物理 schema 与语义 profile 后放行，而非仅接受精确的 `v1.14.10` 字串），且正向 Managed 升级来源（`upgrade cpa-import`）在停机导入前也须已升级到 CPA v8（不仅目标为 v8），见 [升级与回滚](../operations/update.md)。
+v2 Beta 的完整模式不等同于 1.x 的单 Manager 部署。v2 仅支持 **CPA v8**（拒绝低于 v8 的版本与 9+，也不承诺未来主版本）：当前 `v2`（`v2.0.0-beta.3+`）内置官方 CPA 固定为 **`v8.1.12`**（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`）；External 目标要求 CPA v8 且最低为 **`v8.0.55`**，仍需通过实际资格检查。1.x 直升来源须为受支持的 **`v1.14.x`**（推荐从 **`v1.14.10`** 升级，由离线预检校验物理 schema 与语义 profile 后放行，而非仅接受精确的 `v1.14.10` 字串），且正向 Managed 升级来源（`upgrade cpa-import`）在停机导入前也须已升级到 CPA v8（不仅目标为 v8），见 [升级与回滚](../operations/update.md)。
 
 | 模式 | 谁运行 CPA | CPAMP 边界 |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Ingress 仅在完成安装并提交前缀后放行对应 `<control-prefix>` 与�
 - **独立与共用前缀**：Managed 默认使用各自独立的控制前缀与推理前缀；只有在向导/升级/补全中显式确认共用时才共享同一前缀，且共用模式下仅转发受支持的模型协议子路径（`/v1/*`、`/v1beta/*`、`/openai/v1/*`、`/backend-api/codex/*`、`/api/provider/*`），不开放 `/v0`、`/v8`、`/management.html` 或 OAuth 回调。Ingress 内部只剥离一次 `<inference-prefix>` 后转给受管 CPA。
 - **严格故障关闭（Fail-Closed）**：未完成配置或旧 Managed v2 缺失推理前缀时网关保持 `503`。Managed 提交推理前缀后，无前缀 `/v1/*`、`/management.html` 与根路径 `/` 返回 `404`，不回退或重定向；External 不提供 Manager 推理入口，这些路径保持 `503`。两种模式均拒绝 `/v8/management/*`（`404`）。Pre-commit 引导仅在确认未提交且浏览器导航时跳转 `/.well-known/cpamp-bootstrap/ui`。`/health`、插件资源 `/v0/resource/plugins/*` 及 `GET`/`HEAD` `/favicon.ico`、`/apple-touch-icon.png` 由 Manager 处理。
 
-安装：[v2 Docker](../deployment/docker.md) / [linux/amd64 Native](../deployment/native.md)；维护：[备份](../operations/backup.md) / [许可证与发布资产](../reference/releases.md)。
+安装：[v2 Docker](../deployment/docker.md) / [Linux Native（linux/amd64 与 linux/arm64）](../deployment/native.md)；维护：[备份](../operations/backup.md) / [许可证与发布资产](../reference/releases.md)。
 
 ## 请求与密钥分别发往哪里
 
@@ -37,7 +37,7 @@ Ingress 仅在完成安装并提交前缀后放行对应 `<control-prefix>` 与�
 
 ## 下一步
 
-- 部署完整模式：[v2 Docker 安装](../deployment/docker.md) 或 [linux/amd64 原生包](../deployment/native.md)
+- 部署完整模式：[v2 Docker 安装](../deployment/docker.md) 或 [Linux 原生包（linux/amd64 与 linux/arm64）](../deployment/native.md)
 - 选择完整模式还是轻量面板：[选择使用方式](./choosing-a-panel.md)
 - 配置 Codex、Claude Code、OpenCode 等模型客户端：[接入客户端](../gateway/clients.md)
 - 排查请求监控无数据：[排查监控没有数据](../troubleshooting/request-monitoring.md)

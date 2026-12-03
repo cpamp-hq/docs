@@ -1,19 +1,21 @@
-# CPAMP v2 Beta (`v2.0.0-beta.1`) AI Agent Runbook
+# CPAMP v2 Beta AI Agent Runbook
 
-You are an operations agent deploying **CPAMP v2 Beta (`v2.0.0-beta.1`)** or running a controlled 1.x Docker or Linux Native upgrade on the target host. Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
+You are an operations agent deploying **CPAMP v2 Beta** (`v2.0.0-beta.3+` supports `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.12`; historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55`) or running a controlled 1.x Docker or Linux Native upgrade on the target host. Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
 
 - Canonical English URL: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
 - Chinese version: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
 - Full documentation page: [AI Agent Deployment & Upgrade Playbook](https://cpamp-docs.seakee.dev/next/en/deployment/agent-playbook.html)
 
-## 1. Verified `v2.0.0-beta.1` Release Facts
+## 1. Verified v2 Beta Release Facts
 
-- **Supported platform**: **`linux/amd64` only** (`uname -m` must be `x86_64`). No macOS, Windows, or `linux/arm64` native packages exist for v2 Beta.
-- **OCI image tags (no leading `v`; Beta does NOT publish `:latest`)**:
-  - `full` (recommended; bundles pinned official CPA `v8.0.55`): `seakee/cpamp:2.0.0-beta.1-full`
-  - `slim` (external CPA `>= v8.0.55` or wizard-fetched/uploaded CPA): `seakee/cpamp:2.0.0-beta.1`
-  - GHCR mirrors: `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1-full`, `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1`
-  - Transitional Docker Hub aliases: `seakee/cpa-manager-plus:2.0.0-beta.1-full`, `seakee/cpa-manager-plus:2.0.0-beta.1`
+- **Supported platforms**: **`linux/amd64`** (`x86_64`) and **`linux/arm64`** (`aarch64` / `arm64`, supported from `v2.0.0-beta.3+`; historical published `v2.0.0-beta.1` and `v2.0.0-beta.2` shipped `linux/amd64` only). Still no macOS or Windows native packages exist for v2 Beta.
+- **OCI image tags and platform matrix (no leading `v`; Beta does NOT publish `:latest`)**:
+  - Current `v2` / `v2.0.0-beta.3+` (dual-arch `linux/amd64` + `linux/arm64` multi-arch Index):
+    - `full` (recommended; bundles pinned official CPA `v8.1.12`): `seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
+    - `slim` (external CPA `>= v8.0.55` or wizard-fetched/uploaded CPA `v8.1.12`): `seakee/cpamp:<semver>` / `ghcr.io/cpamp-hq/cpamp:<semver>`
+  - Historical published `v2.0.0-beta.1` / `beta.2` (`linux/amd64` only; bundles pinned official CPA `v8.0.55`):
+    - `full`: `seakee/cpamp:2.0.0-beta.1-full` (GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1-full`, transitional alias `seakee/cpa-manager-plus:2.0.0-beta.1-full`)
+    - `slim`: `seakee/cpamp:2.0.0-beta.1` (GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1`, transitional alias `seakee/cpa-manager-plus:2.0.0-beta.1`)
 - **Public port**: single exposed port `18317`. v2 Full Mode does not serve `/management.html` (`404` is expected); both console and Managed inference endpoints are served under committed access prefixes.
 
 ## 2. Mandatory Stop / Approval Gates
@@ -21,7 +23,7 @@ You are an operations agent deploying **CPAMP v2 Beta (`v2.0.0-beta.1`)** or run
 Stop execution and wait for explicit human confirmation at every gate below:
 
 1. **Gate G0 (before any mutation)**: Never download files, write configs, pull images, or start/stop containers before running Phase 0 read-only discovery and reporting results.
-2. **Gate G1 (platform check)**: If `uname -s` is not `Linux` or `uname -m` is not `x86_64`, stop immediately and inform the user that `v2.0.0-beta.1` supports `linux/amd64` only.
+2. **Gate G1 (platform check)**: If `uname -s` is not `Linux` or `uname -m` is not one of `x86_64`, `aarch64`, or `arm64`, stop immediately (macOS / Windows native is unsupported). If `uname -m` is `aarch64` / `arm64` and the requested target tag is `linux/amd64`-only `v2.0.0-beta.1` / `beta.2`, stop and tell the user `linux/arm64` requires `v2.0.0-beta.3+`.
 3. **Gate G2 (workflow and origin approval)**: Obtain explicit human confirmation of:
    - Execution workflow (Option A / B / C / D) and image variant (`full` or `slim`);
    - `CPAMP_PUBLIC_ORIGIN` (real `https://` origin behind a TLS reverse proxy for production/remote access; plain `http://` only on trusted local or isolated test networks);
@@ -56,7 +58,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 Report the following summary to the user and request confirmation:
 
-- OS and CPU architecture (`Linux x86_64` check)
+- OS and CPU architecture (`Linux x86_64` or `Linux aarch64` / `arm64` check)
 - Docker and Docker Compose versions
 - Existing CPAMP / CPA containers, tags, and port `18317` listeners
 - Target filesystem type if considering host bind storage (must be local Linux POSIX: `ext4`, `xfs`, `btrfs`, or `zfs`)
@@ -65,24 +67,27 @@ Report the following summary to the user and request confirmation:
 ## 5. Decision Tree
 
 ```text
-uname -s == Linux && uname -m == x86_64 ?
-├── No  -> STOP: v2.0.0-beta.1 supports linux/amd64 only
-└── Yes -> Existing 1.x deployment to migrate?
-    ├── 1.x Docker -> Verify supported v1.14.x (v1.14.10 recommended), CPA v8 (>= v8.0.55), and offline backup confirmed -> Option C
-    ├── 1.x Native -> Verify v1.14.x, managed CPA v8, offline backup, and all paths outside /home|/root|/run/user -> Option D (cpampctl migrate-from-v1)
-    └── No (Fresh install) -> Using Docker on this host?
-        ├── No  -> Option D (linux/amd64 Native Package via cpampctl install)
-        └── Yes -> Need a single host bind directory on local ext4/xfs/btrfs/zfs?
-            ├── Yes -> Option B (Host Bind Storage; supports full or slim)
-            └── No  -> Bundled CPA (recommended full) or External CPA (slim)?
-                ├── full -> Option A (docker-compose.v2-embedded.yml)
-                └── slim -> Use docker run with seakee/cpamp:2.0.0-beta.1, edit image: in docker-compose.yml, or use Option B
+uname -s == Linux && uname -m in {x86_64, aarch64, arm64} ?
+├── No  -> STOP: v2 supports Linux x86_64 / aarch64 only (no macOS / Windows native)
+└── Yes -> Is uname -m in {aarch64, arm64} and target == v2.0.0-beta.1 / beta.2 ?
+    ├── Yes -> STOP: linux/arm64 requires v2.0.0-beta.3+
+    └── No  -> Existing 1.x deployment to migrate?
+        ├── 1.x Docker -> Verify supported v1.14.x (v1.14.10 recommended), CPA v8 (>= v8.0.55), and offline backup confirmed -> Option C
+        ├── 1.x Native -> Verify v1.14.x, managed CPA v8, offline backup, and all paths outside /home|/root|/run/user -> Option D (cpampctl migrate-from-v1)
+        └── No (Fresh install) -> Using Docker on this host?
+            ├── No  -> Option D (Linux Native Package: linux_amd64 or linux_arm64 via cpampctl install)
+            └── Yes -> Need a single host bind directory on local ext4/xfs/btrfs/zfs?
+                ├── Yes -> Option B (Host Bind Storage; supports full or slim)
+                └── No  -> Bundled CPA (recommended full) or External CPA (slim)?
+                    ├── full -> Option A (docker-compose.v2-embedded.yml)
+                    └── slim -> Use docker run with seakee/cpamp:<semver>, edit image: in docker-compose.yml, or use Option B
 ```
 
 ## 6. Controlled Execution Workflows
 
 ### Option A: Fresh Embedded Single Container (`full` Default)
 
+The commands below use the published `v2.0.0-beta.1` release (`linux/amd64` + CPA `v8.0.55`); when deploying `v2.0.0-beta.3+` (dual-arch + CPA `v8.1.12`), replace `v2.0.0-beta.1` with the target `<tag>` (and likewise `2.0.0-beta.1` with `<semver>` for `slim`).
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
 CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
@@ -150,8 +155,9 @@ bash upgrade-cpamp-v2.sh \
   --handoff-compose
 ```
 
-### Option D: `linux/amd64` Native Package
+### Option D: Linux Native Package (`linux_amd64` & `linux_arm64`)
 
+The example below uses the published `v2.0.0-beta.1` `linux_amd64` release; on `aarch64` / `arm64` hosts deploying `v2.0.0-beta.3+` (bundled CPA `v8.1.12`), substitute the target `<tag>` and `linux_arm64`.
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
@@ -264,3 +270,4 @@ bash upgrade-cpamp-v2.sh \
 - [Backup and Restore](https://cpamp-docs.seakee.dev/next/en/operations/backup.html)
 - [Reverse Proxy](https://cpamp-docs.seakee.dev/next/en/deployment/reverse-proxy.html)
 - [GitHub Release v2.0.0-beta.1](https://github.com/cpamp-hq/cpamp/releases/tag/v2.0.0-beta.1)
+- [GitHub Releases (including newer dual-arch Beta releases)](https://github.com/cpamp-hq/cpamp/releases)
