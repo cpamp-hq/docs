@@ -49,7 +49,7 @@ docker compose up -d --build
 
 Preserve the single-container security boundary: no Docker socket mount, privileged mode, host networking, or published internal loopback ports; do not use `--pid=host`, `--pid=container:...`, `--init`, or Compose `pid:` / `init: true`, and do not mount `/proc` with `hidepid` (`cpamp-launcher` must run as PID 1 in a private container PID namespace with an unfiltered `/proc` procfs view, and container UID `10001` is reserved for the managed CPA process). Back up the `/data` mount as a complete unit; see [Backup and Restore](../operations/backup.md). Configure graceful drain duration via `CPAMP_DRAIN_TIMEOUT` (default `90s`) and ensure `--stop-timeout` / `stop_grace_period >= CPAMP_DRAIN_TIMEOUT + 60s` (default `150s`).
 
-The `cpamp-data` named volume is the default. For direct access on the Docker host, opt in to [host bind storage](./host-bind-storage.md). Use that deployment’s Compose files, project, and env file for all subsequent commands.
+The `cpamp-data` named volume is the default. `/data` keeps `0:10002` ownership and sticky group-writable mode `01771` (paired with no-`O_CREAT` existing-file opens in lock/SQLite VFS and exit-time CLI ownership preservation) for cross-UID compatibility under Linux `fs.protected_regular=2`; see [Cross-UID lock compatibility](../operations/update.md#cross-uid-lock-and-ownership). For direct access on the Docker host, opt in to [host bind storage](./host-bind-storage.md). Use that deployment’s Compose files, project, and env file for all subsequent commands.
 
 The v2 `/health` response identifies the service as `"cpamp"`. A passing health check does not replace initialization and routing verification below.
 

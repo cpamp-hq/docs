@@ -49,7 +49,7 @@ docker compose up -d --build
 
 请保持单容器拓扑边界：不要挂载 Docker socket、启用 `privileged`、使用 `network_mode: host` 或将内部回环端口发布到宿主机；禁止使用 `--pid=host`、`--pid=container:...`、`--init` 或在 Compose 中配置 `pid:` / `init: true`，且不要对 `/proc` 挂载 `hidepid`（`cpamp-launcher` 必须作为独立容器 PID 命名空间的 PID 1 运行并拥有未过滤的 `/proc` 视图，且容器内 UID `10001` 专供受管 CPA 进程使用）。备份时应完整保留 `/data` 挂载中的数据，详见[备份与恢复](../operations/backup.md)。可通过 `CPAMP_DRAIN_TIMEOUT`（默认 `90s`）调整停机排空超时，并必须满足 `--stop-timeout` / `stop_grace_period >= CPAMP_DRAIN_TIMEOUT + 60s`（默认 `150s`）。
 
-命名卷 `cpamp-data` 是默认存储。若需要在 Docker 宿主机上直接管理目录，请使用可选的 [Docker 宿主目录存储](./host-bind-storage.md)；后续命令都必须沿用该实例的 Compose 文件、项目与环境文件。
+命名卷 `cpamp-data` 是默认存储。`/data` 目录采用 `0:10002` 与 sticky + 同组可写权限 `01771`（配合锁与 SQLite VFS 对既有文件剥离 `O_CREAT` 打开及升级 CLI 退出期属主保留），以兼容 Linux `fs.protected_regular=2` 跨 UID 访问，详见[跨 UID 容器锁说明](../operations/update.md#cross-uid-lock-and-ownership)。若需要在 Docker 宿主机上直接管理目录，请使用可选的 [Docker 宿主目录存储](./host-bind-storage.md)；后续命令都必须沿用该实例的 Compose 文件、项目与环境文件。
 
 `/health` 在 v2 返回的 `service` 为 `"cpamp"`。健康探测不能代替下文的初始化和路由验证。
 

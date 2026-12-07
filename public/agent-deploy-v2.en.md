@@ -38,7 +38,7 @@ Stop execution and wait for explicit human confirmation at every gate below:
 - NEVER use `:latest`, `:beta`, `:beta-full`, `:full`, `:slim`, or a leading-`v` OCI tag (such as `seakee/cpamp:v2.0.0-beta.1`).
 - NEVER pass `CPAMP_IMAGE` to `docker-compose.v2-embedded.yml` (it pins the `full` image directly and does not interpolate `CPAMP_IMAGE`).
 - NEVER pass `--confirm` on the first run of `upgrade-cpamp-v2.sh` or `cpampctl migrate-from-v1`, and NEVER run `cpampctl start/stop/restart` to bypass `systemd` on Linux Native.
-- NEVER mount a 1.x data volume directly into v2 `/data`, run `chown` on 1.x data, delete lock files, or edit SQLite directly.
+- NEVER mount a 1.x data volume directly into v2 `/data`, run `chown` on 1.x data, delete lock files, strip `01771` (`0:10002`) permissions on `/data`, edit SQLite directly, or blindly overwrite diverged destination credentials on `upgrade_cpa_import_verify_failed` / `upgrade_cpa_import_credential_conflict` (stop Manager only on genuine contention such as `upgrade_store_locked` / `upgrade_source_busy`; report permission/symlink diagnostics `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed` directly).
 - NEVER automate, simulate, or fabricate browser wizard completion or history-gap acknowledgements.
 - NEVER pass `--confirm-v2-removed` blindly (allowed only after manually verifying a post-handoff Compose container was removed and no other container holds the directory).
 - NEVER print or log `data.key`, Admin Key, CPA Management Key, Client Key, or persist `#handoff=...` fragments in logs or transcripts.
@@ -259,6 +259,7 @@ bash upgrade-cpamp-v2.sh \
 - Pass `--confirm-v2-removed` ONLY if a post-handoff Compose container was already manually removed after inspection and no other container holds the directory.
 - Rollback stops the v2 target and restarts only the 1.x containers that were running prior to the upgrade. v2 data and backups are retained for diagnosis; writes made in v2 are NOT copied back to 1.x.
 - **1.x Native rollback (Option D)**: Run `sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback` only after explicit Gate G5 authorization; it stops and disables `cpamp.service` and restores the recorded 1.x service without touching 1.x data.
+- **Failed Beta.1 / Beta.2 upgrades & large-store budgets**: if an earlier `v2.0.0-beta.1` / `beta.2` upgrade failed mid-`cpa-import` after rotating destination OAuth refresh tokens, use the explicit rollback flow above to keep 1.x untouched and retry from a clean target on `v2.0.0-beta.3+` (which checkpoints settled items in `AdoptionSummary`, aligns with CPA `v8.1.12`, scales large-SQLite verification snapshots up to `20s`, and reuses snapshots while DB/WAL/SHM identities remain unchanged).
 
 ## 10. Official Reference Links
 
