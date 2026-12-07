@@ -89,7 +89,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 汇报完上述结果后，Agent 必须向用户确认以下信息，收到明确答复前不得进入执行阶段：
 
 - **操作类型与路径**：全新部署（方案 A / B / D）还是 1.x 升级（Docker 方案 C / Linux Native 方案 D），以及镜像变体（推荐 `full`，仅使用外部 CPA 时可选 `slim`）。
-- **公开访问 Origin（`CPAMP_PUBLIC_ORIGIN`）**：公网或跨网访问必须确认真实 HTTPS 域名（已配好 TLS 反向代理），明文 HTTP 仅限可信本地或隔离测试网。
+- **公开访问 Origin（`CPAMP_PUBLIC_ORIGIN`）**：公网或跨网访问必须确认真实 HTTPS 域名（已配好 TLS 反向代理），明文 HTTP 仅限可信本地或隔离测试网。若用户确认前端处于 Cloudflare Access 等同源前置认证反代之后，需同步确认设置 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（默认 `false`），并在重启后提醒用户刷新浏览器页面（详情见[前置认证反代与同源 Cookie 透传](./reverse-proxy.md#edge-auth-same-origin-cookies)）。
 - **1.x 升级额外前置确认**（方案 C 或 1.x Native 方案 D）：确认 1.x 已在受支持的 `v1.14.x`（推荐 `v1.14.10`）、托管 CPA 为 `v8`（`>= v8.0.55`），并且人工已完成离线备份（`data.key`、`usage.sqlite` 及 `-wal`/`-shm`、`usage-archives/`）。
 
 ## 执行路径（按场景选择）

@@ -73,7 +73,7 @@ docker compose exec -T -u 10002:10002 cpamp cpamp initialize
 
 New Managed 完成后会在完成页**一次性展示**安装生成的首把 Client Key（关闭或刷新向导后不再重发；密钥工作区及接入规则见[接入客户端](../gateway/clients.md)），随后应通过统一推理入口（例如 OpenAI 基础地址 `<origin><inference-prefix>/v1`，Claude/Gemini 原生基础地址 `<origin><inference-prefix>`）完成首次模型请求验证再接入业务流量。Admin Key、CPA Management Key 与 Client Key 职责严格分离，不可混用，也不要把明文密钥放入 URL 或日志。进程 `/health` 返回 200 不代表安装完成或网关已放行，必须以向导完成、前缀提交、路由校验与客户端实测为准。
 
-安装向导完成后，后续登录直接打开同一公开 origin 下已提交的**控制入口前缀根路径**（例如 `https://cpamp.example.com/<你的控制前缀>`，无需添加 `/ui`；管理 API 位于 `<控制前缀>/api/v2/*`）。只有此前已提交 `/console` 的实例才继续使用 `/console`。v2 不提供 `/management.html`，访问返回 404；若前置了 Nginx/Caddy 等反向代理，必须完整透传带前缀路径且不要二次剥离前缀，并保留 SSE 与 WebSocket 支持，见[反向代理](./reverse-proxy.md)。
+安装向导完成后，后续登录直接打开同一公开 origin 下已提交的**控制入口前缀根路径**（例如 `https://cpamp.example.com/<你的控制前缀>`，无需添加 `/ui`；管理 API 位于 `<控制前缀>/api/v2/*`）。只有此前已提交 `/console` 的实例才继续使用 `/console`。v2 不提供 `/management.html`，访问返回 404；若前置了 Nginx/Caddy 等反向代理，必须完整透传带前缀路径且不要二次剥离前缀，并保留 SSE 与 WebSocket 支持，见[反向代理](./reverse-proxy.md)。若前方使用了 Cloudflare Access 等同源前置认证反代，需设置 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（或 `config.json` 中 `"edgeAuthSameOriginCookies": true`，默认 `false`）、重启容器并刷新浏览器页面，同时 CPAMP 显式 Bearer/Admin Key 鉴权与向上游 CPA 剥离 `Cookie` 均保持不变，见[前置认证反代与同源 Cookie 透传](./reverse-proxy.md#edge-auth-same-origin-cookies)。
 
 ### 忘记接入前缀
 

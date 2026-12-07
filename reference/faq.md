@@ -173,6 +173,10 @@ curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
 
 CPA Management Key 不能用于 CPAMP Manager Server-only API。
 
+### 部署在 Cloudflare Access 等前置认证反代后无法加载接口（v2 Beta）
+
+若 v2 部署在 Cloudflare Access 或类似同源前置认证反代后面，默认（`false`）情况下 Full Web 请求会以 `credentials: 'omit'` 发出，导致无法附带前置会话 Cookie 并可能触发 `redirect: 'error'` 报错。此时请在环境变量设置 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（或在 `config.json` 中设置 `"edgeAuthSameOriginCookies": true`），重启 CPAMP 后**刷新浏览器页面**读取服务端注入的 `<meta>` 标签。开启后仍仅对精确同源请求附带 Cookie，且仍强制要求 CPAMP Admin Key（Bearer）认证；Manager 与 Ingress 都会在转发上游 CPA 前剥离 `Cookie`。详情见[前置认证反代与同源 Cookie 透传](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies)。
+
 ## 请求监控
 
 ### 只改了 CPA Panel Repository，为什么监控为空？

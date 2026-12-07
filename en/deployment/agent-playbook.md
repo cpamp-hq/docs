@@ -89,7 +89,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 After presenting the discovery report, the agent must confirm the following items with the operator before executing any write step:
 
 - **Workflow and image variant**: Fresh deployment (Option A / B / D) or 1.x upgrade (Docker Option C / Linux Native Option D), plus image variant (`full` recommended; `slim` only when using an external CPA or preparing CPA in the wizard).
-- **Public origin (`CPAMP_PUBLIC_ORIGIN`)**: Production or remote access must use a real HTTPS origin behind a configured TLS reverse proxy; plain HTTP is restricted to trusted local or isolated test networks.
+- **Public origin (`CPAMP_PUBLIC_ORIGIN`)**: Production or remote access must use a real HTTPS origin behind a configured TLS reverse proxy; plain HTTP is restricted to trusted local or isolated test networks. If the operator confirms CPAMP sits behind Cloudflare Access or another same-origin authenticating proxy, confirm setting `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` (default `false`) and remind the operator to reload the browser page after restart (see [Authenticating reverse proxies and same-origin cookies](./reverse-proxy.md#edge-auth-same-origin-cookies)).
 - **Additional 1.x upgrade preconditions** (Option C or 1.x Native Option D): Confirm the 1.x source is on a supported `v1.14.x` release (`v1.14.10` recommended), managed CPA is `v8` (`>= v8.0.55`), and the human operator has completed an offline backup (`data.key`, `usage.sqlite` plus `-wal`/`-shm`, and `usage-archives/`).
 
 ## Execution Workflows

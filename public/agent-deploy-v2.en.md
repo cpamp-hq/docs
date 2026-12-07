@@ -63,6 +63,7 @@ Report the following summary to the user and request confirmation:
 - Existing CPAMP / CPA containers, tags, and port `18317` listeners
 - Target filesystem type if considering host bind storage (must be local Linux POSIX: `ext4`, `xfs`, `btrfs`, or `zfs`)
 - Required user confirmations: Option (A / B / C / D), image variant (`full` / `slim`), `CPAMP_PUBLIC_ORIGIN`, and (for Option C) offline backup confirmation
+- If the operator explicitly confirms CPAMP runs behind Cloudflare Access or another same-origin authenticating proxy: confirm setting `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` (default `false`) in the service environment, and remind the operator to reload the browser page after restart to pick up the `<meta>` tag (CPAMP Bearer/Admin-Key auth and upstream `Cookie` stripping to CPA remain mandatory).
 
 ## 5. Decision Tree
 

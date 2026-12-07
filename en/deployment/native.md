@@ -40,7 +40,7 @@ Set the real public origin in that file, for example a domain with a configured 
 CPAMP_PUBLIC_ORIGIN=https://cpamp.example.com
 ```
 
-Prefer HTTPS, with a correctly configured proxy/certificate and the example replaced by your reachable domain. Plain HTTP is only for trusted local/isolated test networks, not for sending Handoff, Admin Key, or Client Key across untrusted networks. Restart the service to apply environment-file changes (`restart` also starts it initially):
+Prefer HTTPS, with a correctly configured proxy/certificate and the example replaced by your reachable domain. Plain HTTP is only for trusted local/isolated test networks, not for sending Handoff, Admin Key, or Client Key across untrusted networks. If the domain sits behind Cloudflare Access or another same-origin authenticating proxy, also set `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` in `/opt/cpamp/cpamp.env` (or `"edgeAuthSameOriginCookies": true` in `config.json`; default `false`), restart the service, and reload the browser page (see [Authenticating reverse proxies and same-origin cookies](./reverse-proxy.md#edge-auth-same-origin-cookies)). Restart the service to apply environment-file changes (`restart` also starts it initially):
 
 ```bash
 sudo systemctl restart cpamp.service

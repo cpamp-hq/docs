@@ -63,6 +63,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 - 现有 CPAMP / CPA 容器、版本与端口 `18317` 占用情况
 - 若拟使用宿主目录：目标路径文件系统类型（必须为 `ext4`、`xfs`、`btrfs` 或 `zfs`）
 - 待用户确认项：选择方案（A / B / C / D）、镜像变体（`full` / `slim`）、`CPAMP_PUBLIC_ORIGIN`，以及（方案 C 必填）离线备份确认
+- 如用户明确说明部署在 Cloudflare Access 等同源前置认证反代之后：确认将 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` 写入服务环境（默认 `false`），重启后提醒用户在浏览器刷新加载页面以获取 `<meta>` 标签（CPAMP Bearer/Admin Key 鉴权与向上游 CPA 剥离 `Cookie` 均保持强制开启）。
 
 ## 5. 路径决策树
 

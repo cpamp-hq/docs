@@ -173,6 +173,10 @@ curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
 
 The CPA Management Key is not accepted for CPAMP Manager Server-only APIs.
 
+### Web console requests fail behind Cloudflare Access or an authenticating reverse proxy (v2 Beta)
+
+When v2 sits behind Cloudflare Access or a similar same-origin authenticating reverse proxy, Full Web fetch requests default (`false`) to `credentials: 'omit'` and may fail with `redirect: 'error'` because edge session cookies are omitted. Set `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` (or `"edgeAuthSameOriginCookies": true` in `config.json`), restart CPAMP, and **reload the browser page** so the frontend picks up the server-injected `<meta>` tag. Even when enabled, only exact same-origin requests attach edge cookies, explicit CPAMP Admin Key Bearer authentication stays mandatory, and both Manager and Ingress strip `Cookie` before forwarding upstream to CPA. See [Authenticating reverse proxies and same-origin cookies](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies).
+
 ## Request monitoring
 
 ### I changed CPA Panel repository, but monitoring is empty

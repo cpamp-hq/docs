@@ -206,6 +206,30 @@ http {
 - **路径与白名单**：CPAMP Ingress 会自行校验 `<control-prefix>`、`<inference-prefix>`、首次认领阶段的 `/.well-known/cpamp-bootstrap`、`/health`、`/v0/resource/plugins/`，并自动拒绝无前缀 `/v1/*`、`/management.html`、`/v8/management/*`。若在反代层追加白名单，也必须完整放行这些前缀与引导/健康检查路径，且严禁剥离前缀。
 - **External 模式边界**：在 External 模式下，CPAMP 不分配 `<inference-prefix>`，也不经 `18317` 代理模型推理流量；这里的反代只服务于 CPAMP 控制面，客户端模型请求直接发往外部 CPA 自己的域名与反代（不要在 CPAMP 虚拟主机下补充无前缀 `/v1/*` 或回退到 `:8317`，若外部 CPA 另有反代也应阻止公网访问 `/v8/management/*`）。
 
+### 前置认证反代（Cloudflare Access 等）与同源 Cookie 透传 {#edge-auth-same-origin-cookies}
+
+如果 CPAMP v2 前方部署了 Cloudflare Access 或其他同源前置认证反向代理，需显式开启同源 Cookie 透传，使浏览器在访问同一 origin 下的 CPAMP 页面和 `/api/v2/*` 时附带前置认证会话 Cookie（如 `CF_Authorization`）。未配置前置认证反代时请保持默认关闭：
+
+```dotenv
+CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true
+```
+
+也可以在 `config.json` 中配置同名字段（若同时设置了环境变量 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES`，环境变量优先级更高，且能一并覆盖初始化引导与升级向导页面）：
+
+```json
+{
+  "edgeAuthSameOriginCookies": true
+}
+```
+
+安全边界与生效要求：
+
+- **默认关闭（`false`）**：未开启时，Full Web 前端请求统一使用 `credentials: 'omit'`，默认不携带任何浏览器 Cookie。
+- **仅限精确同源请求**：开启后，仅当请求目标与当前页面为**精确同源**（same-origin）时才切换为 `credentials: 'same-origin'` 附带前置认证 Cookie；任何跨源请求仍保持 `credentials: 'omit'`。
+- **强制保留 `redirect: 'error'` 与 CPAMP 显式鉴权**：Full Web `fetch` 始终携带 `redirect: 'error'`——若前置认证会话过期并触发跳转到 IdP 登录页，前端会显式报错而不静默跟随跨源跳转（此时请刷新页面重新完成前置登录）。前置 Cookie **永不**赋予 CPAMP 权限，也不会作为会话回退：所有 CPAMP 管理接口仍强制要求显式 Bearer / Admin Key（或升级凭据）认证。
+- **Manager 与 Ingress 均向上游 CPA 剥离 `Cookie`**：无论是 Manager（代理 CPA 管理与模型列表接口）还是 Ingress（Gateway 向 CPA 转发模型推理请求，同时剥离 `Cookie` 与 `Cookie2`），在转发至 Managed 或 External CPA 前都会移除请求中的 `Cookie` 头，防止前置认证 Cookie 泄露到上游 CPA。
+- **切换后必须重新加载页面**：服务端在开启该选项后会在 HTML 文档中注入 `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">`；每次开启或关闭后除了重启 CPAMP 服务，还必须在浏览器**刷新重新加载页面**以读取最新的 `<meta>` 标签。
+
 下方是 **1.x Stable** 的 `nginx.conf` 拆分示例：
 
 在 `nginx.conf` 的 `http {}` 块中加入：
@@ -571,3 +595,11 @@ location ^~ /usage-service/ { proxy_pass http://cpamp; }
 如果实际使用中发现 CPAMP 面板中的配置、日志或凭证管理出现 401 / 404，再根据具体路径补充精确规则。
 
 不建议一开始就把所有不确定路径都转给 CPAMP，否则可能影响 CPA 原生接口或未来新增路由。
+
+### Cloudflare Access 等前置认证反代导致页面接口跳转或被拦截（v2 Beta）
+
+如果 CPAMP v2 部署在 Cloudflare Access 或同类同源前置认证反代后面，且页面请求因未附带 Edge Cookie 被拦截或触发 `redirect: 'error'` 报错：
+
+1. 在容器环境变量或 `/opt/cpamp/cpamp.env` 中设置 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（或在 `config.json` 中设置 `"edgeAuthSameOriginCookies": true`；默认 `false`）。
+2. 重启 CPAMP 服务，并在浏览器**刷新重新加载页面**以获取服务端注入的 `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">` 标记（如果前置认证会话已过期，刷新会先触发代理登录页完成重新认证）。
+3. 注意开启后仍需正常提供 CPAMP Admin Key（Bearer）完成后台鉴权；具体边界见 [前置认证反代与同源 Cookie 透传](#edge-auth-same-origin-cookies)。
