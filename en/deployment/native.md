@@ -59,7 +59,7 @@ To migrate an existing Linux (`amd64` or `arm64`) 1.x Native installation (`v1.1
 
 - **Root required**: `--confirm` and `--rollback` must run as root via `sudo`; running the dry-run with `sudo` is also recommended so all 1.x unit, environment, data, and CPA paths can be inspected read-only.
 - **`ProtectHome=true` path rule**: because `cpamp.service` sets `ProtectHome=true` (masking `/home`, `/root`, and `/run/user`), source data (`--from-data-dir` or auto-detected), optional 1.x CPA (`--from-cpa-dir` or `<from-home>/cpa`), target `--home`, target `USAGE_DATA_DIR`, and `CPAMP_RUN_DIR` must **not** reside under `/home`, `/root`, or `/run/user`; `migrate-from-v1` fails closed before stopping 1.x if any of those paths do.
-- **Empty non-overlapping target & no symlinks**: target `USAGE_DATA_DIR` (defaults to `<home>/data`) must be empty and non-overlapping with 1.x directories or `--state-dir`; symlinks on source, target, or CPA paths and their ancestors are refused fail-closed.
+- **Empty non-overlapping target & no symlinks**: target `USAGE_DATA_DIR` (defaults to `<home>/data`) must be empty and non-overlapping with 1.x directories or `--state-dir`; when `--scratch-dir <dir>` is supplied, it is also validated before stopping 1.x to reject symlinks, non-directory files, and overlaps with 1.x, target, backup/run, `--state-dir`, or `--from-cpa-dir` paths. Symlinks on source, target, or CPA paths and their ancestors are refused fail-closed.
 - **CPA v8 prerequisite**: if the 1.x deployment includes a managed CPA, it must already be upgraded to **CPA v8** (`>= v8.0.55`, `v8.1.12` recommended) inside 1.x before stopping and importing; pass `--from-cpa-dir <v1-cpa-dir>` if 1.x CPA lives outside `<from-home>/cpa`.
 
 **Step 1: extract, run read-only dry-run, and execute `--confirm`**
@@ -86,7 +86,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 \
   --confirm
 ```
 
-- Additional options: `--source-version <v1.14.x>` (default `v1.14.10`), `--state-dir <dir>` (default `/var/lib/cpamp-v2-upgrade`), and `--service-name <unit>` (default `cpamp.service`).
+- Additional options: `--source-version <v1.14.x>` (default `v1.14.10`), `--state-dir <dir>` (default `/var/lib/cpamp-v2-upgrade`), `--service-name <unit>` (default `cpamp.service`), and `--scratch-dir <dir>` (optional: place temporary scratch I/O on another filesystem for multi-GB `usage.sqlite` stores).
 - `--confirm` stops the 1.x service, runs `upgrade preflight` -> `upgrade run` -> `upgrade reconcile`, **preserves 1.x data byte-for-byte untouched**, writes a `0600` migration manifest in `--state-dir` and `<home>/cpamp.env` (`0600`) with `CPAMP_UPGRADE_*` (plus optional `CPAMP_PUBLIC_ORIGIN`), and installs and starts `cpamp.service` with `upgrade-worker` enabled. Never run `cpamp initialize` on a migrated installation.
 
 **Step 2: complete Upgrade UI & activation (`SIGUSR1` same-PID re-exec)**

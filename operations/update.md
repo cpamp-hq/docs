@@ -38,7 +38,7 @@ bash upgrade-cpamp-v2.sh \
 - 不传 `--manager` 时，脚本只接受唯一的旧 Compose Manager（`cpa-manager-plus` 服务）；不传 `--cpa` 时按同一 Compose 项目查找关联 CPA，找不到唯一对象会要求显式指定。旧 Manager 的数据目录必须与 `usage.sqlite`/`data.key` 同处一个精确挂载，不能靠挂宿主大目录绕过。
 - `--mode managed`（在来源 CPA 的配置与认证挂载都可用时的默认值）只停止选中的旧 Manager 与关联的旧 CPA；`--mode external` 只停止旧 Manager，旧 CPA 继续运行。旧容器不会被删除，原数据不会被修改。
 - 省略 `--source-version`/`--cpa-version` 时，脚本与引擎按镜像标签、OCI version 和实际证据判定；无法证明的版本保持未知。需要时用它们如实声明，它们不是格式或版本门禁的覆盖开关。
-- 其他可选参数：`--source-mount`（旧 Manager 的数据挂载目标）、`--network`（外部 CPA 所在的既有 Docker 网络）、`--public-host`/`--public-origin`（见下文）。脚本不会把 Docker socket 暴露给 Web 或 Manager，也不会递归修改来源或运行时属主；Manager 保持 `10002`，只由临时受限 root worker 执行固定的目标属主修复。
+- 其他可选参数：`--source-mount`（旧 Manager 的数据挂载目标）、`--network`（外部 CPA 所在的既有 Docker 网络）、`--public-host`/`--public-origin`（见下文）、`--scratch-dir <dir>`（将大库升级期间的临时 scratch 快照目录放到另一块磁盘或挂载点；会在 `--confirm` 与停机前校验非符号链接、非已有非目录路径且不与来源、目标、状态目录或 CPA 挂载重叠，且不能与 `--rollback` 同时使用）。脚本不会把 Docker socket 暴露给 Web 或 Manager，也不会递归修改来源或运行时属主；Manager 保持 `10002`，只由临时受限 root worker 执行固定的目标属主修复。
 - 若脚本对账后需要历史决策，仍会打印 Upgrade-only UI 地址；确认必须留在浏览器逐项完成，脚本不会静默接受缺口。
 
 ### 第 3 步：在浏览器完成 CPA 与访问入口
@@ -143,7 +143,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 
 `bin/upgrade-cpamp-v2.sh` 覆盖 Docker 部署，标准 Linux Native 部署请使用上方的 `cpampctl migrate-from-v1`。仅在定制目录结构或需要手工分步控制时，才需直接调用底层 CLI 升级引擎（下列步骤自包含）：
 
-1. 停止旧 1.x Manager、待导入 CPA 及目标 Native launcher/systemd 栈。用原 1.x 绝对数据目录作为 `--legacy`，新包的绝对 `data/` 作为目标；离线执行 `preflight --target-dir ...` → `run --target ...` → `reconcile --target ...`。`--target-dir` 只属于 `preflight`；自定义备份目录在 `run/reconcile` 中用 `--bundle`，在 `rollback --prepare/--verify` 中用同一路径的 `--backup`。若宿主机 `TMPDIR` 落在 `--legacy`、`--target` 或 `--backup` 内部，可在 `preflight`、`run`、`reconcile`、`cpa-import`、`external-connect`、`verify`、`status` 与 `rollback --prepare/--verify` 上显式传入 `--scratch-dir <独立临时目录>` 覆盖 `TMPDIR`（仍会校验其不与源/目标/备份目录重叠）。
+1. 停止旧 1.x Manager、待导入 CPA 及目标 Native launcher/systemd 栈。用原 1.x 绝对数据目录作为 `--legacy`，新包的绝对 `data/` 作为目标；离线执行 `preflight --target-dir ...` → `run --target ...` → `reconcile --target ...`。`--target-dir` 只属于 `preflight`；自定义备份目录可在 `preflight`、`run` 与 `reconcile` 中通过 `--bundle` 传入（让分盘磁盘预检准确归属备份卷），并在 `rollback --prepare/--verify` 中使用同一路径的 `--backup`。若宿主机 `TMPDIR` 空间紧张或落在 `--legacy`、`--target`、`--backup` 内部，可在 `preflight`、`run`、`reconcile`、`cpa-import`、`external-connect`、`verify`、`status` 与 `rollback --prepare/--verify` 上显式传入 `--scratch-dir <独立临时目录>` 覆盖 `TMPDIR`（仍会校验其不与源/目标/备份目录重叠）。
 2. External 用宿主机私有凭证文件执行 `external-connect`，必要时同步 `store-cpa-connection`，再离线执行 `verify`。Managed 则在对账成功后启动已配置的 Native launcher/systemd 服务，保持公开业务隔离；未完成升级时 Manager 保持只读并释放锁，Runtime Supervisor 必须运行。执行 `cpa-import --legacy <旧目录> --target <新data目录> --cpa-dir <旧CPA目录> --cpa-auth-dir <旧CPA凭证目录> --cpa-version <实际CPA-v8版本> --plugins false`，并通过实际的 `CPAMP_RUNTIME_URL`、`CPAMP_RUNTIME_TOKEN_FILE` 指向运行中的 Supervisor（Native 默认 `http://127.0.0.1:18318` 与 `<包根目录>/run/runtime-token`，不是 Docker 的 `9081` 与 `/data/runtime-secret/token`）；`cpa-import` 还需 `CPA_UPSTREAM_URL` 或 `--destination-url`。随后执行 `verify --legacy ... --target ... --control-base-path '/<控制前缀>' --inference-base-path '/<推理前缀>'`（External 不传推理前缀）。
 3. `verify` 必须在 Supervisor 与 Managed CPA 运行且 Ready 时执行；`status --db-path <新data目录>/usage.sqlite --json` 确认阶段为 `complete` 后，重启 Native 服务并恢复流量，访问升级时提交的控制入口；Managed 同时按推理前缀验证模型请求。
 4. Native 回滚前停止整个目标栈（包括公开 Ingress）。`rollback --prepare` 生成的是 **Docker Compose 计划，不是 systemd 服务计划**，不要直接应用到 Native 服务。生成计划时将 `--volume` 绑定原绝对源目录，并传入真实 `--manager-addr`（默认 `127.0.0.1:18319`）。操作者独立恢复原精确 1.x 二进制、服务和原数据，核对实际二进制、数据路径与计划的独立端口，再从宿主机按计划执行 `rollback --verify ... --status-url http://127.0.0.1:18318/health --manager-addr 127.0.0.1:18319`。CLI 的健康身份和数据检查不能代替 Native 二进制/服务身份核对；不要使用容器专用的 `host.docker.internal`。
@@ -153,7 +153,8 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 | `0` | 当前步骤成功；仍须核对阶段，不等于所有步骤完成 |
 | `1` | 阻塞/拒绝/待确认：读报告，停止自动推进 |
 | `2` | 用法、环境或可重试错误：排除原因后再重试 |
-| `upgrade_source_version_unsupported` | 核对来源是否属于已证明的 v1.14.x family/profile；`--source-version` 只作如实声明，不能覆盖格式判定 |
+| `upgrade_source_version_unsupported` | 核对来源是否属于已证明的 v1.14.x family/profile；`--source-version` 只作如实声明，不能覆盖格式判定。若因源库存在非官方数据表（如第三方或自定义表/FTS 表）被拒，Upgrade UI、CLI 与 `cpampctl` 会直接列出受限脱敏后的具体表名（`unexpectedTables`），请先在备份副本核对并清理后再重试 |
+| `upgrade_disk_insufficient` | 按文件系统分盘统计的并发阶段峰值空间不足（涵盖 target、备份 `--bundle` 与临时 `--scratch-dir` / `TMPDIR`）；请清理报错文件系统上的空间，或通过 `--scratch-dir <dir>` 将临时目录分流到其他磁盘 |
 | `upgrade_cpa_version_unsupported` / `upgrade_cpa_version_required` / `external_cpa_version_unsupported` | CPA 必须为 v8 主版本（`8.0.0` 起，拒绝 9+）；Managed 源须在 1.x 栈内已是 CPA v8，External 须提供 v8 配置文档；无法从镜像/标签证明时如实传入 `--cpa-version` |
 | `upgrade_source_busy` / `upgrade_store_locked` / `upgrade_target_locked` / `upgrade_cpa_source_locked` | 真实 `flock` 锁竞争（`EAGAIN`/`EWOULDBLOCK`，或 `cpa-import` 缺少来源锁而无法证明来源已停机）：停止真实运行的源/目标 Manager 或托管 CPA，切勿删除锁文件 |
 | `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed` / `upgrade_source_unreadable` / `upgrade_source_symlinked` / `upgrade_source_lock_unavailable` | 非锁竞争的权限（`EACCES`/`EPERM`）、符号链接或硬链接校验失败、只读挂载（`EROFS`）、路径缺失或文件系统不支持锁：按诊断直接修复数据目录权限（保留 `/data` 的 `01771` 与 `0:10002`）、移除符号链接或调整挂载选项，不要误判为“Manager 仍在运行” |
@@ -161,7 +162,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 | `upgrade_cpa_import_verify_failed`（`reason=destination_refresh_token_diverged` / `verify_mismatch`） | 未结清的目标凭据在缺乏本次已确认上传到空目标文件的前提下 `refresh_token` 已分叉，或上传后回读/结构校验不一致：故障关闭且不盲目覆盖，需人工核对或重新授权受影响凭据后再重试 |
 | `upgrade_source_changed` | 源仍在变化；停止所有写入，重新评估源和备份 |
 | `upgrade_worker_unavailable` | 保留升级页面并重新读取状态；Docker 恢复用同一 `--state-dir` 重跑脚本，不要重新初始化 |
-| `source_ownership_unavailable`（`/.well-known/cpamp-bootstrap`） | 原 1.x 卷被直接挂到了 v2 的 `/data`：停止该容器、保留原卷，改用 `bin/upgrade-cpamp-v2.sh` 标准流程；不要修改原数据属主或重新初始化 |
+| `source_ownership_unavailable`（`/.well-known/cpamp-bootstrap`） | 原 1.x 卷被直接挂到了 v2 的 `/data`：停止该容器、保留原卷，改用 `bin/upgrade-cpamp-v2.sh` 标准流程；不要修改原数据属主或重新初始化。若引导页未能确认源状态，页面会显示不含响应体的 HTTP 状态或协议错误类别（如反代重定向、非 JSON 响应或网络故障）辅助排查反向代理 |
 
 ### 跨 UID 容器锁、`fs.protected_regular=2` 与属主保留 {#cross-uid-lock-and-ownership}
 
@@ -179,11 +180,13 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 - **未结算分叉令牌故障关闭（禁止盲目覆盖）**：若重试前存在尚未写入检查点却已经发生 `refresh_token` 分叉的目标文件，会以 `upgrade_cpa_import_verify_failed`（`reason=destination_refresh_token_diverged`）故障关闭；若上传回读或字段校验不一致，则报 `upgrade_cpa_import_verify_failed`（`reason=verify_mismatch`）；若目标同名文件属于不同账号，则报 `upgrade_cpa_import_credential_conflict`（`reason=identity_conflict`）。以上情况均不会静默覆盖目标凭据，须先人工核查或重新授权对应账号后再继续。
 - **Beta.1 / Beta.2（`v2.0.0-beta.1` / `beta.2`）升级失败恢复指引**：早期 `v2.0.0-beta.1` / `beta.2`（随附 CPA `v8.0.55`）尚未引入按项 `AdoptionSummary` 检查点。如果曾在 Beta.1 / Beta.2 中于托管 `cpa-import` 阶段在目的端已轮换部分 OAuth `refresh_token` 后中途失败，**切勿**直接强行覆盖目标凭据文件或手工修改迁移状态：应保持未动过的 1.x 原数据不变，先执行显式回滚（Docker 使用 `bin/upgrade-cpamp-v2.sh --state-dir <state-dir> --rollback`，Linux Native 使用 `sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback`，CLI 引擎则执行 `rollback --prepare` 与 `rollback --verify`），再使用修复后的 `v2.0.0-beta.3+` 重新创建干净目标完成升级。对于采取一次性单次使用轮换语义的上游 OAuth 提供商，若原 1.x `refresh_token` 已在中止的 Beta.1/Beta.2 尝试中被上游消费失效，割接进入 v2 后只需在管理界面对受影响账号完成一次重新授权即可。
 
-### 大库升级快照预算与状态复用（最高 20 秒） {#large-db-snapshot-budget}
+### 大库升级磁盘峰值、分盘预检与快照预算 {#large-db-snapshot-budget}
 
-针对数百 MB 级别的 `usage.sqlite`（包括尚未 checkpoint 的 `-wal` 侧文件以及无 SHA-NI 硬件加速的 CPU），升级组件对源库核验读取（凭据认证、启动已准备目标探测、对账状态读取与保留目标状态轮询）采用按文件大小线性缩放的快照预算（按 `32 MiB/s` 估算，最高放宽至 **`20s`**），并与升级向导前端 **`25s`** 轮询/认证超时阈值对齐，避免大库误报超时。
+针对数百 MB 至多 GB 级别的 `usage.sqlite`（包括尚未 checkpoint 的 `-wal` 侧文件以及无 SHA-NI 硬件加速的 CPU），v2 升级链路在磁盘峰值与读取预算两方面做了对齐优化：
 
-并发到达的升级状态轮询会自动合并（coalesce），且当 `usage.sqlite`、`-wal`、`-shm` 与 `-journal` 文件的系统身份（`dev`、`ino`、`size`、`mtime`、`ctime`）未发生任何变化时复用已验证通过的凭据与状态快照；一旦任意文件身份发生变更或出现读取错误，立即故障关闭并重新生成完整核验快照。
+- **更低的并发拷贝峰值与无拷贝只读打开**：`maintenancebundle` 复用私有临时库做生产打开校验，并在物化目标目录前先完成校验与清理（全程零硬链接、`nlink == 1`）；对于已停机且无未合并 `-wal`/`-journal` 的单链接数据库，升级引擎在共享锁或互斥锁围栏保护下直接以 `mode=ro&immutable=1` 只读打开并核验关闭期 `ChangeStamp`（存在非空 WAL/journal 或无法持锁时自动回退至私有 scratch 副本）。单盘升级一个不含活跃 WAL 的 `S` 大小数据库时，峰值额外空间需求约为 **`2.2×S`**（备份 `1×S` + 目标 `1×S` + `0.2×S` 冗余；含未合并 WAL 时最高约 `3.2×S`），相比早期版本的 `4×S+` 显著降低。
+- **按文件系统分盘的并发阶段峰值预检与 `--scratch-dir` 分流**：`upgrade preflight` 按底层文件系统（含 Linux `overlay2` 保守合并）分别核算 `target`、`--bundle` 与 `--scratch-dir`（或 `TMPDIR`）在各并发阶段的峰值占用，而不是套用单一固定倍数。若主盘空间紧凑，`bin/upgrade-cpamp-v2.sh` 与 `cpampctl migrate-from-v1` 均支持在干跑与正式迁移时传入 `--scratch-dir <独立目录>` 将临时工作区放到另一块磁盘。
+- **按大小缩放的快照预算与状态复用（最高 20 秒）**：源库核验读取（凭据认证、启动已准备目标探测、对账状态读取与保留目标状态轮询）按文件大小线性缩放预算（`32 MiB/s`，最高放宽至 **`20s`**），与前端 **`25s`** 轮询/认证超时阈值对齐；并发轮询自动合并（coalesce），且当 `usage.sqlite`、`-wal`、`-shm` 与 `-journal` 文件的系统身份（`dev`、`ino`、`size`、`mtime`、`ctime`）未变化时复用已验证状态，任意变更或读错即故障关闭并重新核验。
 
 ## 既有 v2 实例升级：签名槽位自更新、手动换版与 CPA 基线
 

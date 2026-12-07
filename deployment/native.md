@@ -59,7 +59,7 @@ sudo systemctl status cpamp.service
 
 - **必须具备 root 权限**：`--confirm` 与 `--rollback` 必须通过 `sudo` 以 root 权限运行，dry-run 同样建议使用 `sudo` 以只读检查 1.x unit、环境文件、数据与 CPA 目录。
 - **`ProtectHome=true` 路径限制**：由于 `cpamp.service` 启用了 `ProtectHome=true`（隐藏 `/home`、`/root` 与 `/run/user`），1.x 数据目录（`--from-data-dir` 或自动探测值）、可选 1.x CPA 目录（`--from-cpa-dir` 或 `<from-home>/cpa`）、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均**不得**位于 `/home`、`/root` 或 `/run/user` 下；命中任一路径时，命令会在停止 1.x 服务之前直接拒绝。
-- **非重叠空目标与禁止符号链接**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空目录且不与 1.x 目录或 `--state-dir` 重叠；源、目标、CPA 目录及其祖先路径上的符号链接均会被拒绝。
+- **非重叠空目标与禁止符号链接**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空目录且不与 1.x 目录或 `--state-dir` 重叠；如传入 `--scratch-dir <dir>`，同样会在停止 1.x 前校验其非符号链接、非已有非目录文件，且不与 1.x 目录、目标目录、备份/运行目录、`--state-dir` 或 `--from-cpa-dir` 重叠。源、目标、CPA 目录及其祖先路径上的符号链接均会被拒绝。
 - **CPA v8 前提**：若原 1.x 部署包含托管 CPA，停机导入前必须已在 1.x 栈内升级到 **CPA v8**（`>= v8.0.55`，推荐 `v8.1.12`）；如该 CPA 目录不在 `<from-home>/cpa`，需通过 `--from-cpa-dir <v1-cpa-dir>` 显式指定。
 
 **第 1 步：解压、只读 dry-run 预览与 `--confirm` 执行**
@@ -86,7 +86,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 \
   --confirm
 ```
 
-- 其他常用选项：`--source-version <v1.14.x>`（默认 `v1.14.10`）、`--state-dir <dir>`（默认 `/var/lib/cpamp-v2-upgrade`）、`--service-name <unit>`（默认 `cpamp.service`）。
+- 其他常用选项：`--source-version <v1.14.x>`（默认 `v1.14.10`）、`--state-dir <dir>`（默认 `/var/lib/cpamp-v2-upgrade`）、`--service-name <unit>`（默认 `cpamp.service`）、`--scratch-dir <dir>`（可选，针对多 GB `usage.sqlite` 将临时 scratch 放到独立磁盘/文件系统）。
 - `--confirm` 会停止 1.x 服务，依次执行 `upgrade preflight` → `upgrade run` → `upgrade reconcile`，**字节级只读保留原 1.x 数据不改写**，在 `--state-dir` 写入 `0600` 迁移清单，在 `<home>/cpamp.env`（`0600`）写入 `CPAMP_UPGRADE_*`（含可选 `CPAMP_PUBLIC_ORIGIN`），随后安装并启动启用了 `upgrade-worker` 的 `cpamp.service`。**切勿**在迁移后的目录执行 `cpamp initialize`。
 
 **第 2 步：打开 Upgrade UI 完成激活（`SIGUSR1` 同 PID 原地换代）**
