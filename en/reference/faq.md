@@ -173,6 +173,10 @@ curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
 
 The CPA Management Key is not accepted for CPAMP Manager Server-only APIs.
 
+### Web console requests fail behind Cloudflare Access or an authenticating reverse proxy (v2 Beta)
+
+When v2 sits behind Cloudflare Access or a similar same-origin authenticating reverse proxy, Full Web fetch requests default (`false`) to `credentials: 'omit'` and may fail with `redirect: 'error'` because edge session cookies are omitted. Set `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` (or `"edgeAuthSameOriginCookies": true` in `config.json`), restart CPAMP, and **reload the browser page** so the frontend picks up the server-injected `<meta>` tag. Even when enabled, only exact same-origin requests attach edge cookies, explicit CPAMP Admin Key Bearer authentication stays mandatory, and both Manager and Ingress strip `Cookie` before forwarding upstream to CPA. See [Authenticating reverse proxies and same-origin cookies](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies).
+
 ## Request monitoring
 
 ### I changed CPA Panel repository, but monitoring is empty
@@ -382,6 +386,12 @@ After a successful one-click import, the CPA Management Key is stored in the enc
 ### Does CPAMP upload data?
 
 No telemetry is uploaded. CPAMP does not include analytics SDKs and does not require a cloud account. By default it connects only to the CPA Gateway you configure; optional features such as model price sync, OAuth, and provider checks call external services only when you explicitly configure or trigger them.
+
+### What if a v2 upgrade reports lock permission errors or `upgrade_cpa_import_verify_failed`?
+
+- **Separate real lock contention from permission/symlink errors**: only `upgrade_store_locked`, `upgrade_target_locked`, `upgrade_source_busy`, and `upgrade_cpa_source_locked` indicate genuine `flock` contention (stop the live source/target Manager or managed CPA); `upgrade_store_permission_denied`, `upgrade_store_lock_invalid`, and `upgrade_store_lock_failed` (plus source equivalents `upgrade_source_unreadable`, `upgrade_source_symlinked`, and `upgrade_source_lock_unavailable`) indicate permission, symlink, or read-only mount errors—never delete lock files or strip `01771` (`0:10002`) off `/data`.
+- **`cpa-import` lineage verification and Beta.1/Beta.2 recovery**: current v2 (aligned to CPA `v8.1.12`) checkpoints settled items in `AdoptionSummary` so retries skip already-settled credentials; if `upgrade_cpa_import_verify_failed` (`destination_refresh_token_diverged` / `verify_mismatch`) or `upgrade_cpa_import_credential_conflict` (`identity_conflict`) triggers, import fails closed without blind overwrite until you inspect or re-authorize the credential. If an earlier `v2.0.0-beta.1` / `beta.2` upgrade failed mid-import after rotating destination OAuth refresh tokens, run the explicit rollback (`bin/upgrade-cpamp-v2.sh --state-dir <state-dir> --rollback` or `cpampctl migrate-from-v1 --rollback`) to keep 1.x untouched and retry from a clean target on the fixed release; see [Cross-UID lock compatibility and lineage verification](../operations/update.md#cross-uid-lock-and-ownership).
+- **Large-database snapshot budgets**: source verification budgets for multi-hundred-MB `usage.sqlite` stores scale at `32 MiB/s` up to `20s` (aligned with `25s` frontend polling timeouts) and reuse verified snapshots while DB/WAL/SHM/journal identities remain unchanged; see [Large SQLite database upgrade snapshot budgets](../operations/update.md#large-db-snapshot-budget).
 
 ## Panel and releases
 

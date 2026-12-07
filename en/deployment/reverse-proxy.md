@@ -206,6 +206,30 @@ Key boundaries:
 - **Path rules and allowlists**: CPAMP Ingress itself validates `<control-prefix>`, `<inference-prefix>`, `/.well-known/cpamp-bootstrap` during initial claim, `/health`, and `/v0/resource/plugins/`, and rejects unprefixed `/v1/*`, `/management.html`, and `/v8/management/*`. Any proxy-level allowlist must forward those complete prefixes and bootstrap/health paths without stripping prefixes.
 - **External mode boundary**: in External mode, CPAMP does not allocate an `<inference-prefix>` or proxy model traffic through `18317`. This proxy block only fronts the CPAMP control plane; model clients connect directly to the External CPA's own domain and reverse proxy (do not add an unprefixed `/v1/*` route or `:8317` fallback to the CPAMP vhost, and keep `/v8/management/*` blocked from public access on any External CPA proxy).
 
+### Authenticating reverse proxies (Cloudflare Access) and same-origin cookies {#edge-auth-same-origin-cookies}
+
+If CPAMP v2 runs behind Cloudflare Access or another same-origin authenticating reverse proxy, explicitly opt in to same-origin cookie forwarding so browser requests back to the CPAMP origin (including `/api/v2/*`) carry the proxy's session cookie (such as `CF_Authorization`). Leave this disabled when no authenticating edge proxy fronts CPAMP:
+
+```dotenv
+CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true
+```
+
+You can alternatively set the matching field in `config.json` (when `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES` is set in the environment, it takes precedence and also covers pre-setup Bootstrap and Upgrade UI paths):
+
+```json
+{
+  "edgeAuthSameOriginCookies": true
+}
+```
+
+Security boundaries and reload requirements:
+
+- **Disabled by default (`false`)**: by default, Full Web fetch paths use `credentials: 'omit'`, so browser cookies are never sent unless explicitly enabled.
+- **Exact same-origin only**: when enabled, only **exact same-origin** requests switch to `credentials: 'same-origin'` to attach edge session cookies; cross-origin requests still stay `credentials: 'omit'`.
+- **`redirect: 'error'` and mandatory CPAMP auth**: Full Web `fetch` calls enforce `redirect: 'error'`, so an expired edge session attempting an IdP redirect fails explicitly rather than following a cross-origin redirect silently (refresh the page to re-authenticate at the proxy). Edge cookies **never** grant CPAMP authentication or act as a session fallback—explicit CPAMP Bearer/Admin-Key authentication (or upgrade credentials) remains mandatory.
+- **Both Manager and Ingress strip `Cookie` upstream to CPA**: both Manager (management and `/models` proxy paths) and Ingress (Gateway inference forwarding to CPA, stripping both `Cookie` and `Cookie2`) strip cookie headers before forwarding upstream to Managed or External CPA so edge session cookies never leak to CPA.
+- **Page reload required after toggling**: CPAMP signals this mode by injecting `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">` into served HTML. Whenever you toggle the setting and restart CPAMP, **reload the browser page** so the frontend picks up the updated `<meta>` tag.
+
 Full **1.x Stable** `nginx.conf` split example:
 
 Add this to the `http {}` block in `nginx.conf`:
@@ -576,3 +600,11 @@ location ^~ /usage-service/ { proxy_pass http://cpamp; }
 If the CPAMP panel later shows 401 / 404 on configuration, logs, or Credential Management, add precise routing rules based on the actual failing path.
 
 Avoid sending every uncertain path to CPAMP by default, because it may interfere with native CPA routes or future CPA endpoints.
+
+### Requests fail with redirect errors behind Cloudflare Access or an authenticating proxy (v2 Beta)
+
+If CPAMP v2 sits behind Cloudflare Access or a similar same-origin authenticating reverse proxy and Full Web requests fail due to missing edge cookies or `redirect: 'error'`:
+
+1. Set `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` in the container environment or `/opt/cpamp/cpamp.env` (or `"edgeAuthSameOriginCookies": true` in `config.json`; default is `false`).
+2. Restart CPAMP and **reload the browser page** so the frontend receives the server-injected `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">` tag (if the proxy session expired, reloading lets the proxy complete sign-in first).
+3. Explicit CPAMP Admin Key Bearer authentication remains mandatory after the proxy forwards traffic; see [Authenticating reverse proxies and same-origin cookies](#edge-auth-same-origin-cookies) for full boundaries.

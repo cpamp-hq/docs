@@ -38,7 +38,7 @@
 - 严禁使用 `:latest`、`:beta`、`:beta-full`、`:full`、`:slim` 或带前导 `v` 的镜像标签（如 `seakee/cpamp:v2.0.0-beta.1`）。
 - 严禁向 `docker-compose.v2-embedded.yml` 传递 `CPAMP_IMAGE` 来切换镜像（该文件直接固定 `full` 镜像，不会插值 `CPAMP_IMAGE`）。
 - 严禁在首次运行 `upgrade-cpamp-v2.sh` 或 `cpampctl migrate-from-v1` 时传入 `--confirm`，也严禁在 Linux Native 中运行 `cpampctl start/stop/restart` 绕过 `systemd`。
-- 严禁把 1.x 数据卷直接挂载到 v2 容器 `/data`，严禁手工对 1.x 数据执行 `chown`、删除锁文件或直接编辑 SQLite。
+- 严禁把 1.x 数据卷直接挂载到 v2 容器 `/data`，严禁手工对 1.x 数据执行 `chown`、删除锁文件、改掉 `/data` 的 `01771`（`0:10002`）权限、直接编辑 SQLite，或在遇到 `upgrade_cpa_import_verify_failed` / `upgrade_cpa_import_credential_conflict` 时盲目覆盖目标凭据（仅在 `upgrade_store_locked` / `upgrade_source_busy` 等真实占锁时停机，权限/符号链接报错 `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed` 须直接报告诊断）。
 - 严禁使用无头浏览器或脚本代替人工填写向导、确认历史差异或伪造浏览器激活完成。
 - 严禁盲目传入 `--confirm-v2-removed`（仅限人工核实交接后的 Compose 容器已手动移除且无其他容器占用目录）。
 - 严禁在日志、终端回显或回复中泄露 `data.key`、Admin Key、CPA Management Key、Client Key，或持久化保存 `#handoff=...` 片段。
@@ -63,6 +63,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 - 现有 CPAMP / CPA 容器、版本与端口 `18317` 占用情况
 - 若拟使用宿主目录：目标路径文件系统类型（必须为 `ext4`、`xfs`、`btrfs` 或 `zfs`）
 - 待用户确认项：选择方案（A / B / C / D）、镜像变体（`full` / `slim`）、`CPAMP_PUBLIC_ORIGIN`，以及（方案 C 必填）离线备份确认
+- 如用户明确说明部署在 Cloudflare Access 等同源前置认证反代之后：确认将 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` 写入服务环境（默认 `false`），重启后提醒用户在浏览器刷新加载页面以获取 `<meta>` 标签（CPAMP Bearer/Admin Key 鉴权与向上游 CPA 剥离 `Cookie` 均保持强制开启）。
 
 ## 5. 路径决策树
 
@@ -259,6 +260,7 @@ bash upgrade-cpamp-v2.sh \
 - 仅在人工核实交接后的 Compose 容器已被彻底移除且无其他容器占用目录后，才允许追加 `--confirm-v2-removed`。
 - 回滚只停止 v2 目标并重启升级前实际运行中的 1.x 容器；v2 数据与备份会被保留用于排查，**不会**将升级后写入 v2 的新数据反向同步回 1.x。
 - **1.x Native 回滚（方案 D）**：仅在门禁 G5 授权后运行 `sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback`，停止并禁用 `cpamp.service`、恢复原 1.x 服务且不改动原 1.x 数据。
+- **Beta.1 / Beta.2 失败升级与大库快照**：早期 `v2.0.0-beta.1` / `beta.2` 升级在托管 `cpa-import` 轮换 OAuth `refresh_token` 后若曾失败，必须通过上述显式回滚保留 1.x 原数据并改用 `v2.0.0-beta.3+` 从干净目标重试（`v2.0.0-beta.3+` 已启用按项 `AdoptionSummary` 检查点并对齐 CPA `v8.1.12`，大库核验快照预算最高缩放至 `20s` 且在 DB/WAL/SHM 身份不变时复用）。
 
 ## 10. 官方参考链接
 

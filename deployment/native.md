@@ -40,7 +40,7 @@ sudoedit /opt/cpamp/cpamp.env
 CPAMP_PUBLIC_ORIGIN=https://cpamp.example.com
 ```
 
-优先使用 HTTPS，确保反向代理与证书已正确配置，并将示例替换成实际可达域名。明文 HTTP 仅用于可信本地/隔离测试网络，不用于经非可信网络传递 Handoff、Admin Key 或 Client Key。修改环境文件后通过重启服务生效（首次也可用 restart 启动）：
+优先使用 HTTPS，确保反向代理与证书已正确配置，并将示例替换成实际可达域名。明文 HTTP 仅用于可信本地/隔离测试网络，不用于经非可信网络传递 Handoff、Admin Key 或 Client Key。若域名处于 Cloudflare Access 等同源前置认证反代之后，同时在 `/opt/cpamp/cpamp.env` 加入 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（或在 `config.json` 中设置 `"edgeAuthSameOriginCookies": true`，默认 `false`），并在重启服务后刷新浏览器页面（具体安全边界见[前置认证反代与同源 Cookie 透传](./reverse-proxy.md#edge-auth-same-origin-cookies)）。修改环境文件后通过重启服务生效（首次也可用 restart 启动）：
 
 ```bash
 sudo systemctl restart cpamp.service

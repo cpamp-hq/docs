@@ -31,6 +31,8 @@ Use `CPAMP_CONFIG`, `CPAMP_ADMIN_KEY` / `CPAMP_ADMIN_KEY_FILE`, `CPAMP_DATA_KEY`
 
 The native systemd service reads its deployment environment from `/opt/cpamp/cpamp.env`. In Docker bind mode, `CPAMP_DATA_DIR` is the **Compose host path**, not the container data path, which remains `/data`. See [Host bind storage](../deployment/host-bind-storage.md).
 
+If CPAMP v2 runs behind Cloudflare Access or another same-origin authenticating reverse proxy, set `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` (or `"edgeAuthSameOriginCookies": true` in `config.json`; the env var takes precedence and defaults to `false`), restart the service, and **reload the browser page** to pick up the server-injected `<meta>` tag. When enabled, only exact same-origin requests attach edge session cookies (default is `credentials: 'omit'`), `redirect: 'error'` and mandatory CPAMP Bearer/Admin-Key authentication stay enforced, and both Manager and Ingress strip `Cookie` before forwarding upstream to CPA; see [Authenticating reverse proxies and same-origin cookies](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies).
+
 ## Admin Key (1.x Stable startup env vars)
 
 The `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` startup variables and one-time log-generated key flow below apply to **1.x Stable**; **v2 Beta** uses the host `cpamp initialize` Handoff URL to set the Admin Key in the browser wizard (see [v2 Docker deployment](../deployment/docker.md)).

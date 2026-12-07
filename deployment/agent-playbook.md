@@ -61,7 +61,7 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 | 镜像标签规范 | 使用 `:latest`、浮动别名或带前导 `v` 的标签（如 `:v2.0.0-beta.1`） | OCI 镜像标签不带前导 `v`：使用 `seakee/cpamp:2.0.0-beta.1-full` 或 `seakee/cpamp:2.0.0-beta.1`（Beta 不发布 `:latest`） |
 | Embedded Compose 不读 `CPAMP_IMAGE` | 试图靠传入 `CPAMP_IMAGE` 让 `docker-compose.v2-embedded.yml` 切换为 `slim` | `docker-compose.v2-embedded.yml` 直接固定了 `full` 镜像；需要 `slim` 时改用 `docker run`、显式修改 `docker-compose.yml` 中的 `image:` 或采用方案 B |
 | 浏览器交接必须人工完成 | 使用无头浏览器自动填写向导、自行确认历史差异或伪造激活完成 | 在 `cpamp initialize` 或升级脚本第 1 步后暂停，将 `/.well-known/cpamp-bootstrap/ui` 地址交给人工在浏览器完成 |
-| 禁止直接改库或改属主 | 手工编辑 SQLite、删除锁文件、对 1.x 数据执行 `chown` 或将 1.x 卷直接挂到 `/data` | 所有写入与属主交由官方脚本与 v2 进程完成；误挂 1.x 卷时仅停止容器并保持原数据不变 |
+| 禁止直接改库或改属主 | 手工编辑 SQLite、删除锁文件、破坏 `/data` 的 `01771`（`0:10002`）权限、对 1.x 数据执行 `chown`、盲目覆盖 `upgrade_cpa_import_verify_failed` 分叉凭据，或将 1.x 卷直接挂到 `/data` | 所有写入与属主交由官方脚本与 v2 进程完成（root 变更类升级 CLI 退出时自动恢复 `10002:10002`）；区分真实占锁（`upgrade_store_locked`）与权限/符号链接错误（`upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed`）；Beta.1/Beta.2 升级失败按显式回滚恢复，误挂 1.x 卷时仅停止容器并保持原数据不变 |
 | 禁止盲传 `--confirm-v2-removed` | 回滚失败时直接加上 `--confirm-v2-removed` 强行重试 | 仅在人工核实交接后的 Compose 容器已被彻底删除且无其他容器占用目录后，才允许使用该参数 |
 | 禁止泄露或打印密钥 | 在命令输出、工单回复、截图或日志中打印 `data.key`、Admin Key、CPA Management Key、Client Key 或长期留存 `#handoff=` 片段 | 全程屏蔽敏感凭证；仅向用户私密转交一次性认领链接，验收查询只使用不输出密钥的 `cpamp access show` |
 
@@ -89,7 +89,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 汇报完上述结果后，Agent 必须向用户确认以下信息，收到明确答复前不得进入执行阶段：
 
 - **操作类型与路径**：全新部署（方案 A / B / D）还是 1.x 升级（Docker 方案 C / Linux Native 方案 D），以及镜像变体（推荐 `full`，仅使用外部 CPA 时可选 `slim`）。
-- **公开访问 Origin（`CPAMP_PUBLIC_ORIGIN`）**：公网或跨网访问必须确认真实 HTTPS 域名（已配好 TLS 反向代理），明文 HTTP 仅限可信本地或隔离测试网。
+- **公开访问 Origin（`CPAMP_PUBLIC_ORIGIN`）**：公网或跨网访问必须确认真实 HTTPS 域名（已配好 TLS 反向代理），明文 HTTP 仅限可信本地或隔离测试网。若用户确认前端处于 Cloudflare Access 等同源前置认证反代之后，需同步确认设置 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（默认 `false`），并在重启后提醒用户刷新浏览器页面（详情见[前置认证反代与同源 Cookie 透传](./reverse-proxy.md#edge-auth-same-origin-cookies)）。
 - **1.x 升级额外前置确认**（方案 C 或 1.x Native 方案 D）：确认 1.x 已在受支持的 `v1.14.x`（推荐 `v1.14.10`）、托管 CPA 为 `v8`（`>= v8.0.55`），并且人工已完成离线备份（`data.key`、`usage.sqlite` 及 `-wal`/`-shm`、`usage-archives/`）。
 
 ## 执行路径（按场景选择）

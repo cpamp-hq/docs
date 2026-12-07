@@ -173,6 +173,10 @@ curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
 
 CPA Management Key 不能用于 CPAMP Manager Server-only API。
 
+### 部署在 Cloudflare Access 等前置认证反代后无法加载接口（v2 Beta）
+
+若 v2 部署在 Cloudflare Access 或类似同源前置认证反代后面，默认（`false`）情况下 Full Web 请求会以 `credentials: 'omit'` 发出，导致无法附带前置会话 Cookie 并可能触发 `redirect: 'error'` 报错。此时请在环境变量设置 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（或在 `config.json` 中设置 `"edgeAuthSameOriginCookies": true`），重启 CPAMP 后**刷新浏览器页面**读取服务端注入的 `<meta>` 标签。开启后仍仅对精确同源请求附带 Cookie，且仍强制要求 CPAMP Admin Key（Bearer）认证；Manager 与 Ingress 都会在转发上游 CPA 前剥离 `Cookie`。详情见[前置认证反代与同源 Cookie 透传](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies)。
+
 ## 请求监控
 
 ### 只改了 CPA Panel Repository，为什么监控为空？
@@ -382,6 +386,12 @@ data.key
 ### CPAMP 会上传数据吗？
 
 不会回传遥测。CPAMP 不包含分析 SDK，也不需要云账号。默认只连接你配置的 CPA 网关；模型价格同步、OAuth、提供商检查等可选功能只会在你明确配置或触发时访问对应外部服务。
+
+### v2 升级提示权限/锁错误或 `upgrade_cpa_import_verify_failed` 怎么办？
+
+- **区分真实锁竞争与权限/符号链接错误**：仅 `upgrade_store_locked`、`upgrade_target_locked`、`upgrade_source_busy`、`upgrade_cpa_source_locked` 代表真实 `flock` 占锁（需停止源/目标 Manager 或托管 CPA）；`upgrade_store_permission_denied`、`upgrade_store_lock_invalid`、`upgrade_store_lock_failed`（以及来源侧 `upgrade_source_unreadable` / `upgrade_source_symlinked` / `upgrade_source_lock_unavailable`）代表权限、符号链接或只读挂载问题，切勿删除锁文件或破坏 `/data` 的 `01771`（`0:10002`）权限。
+- **`cpa-import` 血统校验与 Beta.1/Beta.2 恢复**：当前 v2（对齐 CPA `v8.1.12`）通过按项 `AdoptionSummary` 检查点在重试时跳过已结算凭据；若出现 `upgrade_cpa_import_verify_failed`（`destination_refresh_token_diverged` / `verify_mismatch`）或 `upgrade_cpa_import_credential_conflict`（`identity_conflict`），系统会故障关闭且不会盲目覆盖，需先核查或重新授权受影响凭据。如果此前在 `v2.0.0-beta.1` / `beta.2` 升级中曾在轮换 OAuth `refresh_token` 后失败，请使用显式回滚（如 `bin/upgrade-cpamp-v2.sh --state-dir <state-dir> --rollback` 或 `cpampctl migrate-from-v1 --rollback`）保留原 1.x 数据并从修复版本干净重建目标，见[跨 UID 锁、血统校验与大库快照预算](../operations/update.md#cross-uid-lock-and-ownership)。
+- **大库快照预算**：数百 MB `usage.sqlite` 的升级核验快照按 `32 MiB/s` 最高缩放至 `20s`（对齐前端 `25s` 轮询超时），并在数据库与 `-wal`/`-shm`/`-journal` 身份不变时复用已核验快照，见[大库升级快照预算](../operations/update.md#large-db-snapshot-budget)。
 
 ## 面板与版本
 

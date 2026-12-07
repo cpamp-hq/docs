@@ -31,6 +31,8 @@ Docker 默认路径：
 
 原生 systemd 服务从 `/opt/cpamp/cpamp.env` 读取部署环境。Docker 宿主目录模式中的 `CPAMP_DATA_DIR` 是 **Compose 宿主路径**，容器内数据路径仍为 `/data`。见[宿主目录部署](../deployment/host-bind-storage.md)。
 
+如果 CPAMP v2 前置了 Cloudflare Access 等同源认证反代，可设置 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（或在 `config.json` 中设置 `"edgeAuthSameOriginCookies": true`，环境变量优先级更高；默认 `false`），重启后**刷新浏览器页面**使服务端注入的 `<meta>` 标签生效。该开关仅在精确同源请求附带前置会话 Cookie（默认 `credentials: 'omit'`），仍强制保留 `redirect: 'error'` 与 CPAMP Bearer/Admin Key 鉴权，且 Manager 与 Ingress 在转发上游 CPA 前均会剥离 `Cookie`；详情见[前置认证反代与同源 Cookie 透传](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies)。
+
 ## 管理员密钥（1.x Stable 启动环境变量）
 
 以下 `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` 及首次启动在日志生成随机密钥的行为属于 **1.x Stable** 兼容方式；**v2 Beta** 请使用宿主机命令 `cpamp initialize` 获取 Handoff 链接，并在浏览器向导中设置管理员密钥（见[v2 Docker 部署](../deployment/docker.md)）。

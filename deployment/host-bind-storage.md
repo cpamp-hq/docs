@@ -13,7 +13,7 @@ Docker 命名卷仍是默认方案：`docker-compose.yml` 将 `cpamp-data` 挂�
 
 请使用 Linux 本地 POSIX 文件系统，例如 ext4、XFS、Btrfs 或 ZFS。不要使用 NFS/SMB、NTFS/FAT/exFAT 或 9P。macOS Docker Desktop 请用 Docker 命名卷或 Linux 虚拟机内部的本地存储，不要使用 macOS 共享目录：VirtioFS 共享目录可能无法通过锁检查。通过预检只能证明同一内核上的锁互斥，不能证明网络文件系统跨客户端加锁或 SQLite WAL 的安全性。SELinux 强制模式下，请在检查前为专用目录设置允许容器写入的标签。不要提前创建运行时子目录，也不要靠放宽属主或权限来通过检查。
 
-`cpamp-launcher storage-check` 会拒绝无法在不跟随符号链接的情况下打开的目录；若文件系统无法保留数字 UID/GID 和精确权限（包括 `/data` 的 `0:10002` 和带 sticky bit 的 `01771`）、无法原子重命名文件或无法保证本地 advisory `flock` 互斥，也会拒绝通过。准备和迁移脚本会用目标镜像启动一次性容器执行该探测。请根据诊断修复文件系统或改用命名卷，预检失败时不要启动服务。
+`cpamp-launcher storage-check` 会拒绝无法在不跟随符号链接的情况下打开的目录；若文件系统无法保留数字 UID/GID 和精确权限（包括 `/data` 的 `0:10002` 和带 sticky bit 的 `01771`）、无法原子重命名文件或无法保证本地 advisory `flock` 互斥，也会拒绝通过。`/data` 采用 `0:10002` 与 sticky + 同组可写权限 `01771`，配合锁与 SQLite VFS 对既有文件剥离 `O_CREAT` 打开，以及 root 运行的变更类 `cpamp upgrade` 子命令退出时自动将新建/更新文件恢复为 `10002:10002` 属主，从而兼容 Linux `fs.protected_regular=2` 跨 UID 访问。切勿手工把 `/data` 的 `01771` 改掉、把数据文件 `chown` 给 `root` 或删掉锁文件；遇到 `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed` 时应直接排查宿主机目录权限与挂载边界（参见[跨 UID 容器锁与属主说明](../operations/update.md#cross-uid-lock-and-ownership)）。准备和迁移脚本会用目标镜像启动一次性容器执行该探测。请根据诊断修复文件系统或改用命名卷，预检失败时不要启动服务。
 
 `CPAMP_STORAGE_ID` 用于锁定预期挂载目录：设置后，启动器会在修改目录之前与 `/data/.cpamp-storage-id` 核对。辅助脚本会初始化或验证此标记。请将标记与目录一起保留，并保存与之匹配的环境文件；为兼容旧部署，未设置或设为空时会跳过身份核验。
 

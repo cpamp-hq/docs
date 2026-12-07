@@ -155,10 +155,35 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 | `2` | 用法、环境或可重试错误：排除原因后再重试 |
 | `upgrade_source_version_unsupported` | 核对来源是否属于已证明的 v1.14.x family/profile；`--source-version` 只作如实声明，不能覆盖格式判定 |
 | `upgrade_cpa_version_unsupported` / `upgrade_cpa_version_required` / `external_cpa_version_unsupported` | CPA 必须为 v8 主版本（`8.0.0` 起，拒绝 9+）；Managed 源须在 1.x 栈内已是 CPA v8，External 须提供 v8 配置文档；无法从镜像/标签证明时如实传入 `--cpa-version` |
-| `upgrade_source_busy` / `upgrade_store_locked` | 停止真实源/目标 Manager，不能移除锁文件规避 |
+| `upgrade_source_busy` / `upgrade_store_locked` / `upgrade_target_locked` / `upgrade_cpa_source_locked` | 真实 `flock` 锁竞争（`EAGAIN`/`EWOULDBLOCK`，或 `cpa-import` 缺少来源锁而无法证明来源已停机）：停止真实运行的源/目标 Manager 或托管 CPA，切勿删除锁文件 |
+| `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed` / `upgrade_source_unreadable` / `upgrade_source_symlinked` / `upgrade_source_lock_unavailable` | 非锁竞争的权限（`EACCES`/`EPERM`）、符号链接或硬链接校验失败、只读挂载（`EROFS`）、路径缺失或文件系统不支持锁：按诊断直接修复数据目录权限（保留 `/data` 的 `01771` 与 `0:10002`）、移除符号链接或调整挂载选项，不要误判为“Manager 仍在运行” |
+| `upgrade_cpa_import_credential_conflict`（`reason=identity_conflict`） | 目标 CPA 同一文件名下已存在其他账号的凭据：故障关闭且不覆盖，人工核对并解决目标冲突凭据后再重试 |
+| `upgrade_cpa_import_verify_failed`（`reason=destination_refresh_token_diverged` / `verify_mismatch`） | 未结清的目标凭据在缺乏本次已确认上传到空目标文件的前提下 `refresh_token` 已分叉，或上传后回读/结构校验不一致：故障关闭且不盲目覆盖，需人工核对或重新授权受影响凭据后再重试 |
 | `upgrade_source_changed` | 源仍在变化；停止所有写入，重新评估源和备份 |
 | `upgrade_worker_unavailable` | 保留升级页面并重新读取状态；Docker 恢复用同一 `--state-dir` 重跑脚本，不要重新初始化 |
 | `source_ownership_unavailable`（`/.well-known/cpamp-bootstrap`） | 原 1.x 卷被直接挂到了 v2 的 `/data`：停止该容器、保留原卷，改用 `bin/upgrade-cpamp-v2.sh` 标准流程；不要修改原数据属主或重新初始化 |
+
+### 跨 UID 容器锁、`fs.protected_regular=2` 与属主保留 {#cross-uid-lock-and-ownership}
+
+v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限 **`01771`**，使非 root 的 Manager（`10002:10002`）与在升级/维护期间以 `root` 运行的 `cpamp-launcher`、`upgrade-worker` 及 CLI 工具安全共享数据目录。在启用了内核参数 `fs.protected_regular=2` 的 Linux 宿主机（如现代 Ubuntu/Debian）上，向 sticky 同组可写目录中另一 UID 拥有的现有常规文件传入 `O_CREAT` 会被内核直接以 `EACCES` 拒绝（即使调用方为 `root`）。为此，当前 v2 运行时与升级 CLI 具备以下兼容与安全边界：
+
+- **无 `O_CREAT` 打开既有锁文件与 SQLite VFS 成员**：`processlock` 锁机制与 Linux SQLite `"unix"` VFS `open` / `openDirectory` 钩子在打开既有 `usage.sqlite.manager.lock`、`usage.sqlite`、`-wal`、`-shm` 和 `-journal` 文件时剥离 `O_CREAT`（采用 `O_NOFOLLOW` 并通过 `fstat` 校验单链接常规文件），仅在文件缺失时使用 `O_CREAT|O_EXCL` 原子创建；对于已确认 `0600` 权限的成员文件还会跳过额外的描述符 `chmod` 打开，避免释放同进程内 SQLite WAL 持有的 POSIX `fcntl` 记录锁。
+- **CLI 退出期目标属主自动保留**：所有会写入目标目录的 `cpamp upgrade` 子命令（`run`、`reconcile`、`cpa-import`、`external-connect`、`verify`、`rollback`）以 `root` 针对非 root 目标目录运行时，都会注册退出期描述符级（`O_PATH` + `AT_EMPTY_PATH|AT_SYMLINK_NOFOLLOW` `fchownat`）属主保护，将新创建或更新的 Manager 文件及 `.upgrade-copy-in`、`.upgrade-rollback` 工作目录恢复为 Manager UID/GID（默认 `10002:10002`；不改动既有的 `data.key`，且属主保护初始化或校验失败时故障关闭）。
+- **真实锁竞争与权限/符号链接/只读错误精确区分**：仅真实的 `flock` 互斥冲突才会报告 `upgrade_store_locked`、`upgrade_target_locked`、`upgrade_source_busy`、`upgrade_cpa_source_locked` 等锁忙状态并提示停机；`EACCES`/`EPERM`、符号链接、多硬链接、只读挂载或缺失路径会分别归类到 `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed`（以及来源侧对应的 `upgrade_source_unreadable` / `upgrade_source_symlinked` / `upgrade_source_lock_unavailable`），不会误导运维去停止本未占锁的 Manager 或删除锁文件。
+
+### 托管 CPA 凭据导入血统校验、`AdoptionSummary` 重试与 Beta.1/Beta.2 失败恢复 {#cpa-import-lineage-and-beta-recovery}
+
+`cpa-import`（及 Fresh Adopt）已对齐内置官方 CPA **`v8.1.12`**（`v2.0.0-beta.1` / `beta.2` 内置 `v8.0.55`）在导入临近过期或已过期 OAuth 凭据（`codex`、`claude`、`antigravity`、`kimi`、`xai`）时的后台自动刷新行为，包括 `refresh_token` 轮换、`access_token`/`id_token`/`expired`/`expires_at`/`last_refresh` 更新，以及 CPA `v8.1.12` 中 Codex 嵌套 `siwc` 分区的 `earliest_refresh_at` 续期窗口与派生 `scopes`（如 `chatgpt.tokens.use.direct`）校验：
+
+- **已确认上传血统与按项 `AdoptionSummary` 检查点**：目标端已存在的同名凭据只有在保留相同 `refresh_token` 且通过账号身份与结构校验时才允许直接复用；目标端发生过 `refresh_token` 轮换的新令牌，**仅在**本轮运行向先前确认不存在的空目标文件名完成“已确认上传”后才会被认定为合法衍生。每项凭据一旦结算（`migrated` 或 `manual`），其结果与非敏感轮换凭据收据即写入 `AdoptionSummary` 持久化检查点；失败后重跑时，已结算项目会自动跳过，不会重复上传或破坏已轮换的新令牌。
+- **未结算分叉令牌故障关闭（禁止盲目覆盖）**：若重试前存在尚未写入检查点却已经发生 `refresh_token` 分叉的目标文件，会以 `upgrade_cpa_import_verify_failed`（`reason=destination_refresh_token_diverged`）故障关闭；若上传回读或字段校验不一致，则报 `upgrade_cpa_import_verify_failed`（`reason=verify_mismatch`）；若目标同名文件属于不同账号，则报 `upgrade_cpa_import_credential_conflict`（`reason=identity_conflict`）。以上情况均不会静默覆盖目标凭据，须先人工核查或重新授权对应账号后再继续。
+- **Beta.1 / Beta.2（`v2.0.0-beta.1` / `beta.2`）升级失败恢复指引**：早期 `v2.0.0-beta.1` / `beta.2`（随附 CPA `v8.0.55`）尚未引入按项 `AdoptionSummary` 检查点。如果曾在 Beta.1 / Beta.2 中于托管 `cpa-import` 阶段在目的端已轮换部分 OAuth `refresh_token` 后中途失败，**切勿**直接强行覆盖目标凭据文件或手工修改迁移状态：应保持未动过的 1.x 原数据不变，先执行显式回滚（Docker 使用 `bin/upgrade-cpamp-v2.sh --state-dir <state-dir> --rollback`，Linux Native 使用 `sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback`，CLI 引擎则执行 `rollback --prepare` 与 `rollback --verify`），再使用修复后的 `v2.0.0-beta.3+` 重新创建干净目标完成升级。对于采取一次性单次使用轮换语义的上游 OAuth 提供商，若原 1.x `refresh_token` 已在中止的 Beta.1/Beta.2 尝试中被上游消费失效，割接进入 v2 后只需在管理界面对受影响账号完成一次重新授权即可。
+
+### 大库升级快照预算与状态复用（最高 20 秒） {#large-db-snapshot-budget}
+
+针对数百 MB 级别的 `usage.sqlite`（包括尚未 checkpoint 的 `-wal` 侧文件以及无 SHA-NI 硬件加速的 CPU），升级组件对源库核验读取（凭据认证、启动已准备目标探测、对账状态读取与保留目标状态轮询）采用按文件大小线性缩放的快照预算（按 `32 MiB/s` 估算，最高放宽至 **`20s`**），并与升级向导前端 **`25s`** 轮询/认证超时阈值对齐，避免大库误报超时。
+
+并发到达的升级状态轮询会自动合并（coalesce），且当 `usage.sqlite`、`-wal`、`-shm` 与 `-journal` 文件的系统身份（`dev`、`ino`、`size`、`mtime`、`ctime`）未发生任何变化时复用已验证通过的凭据与状态快照；一旦任意文件身份发生变更或出现读取错误，立即故障关闭并重新生成完整核验快照。
 
 ## 既有 v2 实例升级：签名槽位自更新、手动换版与 CPA 基线
 
@@ -202,7 +227,7 @@ Managed 模式的「系统更新 → CPA 引擎」仅接受官方 CPA `v8`（最
 
 ## 离线派生索引与数据维护（`cleanup-derived`）
 
-为保证大库启动阶段有界监听，缺失的大表查询索引和旧派生数据清理不会在启动时无界阻塞；当控制台全局提示出现离线数据库维护横幅（`databaseMaintenance.required = true`）时，先停止整个 v2 服务再以 Manager 身份运行 `cleanup-derived`（不会删除或改写权威 `usage_events`）：
+为保证大库启动阶段有界监听，缺失的大表查询索引和旧派生数据清理不会在启动时无界阻塞；当控制台全局提示出现离线数据库维护横幅（`databaseMaintenance.required = true`）时，先停止整个 v2 服务再以 Manager 身份运行 `cleanup-derived`（不会删除或改写权威 `usage_events`）。离线维护及重置管理员密钥等管理 CLI 仅在检测到真实锁竞争时提示先停止 Manager，遇到权限或符号链接问题时会直接报告对应诊断：
 
 使用宿主目录时，下方 Docker 命令也要带原部署的 Compose 文件、项目、环境文件与覆盖文件参数（见[宿主目录部署](../deployment/host-bind-storage.md)），确保操作的是已有实例。
 
