@@ -63,7 +63,7 @@ GitHub Release 列表可能受到仓库权限、网络、代理或 API rate limi
 
 - 每个 `/v0/resource/plugins/*` 响应都带 `Content-Security-Policy: sandbox allow-scripts allow-forms`，不含 `allow-same-origin`。
 - iframe 自身使用 `sandbox="allow-scripts allow-forms"`，不授予弹窗、顶层导航、下载或同源访问。
-- 响应只保留一组表示型响应头白名单（`Content-Type`、`Content-Length`、`Content-Encoding`、`Content-Language`、`Content-Disposition`、`ETag`、`Last-Modified`、`Cache-Control`、`Expires`、`Vary`、`Accept-Ranges`、`Content-Range` 以及经过校验的 `Location`），并强制附带 `Referrer-Policy: no-referrer`（Console 页面则设置 `Referrer-Policy: same-origin`）。转发给上游插件前会剥离 `Referer` 与 `Cookie2`；插件发送的其余响应头一律丢弃，包括 `Set-Cookie`、`Clear-Site-Data`、`NEL`、`Report-To`、`Reporting-Endpoints`、`Strict-Transport-Security`、`Alt-Svc` 与 `Access-Control-Allow-Credentials`。跳转只能指向同一插件自身的前缀，且管理端点在 `RejectCrossSiteAdmin` 中显式拒绝来自沙箱 iframe 的 `Origin: null` 请求。
+- 响应只保留一组表示型响应头白名单（`Content-Type`、`Content-Length`、`Content-Encoding`、`Content-Language`、`Content-Disposition`、`ETag`、`Last-Modified`、`Cache-Control`、`Expires`、`Vary`、`Accept-Ranges`、`Content-Range` 以及经过校验的 `Location`），并强制附带 `Referrer-Policy: no-referrer`（Console 页面则设置 `Referrer-Policy: same-origin`）。转发给上游前会始终剥离 `Cookie` 与 `Cookie2`，并对插件资源请求额外剥离 `Referer`；插件发送的其余响应头一律丢弃，包括 `Set-Cookie`、`Clear-Site-Data`、`NEL`、`Report-To`、`Reporting-Endpoints`、`Strict-Transport-Security`、`Alt-Svc` 与 `Access-Control-Allow-Credentials`。跳转只能指向同一插件自身的前缀，且管理端点在 `RejectCrossSiteAdmin` 中显式拒绝来自沙箱 iframe 的 `Origin: null` 请求。
 
 由此得到的限制：
 
@@ -82,7 +82,7 @@ Manager 不会自行追加方法限制，因为它并不拥有该命名空间。
 
 Manager 还会对每个插件资源请求校验 Fetch Metadata：在 `https://` 与回环地址（`localhost`、`127.0.0.1`、`[::1]`）上，缺少 `Sec-Fetch-Site` 的请求一律返回 403，来自管理界面的 `script`、`worker`、`style`、`font` 等非文档型子资源请求也会被拒绝。拦下管理界面加载插件代码的是这项校验，而不是 CSP；管理站点的 CSP 并不按路径排除插件 URL。
 
-在局域网明文 HTTP 访问场景下（例如 `http://192.168.x.x:18317` 或内网域名），现代浏览器在非安全上下文中不会发送 `Sec-Fetch-*` 头。此时 Manager 会对缺失 `Sec-Fetch-*` 的 `GET`/`HEAD` 请求启用严格故障关闭的局域网 HTTP 兜底策略：要求当前连接未携带 TLS 反代转发头（如 `X-Forwarded-Proto: https`、`Forwarded: proto=https` 等），且访问主机精确匹配已配置的非安全 `http://` `CPAMP_PUBLIC_ORIGIN`（或在未配置 `CPAMP_PUBLIC_ORIGIN` 时属于非回环私网/CGNAT/链路本地/ULA IP），同时拒绝跨站 `Origin`、外站 `Referer` 以及不允许的非文档子资源 `Accept` 头，并保持完整的不透明来源沙箱 CSP 与响应头白名单不变。若通过自定义局域网主机名（如 `http://nas.local:18317`）经明文 HTTP 打开插件页面，请将 `CPAMP_PUBLIC_ORIGIN` 显式设为该精确 `http://` origin。
+在局域网明文 HTTP 访问场景下（例如 `http://192.168.x.x:18317` 或内网域名），现代浏览器在非安全上下文中不会发送 `Sec-Fetch-*` 头。此时 Manager 会对缺失 `Sec-Fetch-*` 的 `GET`/`HEAD` 请求启用严格故障关闭的局域网 HTTP 兜底策略：要求当前连接未携带 TLS 或非明文 HTTP 转发指示头（`X-Forwarded-Proto`、`X-Forwarded-Scheme`、`X-Url-Scheme`、`Front-End-Https`、`X-Forwarded-Ssl`、冲突 `X-Forwarded-Host` 或 RFC 7239 `Forwarded`；Full Docker 下 Ingress 会先清理不可信转发头，并在检测到外层非明文 HTTP 转发指示时向 Manager 侧保留只降级、故障关闭的 TLS 指示头），且请求的完整 origin（协议、主机与端口）精确匹配已配置的非安全 `http://` `CPAMP_PUBLIC_ORIGIN`（或在未配置 `CPAMP_PUBLIC_ORIGIN` 时属于非回环私网/CGNAT/链路本地/ULA IP），同时拒绝任何非 `null` 的具体 `Origin` 头（含同源 `Origin`）、外站或畸形 `Referer` 以及不允许的非文档子资源 `Accept` 头，并保持完整的不透明来源沙箱 CSP 与响应头白名单不变。若通过自定义局域网主机名（如 `http://nas.local:18317`）经明文 HTTP 打开插件页面，请将 `CPAMP_PUBLIC_ORIGIN` 显式设为该精确 `http://` origin；若部署在外部 TLS 反向代理之后，请务必同时显式设置 `CPAMP_PUBLIC_ORIGIN=https://...`，避免剥离转发头的反代配置削弱安全上下文约束。
 
 在 `https://` 或回环地址下，不支持 Fetch Metadata 的老旧浏览器仍可使用插件管理，但插件页面无法打开；这是预期的降级，安全上下文不会放宽 `Sec-Fetch-Site` 要求。
 
