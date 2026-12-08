@@ -200,6 +200,9 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 2. **在线快照、写围栏与原地换代**：点击激活后，Manager 先通过 `VACUUM INTO` 在 `<dataDir>/backups/` 生成停机前在线 SQLite 快照并开启试运行写围栏（暂停外部与后台写入，保持只读查询可用）；`cpamp-launcher` 有序排空子进程后调用 `unix.Exec` 原地替换 `PID 1` 进程镜像（容器不退出），并启动 60 秒 Trial 看门狗与 5 秒零重启稳定期检查（验证 `/health` 返回 `200` 且子进程稳定存活）。
 3. **提交前自动回滚与同代际一键回退**：若新槽位在开放业务写入前未通过健康检查或稳定期，看门狗会自动还原停机前快照并切回上一可用槽位或底座版本；已提交且 SQLite `schema_generation` 未跨代变化的槽位，可在系统更新页一键回退。控制台顶栏、系统更新页与 `/health` 会同时展示当前运行版本（`version`）与底座镜像/原生包版本（`base_version`）。
 
+- **统一离线槽位包（`:slim`、`:full` 与 Linux Native 共用）与控制面边界**：`:slim`、`:full` 与 Linux Native 三种形态共用完全相同的、按宿主机架构匹配的 `cpamp-slot_<tag>_linux_<arch>.tar.gz`（`linux/amd64` 对应 `cpamp-slot_<tag>_linux_amd64.tar.gz`，`linux/arm64` 对应 `cpamp-slot_<tag>_linux_arm64.tar.gz`）——**不存在**单独的 `slim` 或 `full` 槽位包，离线上传时也**不要**上传 `cpamp-native-v2_*` 底座包。更新面板的离线上传视图会直接展示当前架构匹配的槽位包文件名以及 GitHub 官方与镜像加速直链；上传并激活槽位包**仅升级 CPAMP 控制面**，不会改变 CPA 网关二进制（如需升级托管 CPA，请通过下方「CPA 引擎」的 CPA 运行时更新单独处理）。
+- **在线更新的网络代理、透明 TUN Fake-IP 兼容与失败诊断**：CPAMP 签名槽位自更新（`cpamp-launcher`）与 CPA 在线更新 / `:slim` CPA 制品获取（`cpamp-runtime-supervisor`）均支持透明 TUN Fake-IP DNS（支持 IPv4 `198.18.0.0/15` 与 IPv6 `fc00::/18`，按 `api.github.com` 实际解析到的地址族按族放行，同时继续拦截 `fd00::/8`、`fc00:4000::/18`–`fcff::/16`、`::1`、`fe80::/10`、私网/回环/RFC 6598 IPv4 及 `198.18.x.x`、`[fc00::x]`、`[::ffff:198.18.x.x]` 等字面 Fake-IP URL）以及在容器或原生 `systemd`（`/opt/cpamp/cpamp.env`）中显式配置的 `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`（兼容小写 `https_proxy` / `http_proxy` / `no_proxy` 且大写优先；支持 `http`、`https`、`socks5`、`socks5h`；`localhost` 与回环地址永不走代理，内部回环健康探测保持直连）。当在线下载失败或下载体积与预期不匹配时，更新面板会展示经脱敏的单行失败详情（已剥离控制字符、URL/代理凭证、查询/片段参数与本地临时文件路径），并可与 `cpamp-launcher` stderr 日志对照排查。
+
 ### 手动更新 Docker 镜像或 Native 底座包
 
 跨越 `base_epoch` 基础运行库代际，或按常规运维习惯手动更新底座镜像/原生包时，系统更新页同样会生成匹配当前变体（无 `v` 前缀的 `<semver>` 对应 `slim`、`<semver>-full` 对应 `full`）且绑定 `@sha256:<digest>` 的升级命令：
@@ -221,6 +224,7 @@ Managed 模式的「系统更新 → CPA 引擎」仅接受官方 CPA `v8`（最
 
 - **`:full` 切回内置基线（`adopt-baseline`）**：若此前通过面板将内置 CPA 热更新到了其他 `v8.x` 版本（标记为 `user_update`），可在 CPA 引擎卡片一键执行「切回内置基线」，清除外部覆盖选择并回归当前底座内置且校验通过的 CPA 基线。
 - **`:slim` 跨版本基线演进（`baseline_acquire`）**：当 `:slim` 实例更新底座镜像且新镜像锁定更高版本的官方 CPA 时，若当前仍处于初始基线（未由管理员手动覆写为 `user_update`），可在面板或向导中按固定摘要获取新基线 CPA 制品，不会覆盖管理员主动锁定的自定义 CPA 版本。
+- **独立于槽位更新且共享网络策略**：上传或激活 CPAMP 槽位包不会改动托管 CPA 网关二进制，CPA 升级需在本卡（CPA Runtime Update）单独执行。`cpamp-runtime-supervisor` 执行 CPA 在线更新与 `:slim` CPA 制品获取时，同样支持上述透明 TUN Fake-IP DNS（IPv4 `198.18.0.0/15` 与 IPv6 `fc00::/18`）以及显式容器/`systemd` `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` 配置（`cpamp-launcher` 仅向 `cpamp-runtime-supervisor` 透传非空的上述 6 个标准代理环境变量）。
 
 ## 既有 v2 实例的补丁更新与推理前缀补全
 
