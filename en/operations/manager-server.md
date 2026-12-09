@@ -361,6 +361,36 @@ cpa-manager-plus cleanup-derived --db-path /path/to/usage.sqlite
 
 Manager Server holds an operating-system lock at `<absolute-database-path>.manager.lock` for its entire lifetime, and the command refuses to run while that lock is held. The web UI therefore detects, explains, and shows the steps only; it does not offer an online repair button, spawn the cleanup command, or bypass the process lock. The lock file itself is persistent and does not need to be deleted; stop the Manager Server process and retry instead. Symbolic-link aliases resolve to the same lock, while databases with multiple hard links are rejected because SQLite WAL/SHM sidecars cannot safely share those aliases. Back up the SQLite database plus `data.key` before offline maintenance. The command prepares deferred indexes, replaces obsolete derived indexes, completes oversized legacy quota observation groups, and removes obsolete derived FTS/projection generations. It never deletes, rebuilds, or rewrites authoritative `usage_events`.
 
+### Repair historical hourly aggregate model identity drift
+
+If Usage Analytics or Monitoring reports pricing-coverage degradation caused by historical hours whose `usage_hourly_aggregate_v1` model names diverged from `usage_pricing_hourly_rollups_v1` and authoritative raw/retained events, run the targeted bucket-scoped repair without wiping the database or triggering a full rebuild:
+
+- **Online admin endpoint (`dry_run: true` by default)**:
+
+```bash
+# 1. Dry-run first to inspect drifted hour buckets, before/after models, and total conservation
+curl -X POST http://<cpamp-host>:18317/v0/management/usage/maintenance/repair-hourly-identity \
+  -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
+  -H "Content-Type: application/json" \
+  -d '{"dry_run": true}'
+
+# 2. Apply atomic per-bucket repair once verified (optional: from_ms, to_ms, max_buckets)
+curl -X POST http://<cpamp-host>:18317/v0/management/usage/maintenance/repair-hourly-identity \
+  -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
+  -H "Content-Type: application/json" \
+  -d '{"dry_run": false}'
+```
+
+- **Offline CLI (while Manager Server is stopped, under the process lock; dry-run by default)**:
+
+```bash
+cpa-manager-plus repair-usage-hourly-identity --db-path ./data/usage.sqlite
+# Add --apply once the dry-run summary is verified
+cpa-manager-plus repair-usage-hourly-identity --db-path ./data/usage.sqlite --apply
+```
+
+The repair is strictly fail-closed: writes are permitted only when raw events are intact or deleted history has a verified complete retained projection, and each bucket must pass total calls/tokens conservation and exact 16-metric alignment against active pricing rollups before commit. Incomplete deleted history or active archive maintenance locks return HTTP `409` without modifying any row. Checkpoints, `structure_revision`, the identity ledger, and archive references are never altered.
+
 See the [July 10, 2026 Performance Optimization Report](./performance-optimization-2026-07-10.md) for the causes, delivery stages, and complete 100k benchmark evidence.
 
 When `USAGE_QUOTA_COOLDOWN_ENABLED`, `USAGE_ACCOUNT_ACTIONS_ENABLED`, or `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE` is set through the environment, the matching panel switch is shown as environment-sourced and locked. Remove the environment variable and restart Manager Server if you want the setting to be editable from the panel.
@@ -393,6 +423,7 @@ When `USAGE_QUOTA_COOLDOWN_ENABLED`, `USAGE_ACCOUNT_ACTIONS_ENABLED`, or `USAGE_
 | `POST /v0/management/usage/archives/{id}/cancel`                 | Abandon a safe pre-delete run (Admin Key only).                                                             |
 | `HEAD /v0/management/usage/maintenance`                          | Probe Usage Maintenance capability; success is `204 No Content` (Admin Key only).                            |
 | `GET /v0/management/usage/maintenance`                           | Read maintenance readiness and reclaimable SQLite space (Admin Key only).                                    |
+| `POST /v0/management/usage/maintenance/repair-hourly-identity`   | Inspect or atomically repair historical hourly aggregate model-identity drift (`dry_run: true` by default, Admin Key only). |
 | `GET /v0/management/model-prices/usage-summary`                  | Return the lightweight model-call summary used by the Model Prices page.                                     |
 | `GET /v0/management/model-prices`                                | Model pricing.                                                                                               |
 | `PUT /v0/management/model-prices`                                | Replace saved model pricing.                                                                                 |
