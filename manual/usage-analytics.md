@@ -52,6 +52,15 @@ description: 使用 CPA Manager Plus 按模型、账号、API Key、Provider、�
 - 凭证时间线在用户选中凭证后按需加载，不为未查看账号构建全部时间线。
 - 汇总 checkpoint 未追平、时区无法无损表达或读取异常时会自动回退 raw events，结果优先保证正确性。
 - 价格更新后，部分历史成本会按当前价格重新估算。
+- 当小时价格汇总覆盖不完整而核心小时汇总仍可读时，页面会保留请求数、Token、延迟与失败等核心指标，仅将受影响成本标为不可用并展示时间范围与模型诊断，不再整体返回 HTTP 500；新增或同步历史上零调用的模型价格时，系统会原地推进汇总 revision，避免触发全量重建。
+
+## 大库与外部全量消费边界
+
+当 `usage.sqlite` 增长到数 GB 级并在小内存宿主机上运行时，请遵守以下接入与运维边界：
+
+- **避免外部工具高频全量扫描原始表**：第三方看板或外部采集脚本不应反复直扫 `usage_events` 全表或把全历史物化为几十至上百 MB 的全量 JSON 快照；应改用带明确时间窗口与筛选条件的受限聚合接口（如 `GET /v0/management/monitoring/analytics`、`GET /v0/management/monitoring/summary`）或按增量时间窗口读取。
+- **通过维护接口观测库容与汇总健康**：未认证状态接口不暴露数据库内部体量。如需监控磁盘占用、原始事件数、归档清理进度与派生汇总状态，请使用管理员密钥调用 `GET /v0/management/usage/maintenance`，关注 `storage`（数据库/WAL/freelist 统计）、`raw_event_count`、`raw_archived_event_count`、`raw_deleted_event_count`、`hourly_aggregate` 与 `readiness` 等字段。
+- **小内存宿主机防抖建议**：定期通过用量维护归档并清理早期原始明细，随后按[停服回收 SQLite 空间](../operations/manager-server.md#停服回收-sqlite-空间)执行离线 `compact-usage`；同时合理拉长外部聚合任务的刷新间隔，并为 CPA 及外部消费者容器设置内存上限，避免并发峰值耗尽宿主机 swap。
 
 ## 准确性边界
 
