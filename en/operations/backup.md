@@ -20,6 +20,7 @@ CPA Management Keys stored by Manager are encrypted with `data.key` before being
 - If only `usage.sqlite` leaks, the plaintext CPA Management Key cannot be read directly.
 - If both `usage.sqlite` and `data.key` leak, the stored key can be decrypted, so treat backup archives as secrets.
 - If `data.key` is lost, the encrypted CPA connection key cannot be recovered, and resetting the CPAMP Admin Key cannot repair a missing `data.key`.
+- On v2 Managed (built-in CPA) deployments, as long as `usage.sqlite` and `data.key` are preserved together, you can recover the built-in CPA Management Key offline while stopped via [Export CPA Management Key](./export-cpa-management-key.md).
 
 ## Full offline Docker backup
 
