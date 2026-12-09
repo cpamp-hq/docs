@@ -48,6 +48,15 @@ If the model name is an alias or internal name, add the matching entry in [Model
 - Credential timelines load only after a credential is selected.
 - When a rollup checkpoint is pending, a timezone cannot be represented losslessly, or a rollup read fails, the query falls back to raw events to preserve correctness.
 - Historical cost may be recalculated with current model prices.
+- When pricing rollup coverage is incomplete while core hourly aggregates remain readable, non-price metrics (requests, tokens, latency, failures) remain available while affected costs are marked unavailable with affected-range and model diagnostics rather than failing with HTTP 500; responses with permanent incomplete-day marks also surface a dedicated lower-bound warning. Adding or syncing model prices with zero historical usage advances rollup revisions in place without triggering a full rebuild.
+
+## Large databases and external consumers
+
+When `usage.sqlite` grows to multiple gigabytes—especially on small-RAM hosts—follow these operational boundaries:
+
+- **Avoid unbounded full-history scans by external consumers**: Third-party dashboards or scripts should not repeatedly scan raw `usage_events` or materialize unbounded multi-month JSON snapshots in memory. Prefer bounded time-range aggregate queries (under the v2 control prefix: `<control-prefix>/api/v2/cpamp/v0/management/monitoring/analytics` and `.../monitoring/summary`) or incremental time-window fetches.
+- **Observe database size and coverage via the maintenance API**: Unauthenticated status surfaces intentionally omit internal database volume details. For alerting on SQLite size, raw event counts, archive cleanup progress, and derived-rollup readiness, query the admin-authenticated Usage Maintenance status endpoint (`GET .../v0/management/usage/maintenance`) for `storage`, `raw_event_count`, `raw_archived_event_count`, `raw_deleted_event_count`, `hourly_aggregate`, and `readiness`.
+- **Small-host memory guardrails**: Archive and clean older raw events periodically and reclaim space offline with `compact-usage`, pace external refresh intervals, and configure container memory limits for CPA and external consumers so concurrent spikes do not exhaust host swap.
 
 ## Accuracy boundary
 

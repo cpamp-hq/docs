@@ -305,6 +305,21 @@ cpa-manager-plus cleanup-derived --db-path /path/to/usage.sqlite
 
 Manager Server 在整个生命周期内都会持有 `<数据库绝对路径>.manager.lock` 操作系统锁；锁仍被持有时，该命令会直接拒绝执行。因此 Web UI 只检测、解释和展示步骤，不会提供在线修复按钮、启动子进程或绕过进程锁。锁文件会持久保留，无需手工删除，应停止 Manager Server 进程后重试。符号链接别名会解析到同一个锁；具有多个硬链接的数据库会被拒绝，因为 SQLite WAL/SHM 侧车文件无法安全共享这些别名。离线维护前应备份 SQLite 和 `data.key`。该命令会创建延后的索引、替换过期派生索引、完成超大旧 quota observation group 的迁移并删除已过期的 FTS/投影 generation；它不会删除、重建或改写 authoritative `usage_events`。
 
+### 修复历史小时汇总模型身份漂移
+
+当用量分析或请求监控提示价格覆盖降级，且诊断显示特定历史小时内 `usage_hourly_aggregate_v1` 中的模型名与当前 `usage_pricing_hourly_rollups_v1`（及原始事件/保留投影）不一致时，可执行定向按桶修复，无需清空数据库或触发全量重建：
+
+- **在线管理员接口（默认 `dry_run: true` 只读演练）**：v2 Fresh 与升级完成桥接入口均支持 `POST <control-prefix>/api/v2/cpamp/v0/management/usage/maintenance/repair-hourly-identity`（1.x Stable 为 `POST /v0/management/usage/maintenance/repair-hourly-identity`）。默认只读演练；确认摘要后传入 `{"dry_run": false}` 执行原子按桶修复（可选 `from_ms`、`to_ms`、`max_buckets`）。在 v2 升级试运行验证窗口内，只读演练允许执行，写入修复会受试运行围栏拦截并返回 `503 upgrade_trial_verifying`。
+- **离线 CLI（停服后在进程锁下执行，默认只读演练）**：
+
+```bash
+cpa-manager-plus repair-usage-hourly-identity --db-path ./data/usage.sqlite
+# 确认输出后加 --apply 执行修复
+cpa-manager-plus repair-usage-hourly-identity --db-path ./data/usage.sqlite --apply
+```
+
+该修复严格 fail-closed：仅在原始事件完整或已删历史具备完整保留投影时才允许写入，且逐桶校验总请求数、总 Token 守恒及修复后与活跃价格汇总的 16 项指标完全对齐；若已删除历史缺少完整保留投影或存在并发归档锁，会直接返回 `409` 且不改动任何数据。修复仅替换漂移小时的 `usage_hourly_aggregate_v1` 行，不修改 checkpoint、`structure_revision`、身份账本或归档引用。
+
 完整的优化原因、实现阶段和 100k benchmark 数据见 [2026-07-10 性能优化报告](./performance-optimization-2026-07-10.md)。
 
 如果 `USAGE_QUOTA_COOLDOWN_ENABLED`、`USAGE_ACCOUNT_ACTIONS_ENABLED` 或 `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE` 由环境变量设置，面板中的对应开关会显示为环境变量来源并被锁定。要改成面板可编辑，需要移除环境变量并重启 Manager Server。
@@ -327,6 +342,8 @@ Manager Server 在整个生命周期内都会持有 `<数据库绝对路径>.man
 | `GET /v0/management/usage`                                       | 兼容 usage data。                                        |
 | `GET /v0/management/usage/export`                                | 导出 JSONL usage events。                                |
 | `POST /v0/management/usage/import`                               | 导入 JSONL 或兼容旧快照。                                |
+| `GET /v0/management/usage/maintenance`                           | 读取维护 readiness、归档计数与 SQLite 可回收空间（仅 Admin Key）。 |
+| `POST /v0/management/usage/maintenance/repair-hourly-identity`   | 检查或按桶修复历史小时汇总模型身份漂移（默认 `dry_run: true`，仅 Admin Key；v2 规范桥接可用）。 |
 | `GET /v0/management/model-prices/usage-summary`                  | 返回模型价格页使用的轻量模型调用汇总。                   |
 | `GET /v0/management/model-prices`                                | 模型价格。                                               |
 | `PUT /v0/management/model-prices`                                | 替换保存的模型价格。                                     |
