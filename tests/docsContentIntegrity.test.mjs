@@ -62,6 +62,7 @@ const CHANGED_BILINGUAL_PAIRS = [
   'operations/configuration.md',
   'operations/manager-server.md',
   'operations/reset-admin-key.md',
+  'operations/export-cpa-management-key.md',
   'operations/update.md',
   'reference/capability-matrix.md',
   'reference/faq.md',

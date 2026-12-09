@@ -20,6 +20,7 @@ Manager 保存的 CPA Management Key 使用 `data.key` 加密后写入 SQLite：
 - 只有 `usage.sqlite` 泄露时，无法直接读出明文 CPA Management Key。
 - `usage.sqlite` 与 `data.key` 同时泄露时，已保存的密钥可被解密，因此备份归档本身必须按机密保护。
 - 丢失 `data.key` 时，已加密的 CPA 连接密钥无法恢复，重置 CPAMP Admin Key 也不能修复丢失的 `data.key`。
+- 在 v2 Managed（内置 CPA）部署中，只要 `usage.sqlite` 与 `data.key` 成套保留，就可在停机后通过 [导出 CPA Management Key](./export-cpa-management-key.md) 离线恢复内置 CPA 的 Management Key。
 
 ## Docker 全量停机备份
 
