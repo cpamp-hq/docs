@@ -33,10 +33,10 @@ bash upgrade-cpamp-v2.sh \
   --state-dir '/绝对路径/独立状态目录'
 ```
 
-先不要加 `--confirm`。脚本会拉取或校验镜像、只读检查来源与挂载，然后打印将停止的对象、备份、目标卷、发布端口、origin、网络与 CPA 影响。确认计划无误后，按提示输入 `UPGRADE`；或在检查完成后重跑同一命令并加 `--confirm`。`--confirm` 只跳过交互确认，不代表脚本替你核对了计划。
+先不要加 `--confirm`（也可先加 `--plan-only` 做只读元数据预览：不拉取镜像、不停容器、不创建状态目录，也不持久化授权）。脚本会只读检查来源与挂载，打印将停止的对象、备份、目标卷、发布端口、origin、网络与 CPA 影响。确认计划无误后，按提示输入 `UPGRADE` 确认停止原 Manager；若为 `--mode managed`，脚本还会要求二次输入 `STOP-CPA-IMPORT` 单独确认该 CPA 为独占且允许停机导入配置/凭据。非交互模式下，`--mode external` 仅需 `--confirm`，而 `--mode managed` 必须同时显式传入 `--confirm` 与 `--authorize-cpa-stop-import`（缺少后者会在拉镜与停机前直接中止）；`--confirm` 只跳过交互确认，不代表脚本替你核对了计划。
 
 - 不传 `--manager` 时，脚本只接受唯一的旧 Compose Manager（`cpa-manager-plus` 服务）；不传 `--cpa` 时按同一 Compose 项目查找关联 CPA，找不到唯一对象会要求显式指定。旧 Manager 的数据目录必须与 `usage.sqlite`/`data.key` 同处一个精确挂载，不能靠挂宿主大目录绕过。
-- `--mode managed`（在来源 CPA 的配置与认证挂载都可用时的默认值）只停止选中的旧 Manager 与关联的旧 CPA；`--mode external` 只停止旧 Manager，旧 CPA 继续运行。旧容器不会被删除，原数据不会被修改。
+- `--mode managed`（在来源 CPA 的配置与认证挂载都可用时的默认值）只停止选中的旧 Manager 与经单独授权的关联旧 CPA（若恢复未记录 CPA 授权且尚未创建目标容器的旧版状态目录，含 `prepared` 至 `reconciled` 阶段，会在停机或挂载 CPA 创建目标前要求补齐该授权；已创建/已部署目标及 `--rollback` 不受影响。`cpa_stop_import_authorized` 为前向兼容 manifest 键，新脚本可读取旧状态，但旧版脚本会拒绝未知键，因此恢复或回滚新授权操作须保留同版或更新版 `upgrade-cpamp-v2.sh`，切勿手工删改 manifest）；`--mode external` 只停止旧 Manager，旧 CPA 继续运行，且拒绝传入 `--authorize-cpa-stop-import`。旧容器不会被删除，原数据不会被修改。
 - 省略 `--source-version`/`--cpa-version` 时，脚本与引擎按镜像标签、OCI version 和实际证据判定；无法证明的版本保持未知。需要时用它们如实声明，它们不是格式或版本门禁的覆盖开关。
 - 其他可选参数：`--source-mount`（旧 Manager 的数据挂载目标）、`--network`（外部 CPA 所在的既有 Docker 网络）、`--public-host`/`--public-origin`（见下文）、`--scratch-dir <dir>`（将大库升级期间的临时 scratch 快照目录放到另一块磁盘或挂载点；会在 `--confirm` 与停机前校验非符号链接、非已有非目录路径且不与来源、目标、状态目录或 CPA 挂载重叠，且不能与 `--rollback` 同时使用）。脚本不会把 Docker socket 暴露给 Web 或 Manager，也不会递归修改来源或运行时属主；Manager 保持 `10002`，只由临时受限 root worker 执行固定的目标属主修复。
 - 若脚本对账后需要历史决策，仍会打印 Upgrade-only UI 地址；确认必须留在浏览器逐项完成，脚本不会静默接受缺口。
