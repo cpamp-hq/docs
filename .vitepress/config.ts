@@ -236,8 +236,8 @@ export default defineConfig({
   ignoreDeadLinks: false,
   lastUpdated: true,
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${channel.base}favicon.svg` }],
-    ['link', { rel: 'icon', type: 'image/x-icon', href: `${channel.base}favicon.ico`, sizes: '16x16 32x32 48x48' }],
+    ['link', { rel: 'icon', type: 'image/x-icon', href: `${channel.base}favicon.ico?v=2`, sizes: '32x32' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${channel.base}favicon.svg?v=2` }],
     ['link', { rel: 'apple-touch-icon', href: `${channel.base}apple-touch-icon.png`, sizes: '180x180' }],
     ['meta', { name: 'theme-color', content: '#005cff' }],
     ['meta', { property: 'og:site_name', content: 'CPAMP Docs' }],
