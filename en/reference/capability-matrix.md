@@ -29,7 +29,7 @@ The CPAMP Lightweight Panel is an enhanced WebUI hosted directly by CPA and requ
 
 ## How to install Full Mode
 
-Docker and native packages provide the same Full Mode capabilities; only the installation method differs.
+Docker and native packages provide the same core monitoring, management, and server-side automation capabilities; platform differences apply to lifecycle operations only: macOS and Windows Native exclude online signed-slot self-updates, online Managed CPA updates, and CPA/External import in `migrate-from-v1` (which migrates 1.x Manager data only on those platforms; see [Native Packages](../deployment/native.md)).
 
 | Installation                    | Best for                              | Entry                                                                                                   |
 | ------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |

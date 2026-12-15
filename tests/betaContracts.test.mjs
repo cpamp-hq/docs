@@ -202,10 +202,14 @@ test('v2 examples use CPAMP coordinates and retain the 1.x source service', { sk
     const native = parseDocTokens(md, locale + 'deployment/native.md');
     assert.match(native.raw, /cpamp-native-v2_.*_linux_amd64\.tar\.gz/);
     assert.match(native.raw, /cpamp-native-v2_.*_linux_arm64\.tar\.gz/);
+    assert.match(native.raw, /cpamp-native-v2_.*_darwin_amd64\.tar\.gz/);
+    assert.match(native.raw, /cpamp-native-v2_.*_darwin_arm64\.tar\.gz/);
+    assert.match(native.raw, /cpamp-native-v2_.*_windows_amd64\.zip/);
+    assert.match(native.raw, /cpamp-native-v2_.*_windows_arm64\.zip/);
     assert.match(native.raw, /cpamp-native-launcher/);
+    assert.match(native.raw, /cpampctl\.ps1/);
     assert.match(native.raw, /\/opt\/cpamp\/cpamp\.env/);
     assert.match(native.raw, /systemctl restart cpamp\.service/);
-
     const releases = fs.readFileSync(path.join(ROOT, locale + 'reference/releases.md'), 'utf8');
     for (const coordinate of ['github.com/cpamp-hq/cpamp', 'seakee/cpamp', 'ghcr.io/cpamp-hq/cpamp', 'seakee/cpa-manager-plus:latest']) {
       assert(releases.includes(coordinate), `${locale}reference/releases.md: missing ${coordinate}`);

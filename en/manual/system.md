@@ -12,6 +12,7 @@ Open the [System Demo](https://cpamp-demo.seakee.dev/v2/system) to browse fictio
 - **Model list**: available models from the current connection, grouped by source.
 - **Clear login storage**: remove saved panel connection state from the browser.
 - **Connection state**: confirm whether the panel is connected to a usable CPA or Manager Server.
+- **System updates**: in Full Mode (Manager Server), inspect the running and base versions, check for releases, and follow platform-specific online or manual upgrade guidance.
 
 The exact content depends on the usage option. The CPAMP Lightweight Panel connects to CPA, while Full Mode connects to Manager Server; Full Mode can be installed with Docker or a native package. The Live Demo only displays fictional data and is not a runtime mode that can connect to real services.
 
@@ -35,6 +36,15 @@ Clear login storage removes saved panel connection information from the current 
 - Moving between local development, demo, and production environments.
 
 This does not delete server configuration, auth files, SQLite data, or CPA configuration. It only affects the current browser.
+
+## System updates and platform boundaries
+
+In Full Mode, **System -> Updates** checks `update-index-v2.json` and adapts its available actions to the host deployment platform:
+
+- **Linux deployments (Docker `slim` / `full` and Linux Native)**: support in-app one-click Ed25519-verified signed slot self-updates (matching `cpamp-slot_<tag>_linux_amd64.tar.gz` or `cpamp-slot_<tag>_linux_arm64.tar.gz`) and online Managed CPA runtime updates (including `:full` bundled baseline adoption and `:slim` baseline acquisition).
+- **macOS and Windows Native (`darwin/{amd64,arm64}` and `windows/{amd64,arm64}`)**: both online signed-slot self-updates and online Managed CPA updates are unavailable, and bundled Managed CPA stays pinned to `v8.1.12` until the next full Native package upgrade. The update drawer matches the host's native package filename (`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` or `cpamp-native-v2_<tag>_windows_<arch>.zip`) and provides the direct download link, while the built-in copyable terminal command and hint still target Linux `systemd` (`cpampctl upgrade --home /opt/cpamp`). macOS and Windows operators should ignore that Linux command and follow the manual full-package replacement steps in the Native and Upgrade guides linked below: stop the service, back up `data/` and any custom `config.json` or macOS LaunchAgent plist (`~/Library/LaunchAgents/io.cpamp.native.plist`; `cpamp.env` is Linux-only), replace the binaries and scripts while preserving `data/` and those custom config/plist files, and restart.
+
+For full upgrade and platform procedures, see [Upgrade CPAMP](../operations/update.md) and [Native packages](../deployment/native.md).
 
 ## What to collect for troubleshooting
 

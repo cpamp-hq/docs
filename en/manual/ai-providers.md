@@ -64,6 +64,7 @@ CPAMP uses targeted update APIs where available and refreshes configuration cach
 ## Model and key testing
 
 - Model discovery uses the provider base URL, API key, headers, and proxy.
+- When upstream `/models` discovery succeeds with a non-empty list, the panel highlights configured models not returned in that upstream list; you can select individual entries or select all to remove stale models from the draft in one click while preserving aliases and modality settings on all remaining models, then save to apply (if upstream does not confirm list completeness, verify the models are truly retired before removing them).
 - OpenAI-compatible, Codex, Claude, and xAI entries can expose key or model testing depending on the current panel and CPA capability.
 - A successful test proves only that test request; it does not guarantee every model, region, account state, or future quota window.
 - Inspect failures only in the authenticated local panel. Never paste API keys or raw credentials into an issue.

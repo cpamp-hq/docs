@@ -126,7 +126,7 @@ sudo ./bin/cpamp manager-data-snapshot restore \
   --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-锁被占用时命令拒绝，先停止实际服务。Docker 可在 `docker compose stop` 后使用同一 Compose 的 `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpamp cpamp manager-data-snapshot ...`（确保宿主机挂载目录对 UID `10002` 可写），指定 `/data/usage.sqlite`、`/data/data.key` 和尚不存在的快照子目录。Native 完整备份/恢复还要包括同次的 `data/runtime/` 及 `run/` 中的 secret，保留属主/权限。
+锁被占用时命令拒绝，先停止实际服务（macOS/Windows 无需 `sudo`，先分别执行 `./cpampctl stop` 或 `.\cpampctl.ps1 stop` 再调用 `./bin/cpamp` 或 `.\bin\cpamp.exe`）。Docker 可在 `docker compose stop` 后使用同一 Compose 的 `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpamp cpamp manager-data-snapshot ...`（确保宿主机挂载目录对 UID `10002` 可写），指定 `/data/usage.sqlite`、`/data/data.key` 和尚不存在的快照子目录。Native 完整备份/恢复还要包括同次的 `data/runtime/` 及 `run/` 中的 secret，保留属主/权限。
 
 External 的 CPA 配置、OAuth 凭证及进程由操作者独立备份/恢复；Manager 快照不会备份远端主机。只保留配置的导出也不是 v2 完整升级路径。
 
@@ -143,13 +143,16 @@ docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
   --data-key-path /data/data.key --confirm
 ```
 
-Linux 原生包（`linux/amd64` 与 `linux/arm64`）在停止 `systemd` 服务后执行（如需指定特定快照目录，将 `--latest` 替换为 `--snapshot-dir <绝对路径>`）：
+Linux 原生包（`linux/amd64` 与 `linux/arm64`）在停止 `systemd` 服务后执行（如需指定特定快照目录，将 `--latest` 替换为 `--snapshot-dir <绝对路径>`，恢复并确认版本匹配后再执行 `sudo systemctl start cpamp.service`）：
 
 ```bash
 sudo systemctl stop cpamp.service
 sudo ./bin/cpamp restore-pre-migrate --latest \
   --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm
 ```
+
+- **macOS（`darwin/amd64`、`darwin/arm64`）**：单用户非 root 运行，无需 `sudo`。依次执行 `./cpampctl stop`（若已安装 LaunchAgent 则先卸载）、`./bin/cpamp restore-pre-migrate --latest --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm`（或 `--snapshot-dir <绝对路径>`），确认版本匹配后执行 `./cpampctl start`（或重新加载 LaunchAgent）。
+- **Windows（`windows/amd64`、`windows/arm64`）**：单用户运行。在 PowerShell 依次执行 `.\cpampctl.ps1 stop`、`.\bin\cpamp.exe restore-pre-migrate --latest --db-path .\data\usage.sqlite --data-key-path .\data\data.key --confirm`（或 `--snapshot-dir <绝对路径>`），确认版本匹配后执行 `.\cpampctl.ps1 start`。
 
 恢复完成后，若此前跨越了 SQLite `schema_generation`，需同步将容器镜像或原生包切回匹配该数据库代际的旧版本再启动服务，否则新版本再次启动仍会重新执行前向迁移。该命令同样仅覆盖 SQLite 与 `data.key`，不能替代上文的全卷停机备份。
 

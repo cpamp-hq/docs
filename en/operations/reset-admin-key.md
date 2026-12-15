@@ -4,7 +4,7 @@ Use `reset-admin-key` while the service is stopped when you need to replace Mana
 
 ## Before you run it
 
-1. Stop the entire v2 service (`docker compose stop` for Docker, or stop the complete launcher / `systemd` unit for Linux Native (`linux/amd64` and `linux/arm64`)) so the SQLite process lock is released.
+1. Stop the entire v2 service (`docker compose stop` for Docker; for Native packages, stop the complete launcher / `systemd` unit with `sudo systemctl stop cpamp.service` on Linux, `./cpampctl stop` or unload the LaunchAgent on macOS, or `.\cpampctl.ps1 stop` on Windows) so the SQLite process lock is released.
 2. Back up the single `/data` volume (Manager's `usage.sqlite`, WAL/SHM, `data.key`, and `usage-archives/` when present, plus Embedded `/data/runtime` and `/data/runtime-secret/token`) following [Backup and Restore](./backup.md).
 3. Never delete volumes, `usage.sqlite.manager.lock`, or installation records.
 4. If Fresh setup has not yet accepted an initial Admin Key, do not run `reset-admin-key`; use `initialize` to obtain another Handoff and continue the wizard. Reset does not update Fresh's `AdminInitialized` state, so writing a credential early makes Fresh state inconsistent.
@@ -52,15 +52,22 @@ docker compose up -d
 
 When a key is provided, only its digest is stored and the plaintext is never echoed (`Use the provided admin key to log in after restarting Manager Server.`). Remove `/srv/new-cpamp-admin-key.txt` after verifying console login and the CPA connection.
 
-## Linux native package (linux/amd64 and linux/arm64)
+## Native packages (Linux / macOS / Windows)
 
-Stop the complete launcher / `systemd` service and back up `data/` first, then run from the extracted package root:
+Back up `data/` first, stop the full service, run `reset-admin-key` from the extracted package root, record the new key (aligning any `CPAMP_ADMIN_KEY*` startup setting), and start the original service again to verify login rather than rerunning `initialize`.
+
+Linux (`linux/amd64` and `linux/arm64`, `systemd`):
 
 ```bash
+sudo systemctl stop cpamp.service
 sudo ./bin/cpamp reset-admin-key --db-path "$PWD/data/usage.sqlite"
+sudo systemctl start cpamp.service
 ```
 
-With `--admin-key-file`, pass a restricted private host file; after success restart the original service and verify login rather than rerunning `initialize`.
+With `--admin-key-file`, pass a restricted private host file before starting `cpamp.service`.
+
+- **macOS (`darwin/amd64`, `darwin/arm64`)**: single-user non-root runtime (no `sudo` required). From the extracted package root, run `./cpampctl stop` (or unload the LaunchAgent if installed via `cpampctl install`), run `./bin/cpamp reset-admin-key --db-path ./data/usage.sqlite` (optionally with `--admin-key-file <path>`), save the key, and run `./cpampctl start` (or reload the LaunchAgent).
+- **Windows (`windows/amd64`, `windows/arm64`)**: single-user runtime. From the extracted package root in PowerShell, run `.\cpampctl.ps1 stop`, run `.\bin\cpamp.exe reset-admin-key --db-path .\data\usage.sqlite` (optionally with `--admin-key-file <path>`), save the key, and run `.\cpampctl.ps1 start`.
 
 ::: details Advanced: command internals
 `cpamp reset-admin-key` (alias `reset-admin-password`) acquires the exclusive process lock, verifies that the target file exists, is non-empty, and contains the `settings` and `usage_events` tables, and writes a new salted HMAC credential to `settings.admin_credential_v1` (preserving an existing `CreatedAtMS` and updating `RotatedAtMS`). It does not start the HTTP server, collector, or background workers, and does not read `data.key` or `/data/runtime-secret/token`.
@@ -68,7 +75,7 @@ With `--admin-key-file`, pass a restricted private host file; after success rest
 
 ## Troubleshooting
 
-- `acquire admin reset lock; stop Manager Server and retry`: the service is still running or another process holds the lock. Confirm `docker compose stop` or `systemctl stop` finished; never delete lock files manually.
+- `acquire admin reset lock; stop Manager Server and retry`: the service is still running or another process holds the lock. Confirm `docker compose stop`, `systemctl stop`, `./cpampctl stop`, or `.\cpampctl.ps1 stop` finished; never delete lock files manually.
 - `SQLite database not found at ...` / `is empty` / `does not look like a CPAMP Manager Server database`: `--db-path` points to the wrong path or a newly created empty volume. Leave services stopped and inspect the actual volume mapping.
 - The generated key was not saved: run the same command again while the service remains stopped to generate a fresh random key.
 

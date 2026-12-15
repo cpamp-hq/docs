@@ -4,7 +4,7 @@
 
 ## 执行前检查
 
-1. 停止整个 v2 服务（Docker 执行 `docker compose stop`，Linux 原生包（`linux/amd64` 与 `linux/arm64`）停止完整 launcher / `systemd` 服务），释放 SQLite 进程锁。
+1. 停止整个 v2 服务（Docker 执行 `docker compose stop`；原生包在 Linux 停止完整 launcher / `systemd` 服务 `sudo systemctl stop cpamp.service`，在 macOS 执行 `./cpampctl stop` 或卸载 LaunchAgent，在 Windows 执行 `.\cpampctl.ps1 stop`），释放 SQLite 进程锁。
 2. 按 [备份与恢复](./backup.md) 停机备份单一 `/data` 数据卷（含 Manager 的 `usage.sqlite`、WAL/SHM、`data.key`、存在时的 `usage-archives/`，以及 Embedded 的 `/data/runtime` 与 `/data/runtime-secret/token`）。
 3. 不要删除数据卷、`usage.sqlite.manager.lock` 或安装记录。
 4. 若 Fresh 首次引导尚未提交管理员密钥，不要运行 `reset-admin-key`；使用 `initialize` 重新取得 Handoff 并继续向导。重置命令不会同步 Fresh 的 `AdminInitialized` 状态，提前写入凭证会使 Fresh 状态不一致。
@@ -52,15 +52,22 @@ docker compose up -d
 
 显式指定密钥时，命令只写入摘要、不回显明文（输出 `Use the provided admin key to log in after restarting Manager Server.`）。验证控制台登录与 CPA 连接正常后，删除宿主机上的临时密钥文件 `/srv/new-cpamp-admin-key.txt`。
 
-## Linux 原生包（linux/amd64 与 linux/arm64）
+## 原生包（Linux / macOS / Windows）
 
-停止完整 launcher / `systemd` 服务并完成备份后，从解压后的包根目录执行：
+先按前文备份 `data/` 并停止完整服务，再从解压后的包根目录执行重置，记录新密钥（如配置了 `CPAMP_ADMIN_KEY*` 请同步）后重新启动原服务并验证登录，不要重新运行 `initialize`。
+
+Linux（`linux/amd64` 与 `linux/arm64`，`systemd`）：
 
 ```bash
+sudo systemctl stop cpamp.service
 sudo ./bin/cpamp reset-admin-key --db-path "$PWD/data/usage.sqlite"
+sudo systemctl start cpamp.service
 ```
 
-如需使用 `--admin-key-file`，传入权限受限的宿主机私有文件；成功后重启原服务并验证登录，不要重新运行 `initialize`。
+如需使用 `--admin-key-file`，传入权限受限的宿主机私有文件后再启动 `cpamp.service`。
+
+- **macOS（`darwin/amd64`、`darwin/arm64`）**：单用户非 root 运行，无需 `sudo`。在包根目录依次执行 `./cpampctl stop`（若已通过 `cpampctl install` 托管 LaunchAgent 则先卸载）、`./bin/cpamp reset-admin-key --db-path ./data/usage.sqlite`（按需追加 `--admin-key-file <path>`），保存密钥后执行 `./cpampctl start`（或重新加载 LaunchAgent）。
+- **Windows（`windows/amd64`、`windows/arm64`）**：单用户运行。在包根目录的 PowerShell 中依次执行 `.\cpampctl.ps1 stop`、`.\bin\cpamp.exe reset-admin-key --db-path .\data\usage.sqlite`（按需追加 `--admin-key-file <path>`），保存密钥后执行 `.\cpampctl.ps1 start`。
 
 ::: details 高级：命令内部行为
 `cpamp reset-admin-key`（别名 `reset-admin-password`）在获取独占进程锁后校验目标文件存在、非空且包含 `settings` 与 `usage_events` 表，随后更新 `settings.admin_credential_v1`（保留已有 `CreatedAtMS` 并刷新 `RotatedAtMS`）。命令不启动 HTTP 服务、采集器或后台任务，也不读取 `data.key` 或 `/data/runtime-secret/token`。
@@ -68,7 +75,7 @@ sudo ./bin/cpamp reset-admin-key --db-path "$PWD/data/usage.sqlite"
 
 ## 排障
 
-- `acquire admin reset lock; stop Manager Server and retry`：服务仍在运行或锁被占用；确认 `docker compose stop` 或 `systemctl stop` 已完成，切勿手动删除锁文件。
+- `acquire admin reset lock; stop Manager Server and retry`：服务仍在运行或锁被占用；确认 `docker compose stop`、`systemctl stop`、`./cpampctl stop` 或 `.\cpampctl.ps1 stop` 已完成，切勿手动删除锁文件。
 - `SQLite database not found at ...` / `is empty` / `does not look like a CPAMP Manager Server database`：`--db-path` 指向了错误路径或新挂载的空卷；保持服务停止并核对实际数据卷映射。
 - 生成的新密钥未及时保存：在服务保持停止的状态下重新运行同一命令，会生成新的随机密钥。
 

@@ -13,10 +13,10 @@ You do not need a full `git clone` to deploy or upgrade CPAMP v2 Beta manually. 
 | Fresh single container (`full`, recommended) | `docker-compose.v2-embedded.yml` | No (release asset) | Current `v2` (`v2.0.0-beta.3+`) supports `linux/amd64` and `linux/arm64` with pinned CPA `v8.1.12` (`v2.0.0-beta.1` / `beta.2` were `linux/amd64` + `v8.0.55`); see [Docker Deployment](./docker.md) |
 | Host single-directory bind storage (Linux) | `bin/cpamp-docker-storage.sh` + `docker-compose.bind.yml` | No (2 standalone files) | Supports `prepare` validation and lossless `migrate`; see [Host Bind Storage](./host-bind-storage.md) |
 | Controlled 1.x Docker → v2 upgrade & rollback | `bin/upgrade-cpamp-v2.sh` | No (single self-contained script) | Discovers 1.x, backs up, reconciles, and optionally runs `--handoff-compose`; see [Upgrade CPAMP](../operations/update.md) |
-| Linux Native install (`linux/amd64` & `linux/arm64`) | `cpampctl` + `cpamp.service` inside Native archive | No (release archive) | Includes `checksums.txt` SHA-256 verification (`linux_arm64` from `v2.0.0-beta.3+`); see [Native Packages](./native.md) |
+| Native package install (Linux / macOS / Windows) | Linux: `cpampctl` + `cpamp.service`; macOS: `cpampctl`; Windows: `cpampctl.ps1` | No (release archive) | 6-platform archives (`linux_amd64`/`linux_arm64` `.tar.gz`, `darwin_amd64`/`darwin_arm64` `.tar.gz`, `windows_amd64`/`windows_arm64` `.zip`; macOS/Windows from `v2.0.0-beta.6+`, all with `checksums.txt`); see [Native Packages](./native.md) |
 
 ::: tip Production & Review Practice
-All links below are pinned to an explicit release tag (examples below use the published `v2.0.0-beta.1` tag; note that `v2.0.0-beta.1` / `beta.2` shipped `linux/amd64` only with bundled CPA `v8.0.55`, whereas `linux/arm64` support and bundled CPA `v8.1.12` arrive from `v2.0.0-beta.3+`—substitute the actual target release tag when deploying newer releases). Always download and review scripts locally before running `bash ...`; never pipe remote scripts straight into `curl | bash`.
+All links below are pinned to an explicit release tag (examples below use the published `v2.0.0-beta.1` tag; note that `v2.0.0-beta.1` / `beta.2` shipped `linux/amd64` only with bundled CPA `v8.0.55`, `linux/arm64` support and bundled CPA `v8.1.12` arrive from `v2.0.0-beta.3+`, and macOS and Windows native packages arrive from `v2.0.0-beta.6+`—substitute the actual target release tag when deploying newer releases). Always download and review scripts locally before running `bash ...`; never pipe remote scripts straight into `curl | bash`.
 :::
 
 ## Option 1: Single-Container Quick Deploy (`docker-compose.v2-embedded.yml`)
@@ -93,9 +93,13 @@ bash upgrade-cpamp-v2.sh \
 
 See [Upgrade CPAMP](../operations/update.md) for all flags, guardrails, and recovery details.
 
-## Option 4: Linux Native Package (`cpampctl`)
+## Option 4: Native Packages (Linux / macOS / Windows)
 
-For `linux/amd64` and `linux/arm64` Linux hosts running systemd (the example below uses the published `v2.0.0-beta.1` `linux_amd64` archive; on `linux/arm64`, use `cpamp-native-v2_<tag>_linux_arm64.tar.gz` from `v2.0.0-beta.3+`):
+From `v2.0.0-beta.6+`, native releases ship 6 platform archives (all bundling pinned official CPA `v8.1.12` with `checksums.txt`): `linux_amd64` / `linux_arm64` (`.tar.gz`, with `linux_arm64` from `v2.0.0-beta.3+`), `darwin_amd64` / `darwin_arm64` (`.tar.gz`), and `windows_amd64` / `windows_arm64` (`.zip`). Historical `v2.0.0-beta.1` / `beta.2` shipped `linux_amd64` only (bundled CPA `v8.0.55`).
+
+- **Linux (`linux_amd64` / `linux_arm64`)**: uses `cpampctl` + `cpamp.service` (`systemd`); the command example below uses the published `v2.0.0-beta.1` `linux_amd64` archive (on `linux/arm64`, use `cpamp-native-v2_<tag>_linux_arm64.tar.gz` from `v2.0.0-beta.3+`).
+- **macOS (`darwin_amd64` / `darwin_arm64`, `v2.0.0-beta.6+`)**: single-user non-root runtime using `./cpampctl` (`start`/`stop`/`restart`/`status`/`logs`) or optional LaunchAgent via `./cpampctl install`; if Gatekeeper blocks extracted binaries, clear quarantine first with `xattr -dr com.apple.quarantine <extracted-dir>`.
+- **Windows (`windows_amd64` / `windows_arm64`, `v2.0.0-beta.6+`)**: single-user runtime using PowerShell `.\cpampctl.ps1` (`start`/`stop`/`restart`/`status`/`logs`, with no built-in Windows service registration); if SmartScreen / Mark-of-the-Web blocks the archive or scripts, run `Unblock-File <archive.zip>` (or recursively on the extracted directory) first.
 
 ```bash
 # 1. Download the Native archive and checksums, then verify SHA-256
@@ -113,7 +117,7 @@ sudo systemctl start cpamp.service
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 ```
 
-See [Native Packages](./native.md) for full configuration and operations guidance.
+See [Native Packages](./native.md) for full Linux options as well as complete macOS / Windows non-Linux installation, 1.x migration, and upgrade instructions.
 
 ## 1.x (Before Upgrading)
 

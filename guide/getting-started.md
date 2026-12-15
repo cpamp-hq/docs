@@ -26,7 +26,7 @@ http://<cpa-host>:8317/management.html
 
 ## 路线二：安装完整模式
 
-v2 Beta 完整模式使用单一集成栈（`cpamp-launcher` 在内部统一监管 Runtime Supervisor、Manager、Ingress 与可选托管 CPA，对外只暴露 `18317` 端口与单一 `/data` 数据卷）。大多数环境建议使用 [v2 单镜像 Docker 部署](../deployment/docker.md)；`linux/amd64` 或 `linux/arm64` 主机不使用 Docker 时可使用 [原生包部署](../deployment/native.md)（`linux/arm64` 自 `v2.0.0-beta.3+` 起支持）。从既有 1.x 升级不属于原地覆盖，请按[更新与升级](../operations/update.md)执行离线迁移。
+v2 Beta 完整模式使用单一集成栈（`cpamp-launcher` 在内部统一监管 Runtime Supervisor、Manager、Ingress 与可选托管 CPA，对外只暴露 `18317` 端口与单一 `/data` 数据卷）。大多数环境建议使用 [v2 单镜像 Docker 部署](../deployment/docker.md)（支持 `linux/amd64` 与 `linux/arm64`）；不使用 Docker 时可使用 [原生包部署](../deployment/native.md)，覆盖 Linux（`amd64`/`arm64`，`linux/arm64` 自 `v2.0.0-beta.3+` 起支持）以及 macOS 与 Windows（`amd64`/`arm64`，自 `v2.0.0-beta.6+` 起支持）。从既有 1.x 升级不属于原地覆盖，请按[更新与升级](../operations/update.md)执行离线迁移。
 
 Docker 单容器最短安装流程（当前 `v2` / `v2.0.0-beta.3+` 多架构镜像支持 `linux/amd64` 与 `linux/arm64` 并内置固定 CPA `v8.1.12`；下方命令以已发布的 `v2.0.0-beta.1` Compose 文件为例，该历史版本仅支持 `linux/amd64` 且内置 CPA `v8.0.55`，部署新版时请改用对应版本的 `docker-compose.v2-embedded.yml`；如需 `slim` 镜像或宿主机单目录存储，见[脚本手动部署与升级](../deployment/installer.md)与[Docker 部署](../deployment/docker.md)）：
 

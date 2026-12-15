@@ -147,7 +147,7 @@ External 完整模式不是这个无后端的轻量面板：它需要 Manager，
 
 当你需要请求历史、成本分析或服务端自动化时：
 
-1. 按 [v2 Docker 安装](./docker.md) 或 [Linux 原生包（linux/amd64 与 linux/arm64）](./native.md) 启动 v2 服务。
+1. 按 [v2 Docker 安装](./docker.md) 或 [六平台原生包（Linux / macOS / Windows）](./native.md) 启动 v2 服务。
 2. 通过 `initialize` Handoff 打开浏览器完成首次向导，或访问安装时提交的完整控制台地址（`http://<cpamp-host>:18317<control-prefix>`）并用 CPAMP 管理员密钥登录；新安装不固定使用 `/console`。
 3. 在控制台核对 CPA 连接与请求采集状态。
 

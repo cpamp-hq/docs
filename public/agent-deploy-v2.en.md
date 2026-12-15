@@ -1,6 +1,6 @@
 # CPAMP v2 Beta AI Agent Runbook
 
-You are an operations agent deploying **CPAMP v2 Beta** (`v2.0.0-beta.3+` supports `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.12`; historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55`) or running a controlled 1.x Docker or Linux Native upgrade on the target host. Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
+You are an operations agent deploying **CPAMP v2 Beta** (Docker and Linux `systemd` native packages support `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.12` from `v2.0.0-beta.3+`, while historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55`; from `v2.0.0-beta.6+`, native archives also ship for `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`) or running a controlled 1.x Docker or Linux Native upgrade on the target host. Automated workflows in this runbook apply to **Linux (Docker and Linux `systemd` Native)**; on `v2.0.0-beta.6+` macOS or Windows native hosts, stop running Linux commands and direct the operator to [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html). Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
 
 - Canonical English URL: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
 - Chinese version: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
@@ -8,7 +8,12 @@ You are an operations agent deploying **CPAMP v2 Beta** (`v2.0.0-beta.3+` suppor
 
 ## 1. Verified v2 Beta Release Facts
 
-- **Supported platforms**: **`linux/amd64`** (`x86_64`) and **`linux/arm64`** (`aarch64` / `arm64`, supported from `v2.0.0-beta.3+`; historical published `v2.0.0-beta.1` and `v2.0.0-beta.2` shipped `linux/amd64` only). Still no macOS or Windows native packages exist for v2 Beta.
+- **Supported platforms**:
+  - **Docker & Linux Native**: **`linux/amd64`** (`x86_64`) and **`linux/arm64`** (`aarch64` / `arm64`, supported from `v2.0.0-beta.3+`; historical published `v2.0.0-beta.1` and `v2.0.0-beta.2` shipped `linux/amd64` only). Docker Host Bind storage and `systemd` (`cpamp.service`) apply to Linux only.
+  - **macOS & Windows Native (`v2.0.0-beta.6+` only; NO packages exist for `v2.0.0-beta.1`–`beta.5`)**:
+    - **macOS (`darwin/amd64`, `darwin/arm64`)**: `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` (bundles CPA `v8.1.12`), single-user non-root runtime using `./cpampctl` (`start`/`stop`/`restart`/`status`/`logs`) or optional LaunchAgent via `./cpampctl install`; initial unsigned binaries lack Apple notarization, so clear quarantine with `xattr -dr com.apple.quarantine <extracted-dir>` if Gatekeeper blocks them.
+    - **Windows (`windows/amd64`, `windows/arm64`)**: `cpamp-native-v2_<tag>_windows_<arch>.zip` (bundles CPA `v8.1.12`), single-user runtime using `.\cpampctl.ps1` (`start`/`stop`/`restart`/`status`/`logs`, no built-in Windows service); initial unsigned binaries lack Authenticode signatures, so run `Unblock-File` first if SmartScreen / Mark-of-the-Web blocks them; `windows/arm64` is currently cross-compiled and verified via PE header + SHA-256 checks without native ARM64 hardware verification yet.
+    - **Shared non-Linux limits**: `migrate-from-v1` on macOS and Windows migrates 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` are rejected), and online slot self-update / online CPA updates are disabled (upgrade by stopping, backing up `data/`, and replacing binaries/scripts).
 - **OCI image tags and platform matrix (no leading `v`; Beta does NOT publish `:latest`)**:
   - Current `v2` / `v2.0.0-beta.3+` (dual-arch `linux/amd64` + `linux/arm64` multi-arch Index):
     - `full` (recommended; bundles pinned official CPA `v8.1.12`): `seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
@@ -23,7 +28,7 @@ You are an operations agent deploying **CPAMP v2 Beta** (`v2.0.0-beta.3+` suppor
 Stop execution and wait for explicit human confirmation at every gate below:
 
 1. **Gate G0 (before any mutation)**: Never download files, write configs, pull images, or start/stop containers before running Phase 0 read-only discovery and reporting results.
-2. **Gate G1 (platform check)**: If `uname -s` is not `Linux` or `uname -m` is not one of `x86_64`, `aarch64`, or `arm64`, stop immediately (macOS / Windows native is unsupported). If `uname -m` is `aarch64` / `arm64` and the requested target tag is `linux/amd64`-only `v2.0.0-beta.1` / `beta.2`, stop and tell the user `linux/arm64` requires `v2.0.0-beta.3+`.
+2. **Gate G1 (platform & version gate)**: If the host OS is macOS (`Darwin`) or Windows: stop immediately if targeting `v2.0.0-beta.1`–`beta.5` (no macOS / Windows native packages exist); if targeting `v2.0.0-beta.6+`, stop Linux automation instead of running Linux Docker / `systemd` commands below, tell the user to use the matching native archive (`darwin_*.tar.gz` / `windows_*.zip`), and point them to [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html). On Linux, if `uname -m` is not one of `x86_64`, `aarch64`, or `arm64`, stop immediately; if `uname -m` is `aarch64` / `arm64` and the requested target tag is `linux/amd64`-only `v2.0.0-beta.1` / `beta.2`, stop and require `v2.0.0-beta.3+`.
 3. **Gate G2 (workflow and origin approval)**: Obtain explicit human confirmation of:
    - Execution workflow (Option A / B / C / D) and image variant (`full` or `slim`);
    - `CPAMP_PUBLIC_ORIGIN` (real `https://` origin behind a TLS reverse proxy for production/remote access; plain `http://` only on trusted local or isolated test networks);
@@ -58,7 +63,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 Report the following summary to the user and request confirmation:
 
-- OS and CPU architecture (`Linux x86_64` or `Linux aarch64` / `arm64` check)
+- OS and CPU architecture (Linux `x86_64` / `aarch64` uses the automated workflows below; macOS / Windows requires `v2.0.0-beta.6+` native packages via the Native Packages guide and is unsupported on `beta.1`–`beta.5`)
 - Docker and Docker Compose versions
 - Existing CPAMP / CPA containers, tags, and port `18317` listeners
 - Target filesystem type if considering host bind storage (must be local Linux POSIX: `ext4`, `xfs`, `btrfs`, or `zfs`)
@@ -68,20 +73,26 @@ Report the following summary to the user and request confirmation:
 ## 5. Decision Tree
 
 ```text
-uname -s == Linux && uname -m in {x86_64, aarch64, arm64} ?
-├── No  -> STOP: v2 supports Linux x86_64 / aarch64 only (no macOS / Windows native)
-└── Yes -> Is uname -m in {aarch64, arm64} and target == v2.0.0-beta.1 / beta.2 ?
-    ├── Yes -> STOP: linux/arm64 requires v2.0.0-beta.3+
-    └── No  -> Existing 1.x deployment to migrate?
-        ├── 1.x Docker -> Verify supported v1.14.x (v1.14.10 recommended), CPA v8 (>= v8.0.55), and offline backup confirmed -> Option C
-        ├── 1.x Native -> Verify v1.14.x, managed CPA v8, offline backup, and all paths outside /home|/root|/run/user -> Option D (cpampctl migrate-from-v1)
-        └── No (Fresh install) -> Using Docker on this host?
-            ├── No  -> Option D (Linux Native Package: linux_amd64 or linux_arm64 via cpampctl install)
-            └── Yes -> Need a single host bind directory on local ext4/xfs/btrfs/zfs?
-                ├── Yes -> Option B (Host Bind Storage; supports full or slim)
-                └── No  -> Bundled CPA (recommended full) or External CPA (slim)?
-                    ├── full -> Option A (docker-compose.v2-embedded.yml)
-                    └── slim -> Use docker run with seakee/cpamp:<semver>, edit image: in docker-compose.yml, or use Option B
+What is the target host OS?
+├── macOS (darwin/amd64, darwin/arm64) or Windows (windows/amd64, windows/arm64)
+│   ├── Target is v2.0.0-beta.1..beta.5 -> STOP: no macOS / Windows native packages exist for those releases
+│   └── Target is v2.0.0-beta.6+ -> STOP Linux playbook commands; direct operator to deployment/native.md:
+│       ├── macOS -> cpamp-native-v2_<tag>_darwin_<arch>.tar.gz (xattr quarantine clear + ./cpampctl or ./cpampctl install LaunchAgent)
+│       └── Windows -> cpamp-native-v2_<tag>_windows_<arch>.zip (Unblock-File + .\cpampctl.ps1, no built-in service; windows/arm64 not yet hardware-verified)
+└── Linux (uname -m in {x86_64, aarch64, arm64}) ?
+    ├── No  -> STOP: unsupported Linux architecture
+    └── Yes -> Is uname -m in {aarch64, arm64} and target == v2.0.0-beta.1 / beta.2 ?
+        ├── Yes -> STOP: linux/arm64 requires v2.0.0-beta.3+
+        └── No  -> Existing 1.x deployment to migrate?
+            ├── 1.x Docker -> Verify supported v1.14.x (v1.14.10 recommended), CPA v8 (>= v8.0.55), and offline backup confirmed -> Option C
+            ├── 1.x Native -> Verify v1.14.x, managed CPA v8, offline backup, and all paths outside /home|/root|/run/user -> Option D (cpampctl migrate-from-v1)
+            └── No (Fresh install) -> Using Docker on this host?
+                ├── No  -> Option D (Linux Native Package: linux_amd64 or linux_arm64 via cpampctl install)
+                └── Yes -> Need a single host bind directory on local ext4/xfs/btrfs/zfs?
+                    ├── Yes -> Option B (Host Bind Storage; supports full or slim)
+                    └── No  -> Bundled CPA (recommended full) or External CPA (slim)?
+                        ├── full -> Option A (docker-compose.v2-embedded.yml)
+                        └── slim -> Use docker run with seakee/cpamp:<semver>, edit image: in docker-compose.yml, or use Option B
 ```
 
 ## 6. Controlled Execution Workflows
@@ -183,6 +194,8 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.c
 sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com --confirm
 ```
 
+- **macOS / Windows Native (`v2.0.0-beta.6+` only; do NOT run Linux commands above)**: macOS (`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`) uses `./cpampctl` (or `./cpampctl install` LaunchAgent) with `xattr -dr com.apple.quarantine <extracted-dir>` if blocked; Windows (`cpamp-native-v2_<tag>_windows_<arch>.zip`) uses `.\cpampctl.ps1` (no built-in Windows service; `windows/arm64` cross-compiled + PE/SHA-256 verified without native ARM64 hardware verification yet) with `Unblock-File` if blocked. Both restrict `migrate-from-v1` to 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` rejected) and disable online slot/CPA updates. See [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html).
+
 ## 7. Human Handoff Protocol (Required Output Templates)
 
 ### Template A: Fresh Deployment Handoff
@@ -222,7 +235,7 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 # Option B (Host Bind Compose):
 docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp access show
 
-# Option D (Native Package):
+# Option D (Linux Native Package; on macOS / Windows run bin/cpamp as the current user inside the extracted dir):
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp access show
 ```
 

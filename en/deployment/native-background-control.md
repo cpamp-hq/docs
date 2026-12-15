@@ -1,10 +1,25 @@
 # Native background control
 
-The background scripts, runtime files, and environment variables on this page are for **1.x Stable** only. v2 Beta native packages target Linux (`linux/amd64` and `linux/arm64` from `v2.0.0-beta.3+`; historical `v2.0.0-beta.1` / `beta.2` shipped `linux/amd64` only): install the service with `cpampctl install --home /opt/cpamp`, then use `systemctl` and `journalctl -u cpamp.service` to manage the service and logs. See [v2 native deployment](./native.md).
+This page covers both **v2 Beta** (a 6-platform native control summary) and **1.x Stable** (`cpa-manager-plusctl` / `cpa-manager-plusctl.ps1`) background control. For complete v2 installation, claiming, migration, and upgrade steps, see [v2 native deployment](./native.md).
 
-Use the script from the extracted native package directory.
+## v2 Beta native control overview
 
-## Commands
+Starting with `v2.0.0-beta.6+`, v2 native packages target 6 platforms across Linux, macOS, and Windows (historical `v2.0.0-beta.1` / `beta.2` shipped `linux/amd64` only, and `v2.0.0-beta.3`–`beta.5` shipped `linux/amd64` + `linux/arm64`). Control behavior differs by OS:
+
+| Platform | Control Entry & Service Integration | Supported Commands | Runtime & Security Boundaries |
+| --- | --- | --- | --- |
+| `linux/amd64` / `linux/arm64` | `cpampctl` + `systemd` (`cpamp.service`) | `install`, `upgrade`, `migrate-from-v1` (manage via `systemctl` and `journalctl -u cpamp.service` after install; do not bypass `systemd` with `cpampctl start/stop/restart`) | Root-owned `cpamp-native-launcher` manages the stack and drops only CPA to `cpamp-cpa`; `ProtectHome=true`; online `cpamp-slot` & online CPA updates supported |
+| `darwin/amd64` / `darwin/arm64` | `cpampctl` + LaunchAgent (`~/Library/LaunchAgents/io.cpamp.native.plist`) | `start`, `stop`, `restart`, `status`, `logs [lines\|-f\|--follow]`, `install`, `migrate-from-v1` (no `upgrade`) | Single-user non-root; default label `io.cpamp.native`, logs to `logs/cpamp.log` & `logs/cpamp.err.log`; unsigned first release (`xattr -dr com.apple.quarantine` if blocked); manual full-package upgrade |
+| `windows/amd64` / `windows/arm64` | `cpampctl.ps1` (no built-in Windows Service registration) | `start`, `stop`, `restart`, `status`, `logs [lines\|-f\|--follow]`, `migrate-from-v1` (no `install` or `upgrade`) | Single-user; `cpamp-launcher.exe` enforces private NTFS ACLs, rejects reparse points/junctions/symlinks in path ancestors, holds `run\launcher.lock`, and uses `run\launcher.stop` for graceful shutdown; unsigned first release (`Unblock-File` if blocked); manual full-package upgrade |
+
+- **macOS (`cpampctl`)**: `./cpampctl install [--home DIR] [--plist-dir DIR] [--label NAME] [--no-launchctl]` writes `~/Library/LaunchAgents/io.cpamp.native.plist` (default label `io.cpamp.native`) launching `bin/cpamp-launcher --mode=native --home=<home>` with `RunAtLoad` and `KeepAlive`, and runs `launchctl load` unless `--no-launchctl` is given; do not run LaunchAgent and manual `./cpampctl start` concurrently. `./cpampctl migrate-from-v1` migrates 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` are rejected).
+- **Windows (`cpampctl.ps1`)**: provides no `install` or `upgrade` subcommands. `cpamp-launcher.exe` enforces current-user private NTFS ACLs on `data\`, `run\`, `logs\`, and runtime/gateway directories and rejects ancestor reparse points; prefer environment variables (`CPAMP_HOME`, `CPAMP_PUBLIC_ORIGIN`, `CPAMP_LOG_DIR`, etc.) over complex CLI arguments. `.\cpampctl.ps1 migrate-from-v1` migrates 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` are rejected). `windows/amd64` is verified on Windows 11 hardware, while `windows/arm64` is currently cross-compiled and verified via PE header + SHA-256 checks without native ARM64 hardware verification yet.
+
+## 1.x Stable background control (cpa-manager-plusctl)
+
+The scripts, runtime files, and environment variables below apply to **1.x Stable** only. Use the script from the extracted 1.x native package directory.
+
+### Commands
 
 macOS and Linux:
 
@@ -30,7 +45,7 @@ Windows PowerShell:
 
 `logs [lines]` accepts only a positive integer line count. `logs -f` and `logs --follow` follow the current log stream.
 
-## Runtime files
+### Runtime files
 
 By default, the scripts write runtime state inside the extracted package directory:
 
@@ -41,7 +56,7 @@ By default, the scripts write runtime state inside the extracted package directo
 
 The PID record stores process metadata, not just a raw PID. `status`, `stop`, and `restart` refuse to trust an unverifiable or stale PID record.
 
-## Environment overrides
+### Environment overrides
 
 The scripts support these environment variables:
 
@@ -70,7 +85,7 @@ $env:CPA_MANAGER_PLUS_LOG_DIR = 'C:\cpamp\logs'
 .\cpa-manager-plusctl.ps1 start
 ```
 
-## Security notes
+### Security notes
 
 The Manager Server can print the generated first-start admin key to stdout. In background mode, stdout and stderr are written to log files, so treat the log directory as sensitive.
 
@@ -78,14 +93,13 @@ The default `run/` and `logs/` directories are private. On macOS/Linux, default 
 
 When using custom PID or log file paths, keep the parent directories private and user-controlled. The scripts reject symlinked or reparse-point runtime files and reject existing custom parent directories that are writable by broad local identities such as group/world on Unix or Everyone, Authenticated Users, or Users on Windows.
 
-## Windows argument notes
+### Windows argument notes
 
 Simple `start [args...]` forwarding is supported. Complex Windows arguments containing spaces or quotes can be shell-dependent because PowerShell forwards them through `Start-Process -ArgumentList`.
 
 Prefer environment variables for runtime configuration on Windows.
 
-## Troubleshooting
-
+### Troubleshooting
 `status` reports a stale PID file:
 The recorded process is gone. Run `stop` once to remove the stale PID record.
 

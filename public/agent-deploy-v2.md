@@ -1,6 +1,6 @@
 # CPAMP v2 Beta AI Agent 运行手册
 
-你是一名负责在目标主机上执行 **CPAMP v2 Beta**（`v2.0.0-beta.3+` 支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.12`；历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`）全新部署或 1.x（Docker / Linux Native）受控升级的运维 Agent。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
+你是一名负责在目标主机上执行 **CPAMP v2 Beta**（Docker 与 Linux `systemd` 原生包自 `v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`；自 `v2.0.0-beta.6+` 起原生包还支持 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 `windows/arm64`）全新部署或 1.x（Docker / Linux Native）受控升级的运维 Agent。本手册的自动化命令流程限定在 **Linux（Docker 与 Linux `systemd` 原生包）**；对于 `v2.0.0-beta.6+` 的 macOS / Windows 原生部署，须停止执行 Linux 命令并引导用户改按 [原生包部署](https://cpamp-docs.seakee.dev/next/deployment/native.html) 操作。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
 
 - 本文件规范地址：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
 - 英文版本：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
@@ -8,7 +8,12 @@
 
 ## 1. 已验证的 v2 Beta 基础事实
 
-- **支持平台**：**`linux/amd64`**（`x86_64`）与 **`linux/arm64`**（`aarch64` / `arm64`，自 `v2.0.0-beta.3+` 起提供；历史已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅支持 `linux/amd64`）。仍无 macOS 或 Windows 原生包。
+- **支持平台**：
+  - **Docker 与 Linux 原生包**：**`linux/amd64`**（`x86_64`）与 **`linux/arm64`**（`aarch64` / `arm64`，自 `v2.0.0-beta.3+` 起提供；历史已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅支持 `linux/amd64`）。Docker 宿主目录存储（Host Bind）与 `systemd` 服务（`cpamp.service`）仅适用于 Linux。
+  - **macOS 与 Windows 原生包（仅自 `v2.0.0-beta.6+` 起；`v2.0.0-beta.1`–`beta.5` 无此类包）**：
+    - **macOS（`darwin/amd64`、`darwin/arm64`）**：`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`（内置 CPA `v8.1.12`），单用户非 root 运行，使用 `./cpampctl`（`start`/`stop`/`restart`/`status`/`logs`）或 `./cpampctl install` 注册可选 LaunchAgent；首版未做苹果公证，遇 Gatekeeper 拦截须先执行 `xattr -dr com.apple.quarantine <extracted-dir>`。
+    - **Windows（`windows/amd64`、`windows/arm64`）**：`cpamp-native-v2_<tag>_windows_<arch>.zip`（内置 CPA `v8.1.12`），单用户运行，使用 `.\cpampctl.ps1`（`start`/`stop`/`restart`/`status`/`logs`，无内置 Windows 服务）；首版未签名，遇 SmartScreen / Mark-of-the-Web 拦截须先执行 `Unblock-File`；`windows/arm64` 当前为交叉编译并通过 PE 头与 SHA-256 校验，尚无 ARM64 实机验证。
+    - **非 Linux 共同约束**：macOS / Windows 上 `migrate-from-v1` 仅迁移 1.x Manager 数据（拒绝 `--from-cpa-dir` 与 `--external-cpa-url`），且不支持在线 slot 自更新或在线 CPA 更新（需停服、备份 `data/` 并整包替换升级）。
 - **OCI 镜像标签与架构矩阵（无前导 `v`，不发布 `:latest`）**：
   - 当前 `v2` / `v2.0.0-beta.3+`（双架构 `linux/amd64` + `linux/arm64` 多架构 Index）：
     - `full`（推荐，内置固定官方 CPA `v8.1.12`）：`seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
@@ -23,7 +28,7 @@
 遇到以下任一门禁，必须**停止并等待人工明确答复**后再继续：
 
 1. **门禁 G0（写操作前）**：未完成 Phase 0 只读探测并向用户汇报结果前，禁止下载、写入文件、拉取镜像或启停容器。
-2. **门禁 G1（架构门禁）**：若系统不是 `Linux` 或 `uname -m` 不是 `x86_64`、`aarch64` 或 `arm64`，立即终止（不支持 macOS / Windows 原生部署）。若 `uname -m` 为 `aarch64` / `arm64` 且目标标签为仅支持 `linux/amd64` 的 `v2.0.0-beta.1` / `beta.2`，立即终止并要求改用 `v2.0.0-beta.3+`。
+2. **门禁 G1（平台与版本门禁）**：若系统为 macOS（`Darwin`）或 Windows：目标版本为 `v2.0.0-beta.1`–`beta.5` 时立即终止（这些版本无 macOS / Windows 原生包）；目标版本为 `v2.0.0-beta.6+` 时停止执行下文 Linux Docker / `systemd` 自动命令，告知用户应改用对应平台的原生包（`darwin_*.tar.gz` / `windows_*.zip`）并引导参阅 [原生包部署](https://cpamp-docs.seakee.dev/next/deployment/native.html)。若系统为 Linux 且 `uname -m` 不是 `x86_64`、`aarch64` 或 `arm64`，立即终止；若 `uname -m` 为 `aarch64` / `arm64` 且目标标签为仅支持 `linux/amd64` 的 `v2.0.0-beta.1` / `beta.2`，立即终止并要求改用 `v2.0.0-beta.3+`。
 3. **门禁 G2（方案与 Origin 确认）**：必须获得用户对以下项的明确确认：
    - 执行路径（方案 A / B / C / D）与镜像变体（`full` 或 `slim`）；
    - `CPAMP_PUBLIC_ORIGIN`（公网/跨网必须为真实 `https://` 域名且已配置 TLS 反向代理；明文 `http://` 仅限可信本地或隔离测试网）；
@@ -58,7 +63,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 向用户汇总以下字段并请求确认：
 
-- 操作系统与 CPU 架构（是否满足 `Linux x86_64` 或 `Linux aarch64` / `arm64`）
+- 操作系统与 CPU 架构（Linux `x86_64` / `aarch64` 走下文自动化流程；macOS / Windows 仅 `v2.0.0-beta.6+` 可按原生包文档手工/平台脚本部署，`beta.1`–`beta.5` 不支持）
 - Docker 与 Docker Compose 版本（是否可用）
 - 现有 CPAMP / CPA 容器、版本与端口 `18317` 占用情况
 - 若拟使用宿主目录：目标路径文件系统类型（必须为 `ext4`、`xfs`、`btrfs` 或 `zfs`）
@@ -68,20 +73,26 @@ df -T /srv 2>/dev/null || df -T /var/lib
 ## 5. 路径决策树
 
 ```text
-uname -s == Linux && uname -m in {x86_64, aarch64, arm64} ?
-├── 否 -> 立即停止并报告：v2 仅支持 Linux x86_64 / aarch64（不支持 macOS / Windows 原生部署）
-└── 是 -> 是否为 aarch64/arm64 且目标为 v2.0.0-beta.1 / beta.2 ?
-    ├── 是 -> 立即停止并报告：linux/arm64 需使用 v2.0.0-beta.3+
-    └── 否 -> 宿主机已有运行中或待迁移的 1.x 部署？
-        ├── 1.x Docker -> 核实 1.x 为受支持的 v1.14.x（推荐 v1.14.10）、CPA 为 v8（>= v8.0.55）、离线备份已确认 -> 选【方案 C】
-        ├── 1.x Native -> 核实 v1.14.x、托管 CPA 为 v8、离线备份及所有路径不在 /home|/root|/run/user -> 选【方案 D：cpampctl migrate-from-v1】
-        └── 否（全新部署）-> 目标主机是否使用 Docker？
-            ├── 否 -> 选【方案 D：Linux 原生包（linux_amd64 或 linux_arm64，cpampctl install）】
-            └── 是 -> 是否需要宿主机单一目录直挂（且目标目录在 ext4/xfs/btrfs/zfs 上）？
-                ├── 是 -> 选【方案 B：宿主单一目录存储（支持 full / slim）】
-                └── 否 -> 需要内置 CPA（推荐 full）还是纯外部 CPA（slim）？
-                    ├── full -> 选【方案 A：docker-compose.v2-embedded.yml】
-                    └── slim -> 使用 docker run 指定 seakee/cpamp:<semver>，或显式修改 docker-compose.yml 的 image:，或改用方案 B
+目标主机 OS 是？
+├── macOS (darwin/amd64, darwin/arm64) 或 Windows (windows/amd64, windows/arm64)
+│   ├── 目标版本为 v2.0.0-beta.1 ~ beta.5 -> 立即停止：这些版本没有 macOS / Windows 原生包
+│   └── 目标版本为 v2.0.0-beta.6+ -> 停止执行下文 Linux 命令；引导用户按 deployment/native.md 执行对应原生包流程：
+│       ├── macOS -> cpamp-native-v2_<tag>_darwin_<arch>.tar.gz（xattr 去隔离 + ./cpampctl 或 ./cpampctl install LaunchAgent）
+│       └── Windows -> cpamp-native-v2_<tag>_windows_<arch>.zip（Unblock-File + .\cpampctl.ps1，无内置服务；arm64 尚未实机验证）
+└── Linux (uname -m in {x86_64, aarch64, arm64}) ?
+    ├── 否 -> 立即停止并报告：不支持该 Linux 架构
+    └── 是 -> 是否为 aarch64/arm64 且目标为 v2.0.0-beta.1 / beta.2 ?
+        ├── 是 -> 立即停止并报告：linux/arm64 需使用 v2.0.0-beta.3+
+        └── 否 -> 宿主机已有运行中或待迁移的 1.x 部署？
+            ├── 1.x Docker -> 核实 1.x 为受支持的 v1.14.x（推荐 v1.14.10）、CPA 为 v8（>= v8.0.55）、离线备份已确认 -> 选【方案 C】
+            ├── 1.x Native -> 核实 v1.14.x、托管 CPA 为 v8、离线备份及所有路径不在 /home|/root|/run/user -> 选【方案 D：cpampctl migrate-from-v1】
+            └── 否（全新部署）-> 目标主机是否使用 Docker？
+                ├── 否 -> 选【方案 D：Linux 原生包（linux_amd64 或 linux_arm64，cpampctl install）】
+                └── 是 -> 是否需要宿主机单一目录直挂（且目标目录在 ext4/xfs/btrfs/zfs 上）？
+                    ├── 是 -> 选【方案 B：宿主单一目录存储（支持 full / slim）】
+                    └── 否 -> 需要内置 CPA（推荐 full）还是纯外部 CPA（slim）？
+                        ├── full -> 选【方案 A：docker-compose.v2-embedded.yml】
+                        └── slim -> 使用 docker run 指定 seakee/cpamp:<semver>，或显式修改 docker-compose.yml 的 image:，或改用方案 B
 ```
 
 ## 6. 四种受控执行流程
@@ -183,6 +194,8 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.c
 sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com --confirm
 ```
 
+- **macOS / Windows 原生包（仅 `v2.0.0-beta.6+`，勿运行上方 Linux 命令）**：macOS（`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`）使用 `./cpampctl`（或 `./cpampctl install` LaunchAgent）并在被拦截时先运行 `xattr -dr com.apple.quarantine <extracted-dir>`；Windows（`cpamp-native-v2_<tag>_windows_<arch>.zip`）使用 `.\cpampctl.ps1`（无内置 Windows 服务、`windows/arm64` 仅跨编译 + PE/SHA-256 校验尚未实机验证）并先运行 `Unblock-File`。两者 `migrate-from-v1` 均仅迁移 1.x Manager 数据（拒绝 `--from-cpa-dir` 与 `--external-cpa-url`），且不支持在线更新。详见 [原生包部署](https://cpamp-docs.seakee.dev/next/deployment/native.html)。
+
 ## 7. 人工交接协议（暂停时输出模板）
 
 ### 模板 A：全新部署初始化交接
@@ -222,7 +235,7 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 # 方案 B（宿主目录 Compose）：
 docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp access show
 
-# 方案 D（Native 原生包）：
+# 方案 D（Linux Native 原生包；macOS / Windows 在解压目录内以当前用户运行 bin/cpamp）：
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp access show
 ```
 
