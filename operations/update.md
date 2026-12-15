@@ -139,6 +139,25 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 \
 sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 ```
 
+#### macOS 与 Windows Native 1.x → v2 迁移边界（仅迁移 Manager 数据）
+
+自 `v2.0.0-beta.6+` 起，macOS（`darwin/amd64`、`darwin/arm64`）与 Windows（`windows/amd64`、`windows/arm64`）原生包也内置了 `migrate-from-v1`，采用单用户非 root 模型运行（无需 `sudo`，也不受 Linux `ProtectHome=true` 限制），但具有以下明确边界：
+
+- **仅迁移 1.x Manager 数据**：macOS 与 Windows 上的 `migrate-from-v1` 当前仅迁移 1.x Manager 数据，传入 `--from-cpa-dir` 或 `--external-cpa-url` 会直接拒绝。迁移完成后，在 Upgrade UI 中初始化内置官方 CPA `v8.1.12` 或连接外部 CPA。
+- **macOS（`./cpampctl`）**：若 Gatekeeper 拦截，先执行 `xattr -dr com.apple.quarantine <extracted-dir>`；先执行只读 `--dry-run`（支持 `--from-home <1.x-dir>` 或 `--from-dir <1.x-dir>`），确认后再传 `--confirm`（可选 `--home <v2-dir>`、`--scratch-dir <dir>`）。
+
+```bash
+./cpampctl migrate-from-v1 --from-home <1.x-dir> --dry-run
+./cpampctl migrate-from-v1 --from-home <1.x-dir> --confirm
+```
+
+- **Windows（`.\cpampctl.ps1`）**：若 SmartScreen 拦截，先执行 `Unblock-File <archive.zip>`（或 `Get-ChildItem -Recurse <dir> | Unblock-File`）；先运行 `--dry-run` 预览，确认后再传 `--confirm`（可选 `--scratch-dir <dir>`）。
+
+```powershell
+.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run
+.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --confirm
+```
+
 ### CLI 引擎（高级手动路径）
 
 `bin/upgrade-cpamp-v2.sh` 覆盖 Docker 部署，标准 Linux Native 部署请使用上方的 `cpampctl migrate-from-v1`。仅在定制目录结构或需要手工分步控制时，才需直接调用底层 CLI 升级引擎（下列步骤自包含）：
@@ -194,13 +213,13 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 
 ### 面板一键签名槽位自更新与自动回滚（`v2.0.0-beta.1` 出厂内置）
 
-在单容器 Docker（`slim` / `full`）及以 root 运行的 Linux Native（`systemd`）部署中，v2 由 `cpamp-launcher` 在应用内完成控制面自更新，无需挂载 `/var/run/docker.sock` 或额外部署伴生容器：
+在单容器 Docker（`slim` / `full`）及以 root 运行的 Linux Native（`systemd`）部署中，v2 由 `cpamp-launcher` 在应用内完成控制面自更新，无需挂载 `/var/run/docker.sock` 或额外部署伴生容器（**在线签名槽位自更新仅支持 Linux**；macOS 与 Windows Native 不开放 `slotsEnabled`，也不接受 `cpamp-slot` 上传）：
 
 1. **离线 Ed25519 验签与只读槽位暂存**：在「系统管理 → 系统更新」中可按 `host_platform` 在线自动匹配拉取或离线上传同架构的 `cpamp-slot_<tag>_linux_amd64.tar.gz` / `cpamp-slot_<tag>_linux_arm64.tar.gz` 槽位包（`linux_arm64` 槽位自 `v2.0.0-beta.3+` 起随版签发）。`cpamp-launcher` 先使用编译期内置的离线根公钥（`cpamp-root-2026-01`）验证 `slot-manifest.json.sig`、校验 `min_base_epoch` 与全量成员 SHA-256，再将静态二进制与运行时种子写入 `/data/runtime/cpamp/slots/<ver>/`（属主 `0:0`、二进制 `0555`，Manager `10002`、Supervisor `10001` 与 Ingress `10003` 均无写权限）。
 2. **在线快照、写围栏与原地换代**：点击激活后，Manager 先通过 `VACUUM INTO` 在 `<dataDir>/backups/` 生成停机前在线 SQLite 快照并开启试运行写围栏（暂停外部与后台写入，保持只读查询可用）；`cpamp-launcher` 有序排空子进程后调用 `unix.Exec` 原地替换 `PID 1` 进程镜像（容器不退出），并启动 60 秒 Trial 看门狗与 5 秒零重启稳定期检查（验证 `/health` 返回 `200` 且子进程稳定存活）。
 3. **提交前自动回滚与同代际一键回退**：若新槽位在开放业务写入前未通过健康检查或稳定期，看门狗会自动还原停机前快照并切回上一可用槽位或底座版本；已提交且 SQLite `schema_generation` 未跨代变化的槽位，可在系统更新页一键回退。控制台顶栏、系统更新页与 `/health` 会同时展示当前运行版本（`version`）与底座镜像/原生包版本（`base_version`）。
 
-- **统一离线槽位包（`:slim`、`:full` 与 Linux Native 共用）与控制面边界**：`:slim`、`:full` 与 Linux Native 三种形态共用完全相同的、按宿主机架构匹配的 `cpamp-slot_<tag>_linux_<arch>.tar.gz`（`linux/amd64` 对应 `cpamp-slot_<tag>_linux_amd64.tar.gz`，`linux/arm64` 对应 `cpamp-slot_<tag>_linux_arm64.tar.gz`）——**不存在**单独的 `slim` 或 `full` 槽位包，离线上传时也**不要**上传 `cpamp-native-v2_*` 底座包。更新面板的离线上传视图会直接展示当前架构匹配的槽位包文件名以及 GitHub 官方与镜像加速直链；上传并激活槽位包**仅升级 CPAMP 控制面**，不会改变 CPA 网关二进制（如需升级托管 CPA，请通过下方「CPA 引擎」的 CPA 运行时更新单独处理）。
+- **统一离线槽位包（仅限 Linux `:slim`、`:full` 与 Linux Native 共用）与控制面边界**：`:slim`、`:full` 与 Linux Native 三种形态共用完全相同的、按宿主机架构匹配的 `cpamp-slot_<tag>_linux_<arch>.tar.gz`（`linux/amd64` 对应 `cpamp-slot_<tag>_linux_amd64.tar.gz`，`linux/arm64` 对应 `cpamp-slot_<tag>_linux_arm64.tar.gz`）——**不存在**单独的 `slim` 或 `full` 槽位包，也不存在 macOS/Windows 槽位包，离线上传时亦**不要**上传 `cpamp-native-v2_*` 底座包。更新面板的离线上传视图会直接展示当前架构匹配的槽位包文件名以及 GitHub 官方与镜像加速直链；上传并激活槽位包**仅升级 CPAMP 控制面**，不会改变 CPA 网关二进制（如需升级托管 CPA，请通过下方「CPA 引擎」的 CPA 运行时更新单独处理）。
 - **在线更新的网络代理、透明 TUN Fake-IP 兼容与失败诊断**：CPAMP 签名槽位自更新（`cpamp-launcher`）与 CPA 在线更新 / `:slim` CPA 制品获取（`cpamp-runtime-supervisor`）均支持透明 TUN Fake-IP DNS（支持 IPv4 `198.18.0.0/15` 与 IPv6 `fc00::/18`，按 `api.github.com` 实际解析到的地址族按族放行，同时继续拦截 `fd00::/8`、`fc00:4000::/18`–`fcff::/16`、`::1`、`fe80::/10`、私网/回环/RFC 6598 IPv4 及 `198.18.x.x`、`[fc00::x]`、`[::ffff:198.18.x.x]` 等字面 Fake-IP URL）以及在容器或原生 `systemd`（`/opt/cpamp/cpamp.env`）中显式配置的 `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`（兼容小写 `https_proxy` / `http_proxy` / `no_proxy` 且大写优先；支持 `http`、`https`、`socks5`、`socks5h`；`localhost` 与回环地址永不走代理，内部回环健康探测保持直连）。当在线下载失败或下载体积与预期不匹配时，更新面板会展示经脱敏的单行失败详情（已剥离控制字符、URL/代理凭证、查询/片段参数与本地临时文件路径），并可与 `cpamp-launcher` stderr 日志对照排查。
 
 ### 手动更新 Docker 镜像或 Native 底座包
@@ -214,13 +233,15 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 sudo ./cpampctl upgrade --home /opt/cpamp
 ```
 
+- **macOS 与 Windows 原生包（`darwin/{amd64,arm64}` 与 `windows/{amd64,arm64}`）**：`./cpampctl upgrade` 仅适用于 Linux `systemd`（`cpampctl.ps1` 无 `upgrade` 子命令），且非 Linux 平台不支持在线签名槽位自更新与在线 CPA 更新（内置 CPA 保持固定 `v8.1.12`）。macOS 升级时先停止服务（`./cpampctl stop` 或卸载 LaunchAgent），备份 `data/` 及任何自定义 `config.json` 或 `~/Library/LaunchAgents/io.cpamp.native.plist` 修改（macOS 不加载 `cpamp.env`，该文件仅限 Linux `cpamp.service`），用新版 `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` 中的二进制与脚本覆盖替换（必要时执行 `xattr -dr com.apple.quarantine`）并保留 `data/` 与上述自定义配置/plist 后重启；Windows 升级时先运行 `.\cpampctl.ps1 stop`，备份 `data\` 及任何自定义 `config.json`，对新版 `cpamp-native-v2_<tag>_windows_<arch>.zip` 执行 `Unblock-File` 解锁并保留 `data\` 与自定义配置替换二进制与脚本后再运行 `.\cpampctl.ps1 start`。
+
 ### 跨代际数据库围栏与 `recovery_required` 人工恢复
 
 v2 在 SQLite 中维护单调递增的 `upgrade_schema_meta` 与 `PRAGMA user_version` 降级围栏：旧版本二进制检测到高代际数据库时会在零写入状态下拒绝启动，防止误回退损坏数据。新版本完成迁移并开放业务写入后，系统**不会**静默自动还原旧快照，以免无声丢弃升级后新产生的用量与配置记录。若自动回滚异常中断使槽位状态进入 `recovery_required` 横幅锁定态，或确需放弃升级后新增写入并人工回退数据库，请先停止服务再按[升级前自动快照与事后人工恢复](./backup.md#升级前自动快照与事后人工恢复-restore-pre-migrate)执行 `cpamp restore-pre-migrate`。
 
 ### 内置 CPA 引擎更新与切回内置基线
 
-Managed 模式的「系统更新 → CPA 引擎」仅接受官方 CPA `v8`（最低 `v8.0.55`；当前 `v2` / `v2.0.0-beta.3+` 内置基线为 `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`），并在目标制品通过摘要与运行确认后记录来源血统（`selection-provenance.json`）：
+Managed 模式的「系统更新 → CPA 引擎」仅接受官方 CPA `v8`（最低 `v8.0.55`；当前 `v2` / `v2.0.0-beta.3+` 内置基线为 `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`），且**在线 Managed CPA 更新仅支持 Linux（Docker 与 Linux Native）**；在 macOS 与 Windows Native 上不提供在线 Managed CPA 更新，内置 CPA 将保持固定 `v8.1.12` 直至下一次整包替换升级。通过摘要与运行确认后记录来源血统（`selection-provenance.json`）：
 
 - **`:full` 切回内置基线（`adopt-baseline`）**：若此前通过面板将内置 CPA 热更新到了其他 `v8.x` 版本（标记为 `user_update`），可在 CPA 引擎卡片一键执行「切回内置基线」，清除外部覆盖选择并回归当前底座内置且校验通过的 CPA 基线。
 - **`:slim` 跨版本基线演进（`baseline_acquire`）**：当 `:slim` 实例更新底座镜像且新镜像锁定更高版本的官方 CPA 时，若当前仍处于初始基线（未由管理员手动覆写为 `user_update`），可在面板或向导中按固定摘要获取新基线 CPA 制品，不会覆盖管理员主动锁定的自定义 CPA 版本。
@@ -250,6 +271,8 @@ Linux 原生包（`linux/amd64` 与 `linux/arm64`）在停止完整 launcher / `
 ```bash
 sudo ./bin/cpamp cleanup-derived --db-path "$PWD/data/usage.sqlite"
 ```
+
+在 macOS 与 Windows Native 上同样先停止完整服务（`./cpampctl stop` 或 `.\cpampctl.ps1 stop`），再显式指定 `--db-path` 调用 `./bin/cpamp cleanup-derived --db-path ./data/usage.sqlite`（或 `.\bin\cpamp.exe cleanup-derived --db-path .\data\usage.sqlite`）。
 
 ## 1.x（升级前）
 

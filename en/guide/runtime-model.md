@@ -22,7 +22,7 @@ Once prefixes are committed, Ingress routes only the committed `<control-prefix>
 - **Independent vs shared prefixes**: Managed uses separate Control and Inference prefixes by default; sharing one prefix requires explicit confirmation and forwards only supported model protocol subpaths (`/v1/*`, `/v1beta/*`, `/openai/v1/*`, `/backend-api/codex/*`, `/api/provider/*`) while keeping `/v0`, `/v8`, `/management.html`, and OAuth callbacks blocked. Ingress strips `<inference-prefix>` once internally before forwarding to managed CPA.
 - **Fail-closed posture**: before setup commits or while an older Managed v2 installation awaits its one-time inference prefix completion, the model gateway stays `503`. After Managed commits its inference prefix, unprefixed `/v1/*`, `/management.html`, and `/` return `404` without fallback or redirect. External provides no Manager inference entry, so these paths remain `503`. Both modes deny `/v8/management/*` with `404`. Pre-commit browser navigation redirects to `/.well-known/cpamp-bootstrap/ui` only when Manager positively confirms pre-commit Bootstrap. Manager handles `/health`, `/v0/resource/plugins/*`, and `GET`/`HEAD` `/favicon.ico` and `/apple-touch-icon.png`.
 
-Install: [v2 Docker](../deployment/docker.md) / [Linux Native (linux/amd64 & linux/arm64)](../deployment/native.md). Operate: [Backup](../operations/backup.md) / [Licensing and Release Assets](../reference/releases.md).
+Install: [v2 Docker](../deployment/docker.md) / [Native Packages (Linux / macOS / Windows)](../deployment/native.md). Operate: [Backup](../operations/backup.md) / [Licensing and Release Assets](../reference/releases.md).
 
 ## Where requests and keys go
 
@@ -37,7 +37,7 @@ Never put the CPAMP Admin Key or CPA Management Key into regular model clients. 
 
 ## Next steps
 
-- Deploy Full Mode: [v2 Docker Installation](../deployment/docker.md) or [Linux Native Package (linux/amd64 & linux/arm64)](../deployment/native.md)
+- Deploy Full Mode: [v2 Docker Installation](../deployment/docker.md) or [Native Packages (Linux / macOS / Windows)](../deployment/native.md)
 - Compare Full Mode and Lightweight Panel: [Choose How To Run CPAMP](./choosing-a-panel.md)
 - Configure Codex, Claude Code, OpenCode, and SDK clients: [Connect Clients](../gateway/clients.md)
 - Diagnose missing monitoring records: [Request Monitoring Has No Data](../troubleshooting/request-monitoring.md)

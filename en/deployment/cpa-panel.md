@@ -147,7 +147,7 @@ The lightweight panel does not connect to or read a separately running Manager S
 
 When you need request history, cost analytics, or server-side automation:
 
-1. Start v2 with [v2 Docker Installation](./docker.md) or [Linux Native Package (linux/amd64 & linux/arm64)](./native.md).
+1. Start v2 with [v2 Docker Installation](./docker.md) or [6-platform Native Packages (Linux / macOS / Windows)](./native.md).
 2. Complete browser setup via the host `initialize` Handoff, or open the committed full-console address (`http://<cpamp-host>:18317<control-prefix>`) and sign in with the CPAMP Admin Key. New installations do not use a fixed `/console` path.
 3. Verify the CPA connection and request collection in the console.
 

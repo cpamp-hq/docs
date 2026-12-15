@@ -1,21 +1,32 @@
-# Native packages (v2 Beta: linux/amd64 and linux/arm64)
+# Native packages (v2 Beta: 6 platforms across Linux, macOS, and Windows)
 
-## v2 Beta: Linux dual-arch (linux/amd64 and linux/arm64)
+## v2 Beta: 6-platform native packages (linux / darwin / windows)
 
-v2 Beta native release assets are published for **`cpamp-native-v2_<ver>_linux_amd64.tar.gz`** (`x86_64`) and **`cpamp-native-v2_<ver>_linux_arm64.tar.gz`** (`aarch64` / `arm64`). Download the archive matching your host architecture manually from the matching GitHub Prerelease and verify it against that release's `checksums.txt`. Note that historical `v2.0.0-beta.1` and `v2.0.0-beta.2` prereleases shipped `linux_amd64` only (with bundled CPA `v8.0.55`); `linux_arm64` native packages and bundled CPA `v8.1.12` arrive with current `v2` / `v2.0.0-beta.3+` releases. Do not derive a v2 download URL from the 1.x `cpa-manager-plus_<ver>_<os>_<arch>` names. v2 Beta still ships **no** `darwin_amd64`, `darwin_arm64`, `windows_amd64`, or `windows_arm64` native packages. Those platforms can stay on 1.x Stable or run [Embedded Beta](./docker.md) on a `linux/amd64` or `linux/arm64` Docker host. External is a CPA operating mode, not a native package for unsupported platforms.
+Starting with `v2.0.0-beta.6+`, v2 Beta native release assets cover **6 platforms** (`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`), all bundling pinned official CPA `v8.1.12`. Historically, `v2.0.0-beta.1` and `v2.0.0-beta.2` shipped `linux_amd64` only (with bundled CPA `v8.0.55`), and `v2.0.0-beta.3` through `v2.0.0-beta.5` shipped `linux_amd64` and `linux_arm64` (with bundled CPA `v8.1.12`). Download the archive matching your host manually from the corresponding GitHub Prerelease and verify it against `checksums.txt`; do not derive a v2 download URL from the 1.x `cpa-manager-plus_<ver>_<os>_<arch>` names. For single-image container deployments, run [Embedded Beta](./docker.md) on a `linux/amd64` or `linux/arm64` host.
+
+First-release macOS and Windows native packages ship **unsigned binaries** (no Apple notarization or Windows Authenticode signature yet). Signed control-plane slot archives (`cpamp-slot_<tag>_linux_{amd64,arm64}.tar.gz`) and online slot/CPA self-updates remain **Linux dual-arch only**, and `windows/arm64` is currently cross-compiled and verified via PE header + SHA-256 checks without native ARM64 hardware verification yet.
+
+| Platform | Release Asset Filename (`<tag>` includes `v` prefix) | Format & Control Script | Online Slot / Online CPA Update | Verification Level |
+| --- | --- | --- | --- | --- |
+| `linux/amd64` | `cpamp-native-v2_<tag>_linux_amd64.tar.gz` | `.tar.gz`; `cpampctl`, `cpamp.service`, `cpamp-native-launcher` | Supported (`cpamp-slot` + online CPA updates) | Full hardware/runtime verification (`v2.0.0-beta.1+`) |
+| `linux/arm64` | `cpamp-native-v2_<tag>_linux_arm64.tar.gz` | `.tar.gz`; `cpampctl`, `cpamp.service`, `cpamp-native-launcher` | Supported (`cpamp-slot` + online CPA updates) | Full hardware/runtime verification (`v2.0.0-beta.3+`) |
+| `darwin/amd64` | `cpamp-native-v2_<tag>_darwin_amd64.tar.gz` | `.tar.gz`; `cpampctl` (LaunchAgent) | Unavailable (`unsupported_platform`; manual full-package upgrade) | `v2.0.0-beta.6+` (unsigned first release) |
+| `darwin/arm64` | `cpamp-native-v2_<tag>_darwin_arm64.tar.gz` | `.tar.gz`; `cpampctl` (LaunchAgent) | Unavailable (`unsupported_platform`; manual full-package upgrade) | `v2.0.0-beta.6+` (unsigned first release) |
+| `windows/amd64` | `cpamp-native-v2_<tag>_windows_amd64.zip` | `.zip`; `cpampctl.ps1` | Unavailable (`unsupported_platform`; manual full-package upgrade) | Verified on Windows 11 hardware (`v2.0.0-beta.6+`; unsigned first release) |
+| `windows/arm64` | `cpamp-native-v2_<tag>_windows_arm64.zip` | `.zip`; `cpampctl.ps1` | Unavailable (`unsupported_platform`; manual full-package upgrade) | Cross-compiled + PE header & SHA-256 verified (no native ARM64 hardware run yet; `v2.0.0-beta.6+`; unsigned first release) |
 
 ### Package contents and process boundary
 
-Unlike the 1.x single-binary package below, v2 includes:
+Unlike the 1.x single-binary package below, a v2 native package includes:
 
-- `bin/cpamp`, `bin/cpamp-ingress`, `bin/cpamp-runtime-supervisor`, and `bin/cli-proxy-api` (pinned official CPA `v8.1.12` on current `v2`; `v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`).
-- `cpamp-native-launcher` (at the root and in `bin/`), `cpampctl`, and `cpamp.service`.
-- `share/cpamp/runtime/cpa-artifact.json`, `share/cpamp/runtime/config.seed.yaml`, root `LICENSE`, and `share/licenses/cli-proxy-api/LICENSE`.
+- `bin/cpamp`, `bin/cpamp-ingress`, `bin/cpamp-runtime-supervisor`, `bin/cli-proxy-api` (`.exe` on Windows; current `v2` bundles pinned official CPA `v8.1.12`, with `v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`), and `bin/cpamp-launcher` (`bin/cpamp-launcher.exe` on Windows).
+- OS-specific root scripts and unit files: `cpampctl`, `cpamp.service`, and `cpamp-native-launcher` (also under `bin/cpamp-native-launcher`) on Linux; `cpampctl` on macOS; `cpampctl.ps1` on Windows.
+- `share/cpamp/runtime/{cpa-artifact.json,config.seed.yaml,seed-lineage.json}`, `share/cpamp/provenance.json`, `share/cpamp/release/{base-abi.json,fullweb-manifest.json,public-api-transport-contract.json,third-party-inventory.txt}`, `share/cpamp/release/source-dependency-inventory.json`, root `LICENSE`, and `share/licenses/` (including `share/licenses/cli-proxy-api/LICENSE` and per-component `inventory.json`).
 - `data/`, `run/`, and `logs/`; Manager defaults to `data/usage.sqlite` and `data/data.key`, Runtime to `data/runtime/`. Backups must also include SQLite WAL/SHM, `usage-archives/` when present, and Runtime state; see [Backup and Restore](../operations/backup.md).
 
-The launcher manages Runtime Supervisor, Manager, and Ingress, with CPA managed by Runtime. Starting only the Manager binary does not start this stack. The launcher runs as root and only the CPA child drops to a dedicated identity; `cpampctl install` creates `cpamp-cpa` and the isolated directory layout. Do not use the 1.x single-process systemd example below for v2.
+The launcher manages Runtime Supervisor, Manager, and Ingress, with CPA managed by Runtime. Starting only the Manager binary does not start this stack. On Linux, the launcher runs as root and only the CPA child drops to `cpamp-cpa` (`cpampctl install` creates `cpamp-cpa` and the isolated directory layout). On macOS and Windows, CPAMP uses a **single-user non-root** model with no `sudo` or separate `cpamp-cpa` system account required. Do not apply the 1.x single-process examples below to v2.
 
-### Install and claim
+### Linux install and claim (systemd)
 
 Extract into a fixed directory (the example uses `/opt/cpamp`, directly containing `bin/` and the control script, not another nested archive directory). From that directory:
 
@@ -49,7 +60,7 @@ sudo systemctl status cpamp.service
 
 Append the entire Handoff path to the public origin in a browser, set an Admin Key, and configure the access prefixes—new installations pre-fill separate 16-character CSPRNG prefixes instead of a fixed `/console` default, allow independent custom paths or independent re-randomization, and require an explicit confirmation to share one prefix (External sets only the control prefix and clients call the External CPA's actual URL directly). Then select New Managed / Adopt / External and complete qualification (v2 supports CPA v8 only—current `v2` bundles pinned `v8.1.12`, with `v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`, rejecting `< 8` and `9+` without promising future major versions; public Fresh Adopt admits only network-existing CPA v8 `network_existing` and refuses `legacy_managed`; External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification). For New Managed, save the one-time Client Key shown on completion and verify a model request through `<origin><inference-prefix>/v1` (OpenAI) or `<origin><inference-prefix>` (Claude/Gemini native); keep Admin Key and Client Key strictly separate. After installation, later logins open the committed control prefix (for example `https://cpamp.example.com/<your-control-prefix>`, with frontend API `<control-prefix>/api/v2/*`; existing v2 installations that committed `/console` keep it, and old Managed instances without an inference prefix complete it once after signing in without falling back to `/` or unprefixed `/v1`). Ordinary patches preserve committed prefixes with no generic editor or env-var second authority. v2 does not serve `/management.html`, which returns 404. If behind a reverse proxy, forward complete prefixed paths without double-stripping and support SSE and WebSocket ([Reverse Proxy](./reverse-proxy.md)). Stop the entire service before reissuing `initialize`, resetting Admin, backing up, or migrating; do not run systemd and `cpampctl start` concurrently. Existing 1.x Native users must follow [`cpampctl migrate-from-v1`](#migrate-from-v1) below and the [v1.14.10 offline migration and rollback procedure](../operations/update.md) (Managed upgrade sources must also already run CPA v8 before stopping, and upgrade verification configures access prefixes and opens at the committed control prefix rather than `/management.html`); never start v2 directly against the old data directory.
 
-Check Native licensing using the actual package's `LICENSE` and `share/licenses/cli-proxy-api/LICENSE`. Container third-party inventory and Provenance paths do not apply to Native; see [Releases and Licensing](../reference/releases.md).
+Check Native licensing and build evidence under the package root using `LICENSE`, `share/licenses/` (including `share/licenses/cli-proxy-api/LICENSE` and per-component `inventory.json`), `share/cpamp/release/third-party-inventory.txt`, `share/cpamp/release/source-dependency-inventory.json`, and `share/cpamp/provenance.json`. Container `/usr/local/share/...` paths apply only to Docker images, whereas Native uses the relative `share/...` layout; see [Releases and Licensing](../reference/releases.md).
 
 ### Migrating from 1.x Native to v2 (`cpampctl migrate-from-v1`) {#migrate-from-v1}
 
@@ -111,6 +122,59 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 ```
 
 `--rollback` stops and disables `cpamp.service`, restores and restarts the recorded 1.x service if it was originally enabled/active, and leaves 1.x data untouched (retaining the v2 directory and backup bundle for diagnostics).
+
+### macOS (darwin/amd64 and darwin/arm64)
+
+- **Unsigned first release & Gatekeeper quarantine**: First-release macOS binaries (`v2.0.0-beta.6+`) do not have Apple notarization yet. After verifying `checksums.txt` and extracting `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`, clear the quarantine attribute if Gatekeeper blocks the extracted binaries: `xattr -dr com.apple.quarantine <extracted-dir>`.
+- **Single-user non-root runtime & listeners**: Runs under your user account without `sudo` or a separate `cpamp-cpa` system user. Default Ingress listener is `0.0.0.0:18317` (internal loopbacks `18318`, `18319`, `18320`, `8317`). macOS does **not** load `<home>/cpamp.env` on startup (that file is read only by Linux `cpamp.service`): pass `CPAMP_HOME`, `CPAMP_PUBLIC_ORIGIN`, `CPAMP_LOG_DIR`, and similar overrides via shell environment variables when calling `./cpampctl start`; when managed by LaunchAgent, set the installation home via `./cpampctl install --home <dir>` and place env-only Manager/proxy variables such as `CPAMP_PUBLIC_ORIGIN` in `<key>EnvironmentVariables</key>` inside `~/Library/LaunchAgents/io.cpamp.native.plist` (edit `ProgramArguments` and `StandardOutPath`/`StandardErrorPath` if moving paths on an existing plist); `config.json` (`bin/config.json` or `CPAMP_CONFIG`) applies only to supported Manager JSON settings such as `edgeAuthSameOriginCookies` and does not accept `CPAMP_HOME`, `CPAMP_PUBLIC_ORIGIN`, or `CPAMP_LOG_DIR`.
+- **Background control & LaunchAgent install**: Use `./cpampctl start | stop | restart | status | logs [lines|-f|--follow]` for background process control, or run `./cpampctl install [--home DIR] [--plist-dir DIR] [--label NAME] [--no-launchctl]` to write `~/Library/LaunchAgents/io.cpamp.native.plist` (default label `io.cpamp.native`) launching `bin/cpamp-launcher --mode=native --home=<home>` with `RunAtLoad` and `KeepAlive`, logging to `logs/cpamp.log` and `logs/cpamp.err.log`, and running `launchctl load` unless `--no-launchctl` is given. After initializing, open `<origin>/.well-known/cpamp-bootstrap/ui#handoff=...` to set the Admin Key, prefixes, and CPA mode (`/management.html` is not served). Do not run LaunchAgent and manual `./cpampctl start` concurrently.
+
+```bash
+xattr -dr com.apple.quarantine ./cpamp-native-v2_<tag>_darwin_arm64
+cd ./cpamp-native-v2_<tag>_darwin_arm64
+USAGE_DATA_DIR="$PWD/data" ./bin/cpamp initialize
+./cpampctl install --home "$PWD"
+./cpampctl status
+```
+
+- **1.x → v2 migration (Manager data only)**: Run `./cpampctl migrate-from-v1 --from-home <1.x-dir> --dry-run` (or `--from-dir <1.x-dir>`) to preview, then re-run with `--confirm` (optional `--home <v2-dir>`, `--scratch-dir <dir>`). **Important**: macOS currently migrates **1.x Manager data only** (`--from-cpa-dir` and `--external-cpa-url` are rejected on macOS); configure the bundled `v8.1.12` Managed CPA or connect an External CPA in the Upgrade UI afterward.
+
+```bash
+# 1. Read-only dry-run (Manager data only; rejects --from-cpa-dir and --external-cpa-url)
+./cpampctl migrate-from-v1 --from-home <1.x-dir> --dry-run
+# 2. Execute migration after confirmation (optional --home <v2-dir> --scratch-dir <dir>)
+./cpampctl migrate-from-v1 --from-home <1.x-dir> --confirm
+```
+
+- **Manual full-package upgrade**: `./cpampctl upgrade` is Linux `systemd`-only, and both online signed-slot self-updates (`slotsEnabled` is Linux-only) and online Managed CPA updates are unavailable on macOS (bundled CPA stays pinned at `v8.1.12` until the next full Native package upgrade). To upgrade v2 on macOS, stop CPAMP (`./cpampctl stop` or unload the LaunchAgent), back up `data/` (along with any custom `config.json` or modified `~/Library/LaunchAgents/io.cpamp.native.plist`), replace the binaries and scripts from the new `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` while preserving `data/` (and any custom `config.json` or LaunchAgent plist edits), and start again.
+
+### Windows (windows/amd64 and windows/arm64)
+
+- **Unsigned first release, SmartScreen unblocking, and verification scope**: First-release Windows binaries (`v2.0.0-beta.6+`) do not carry a Windows Authenticode signature yet. Verify `checksums.txt`, and if SmartScreen / Mark-of-the-Web blocks the archive or extracted scripts, unblock first with `Unblock-File <archive.zip>` (or `Get-ChildItem -Recurse <dir> | Unblock-File`). Validation coverage: `windows/amd64` is verified on Windows 11 hardware, while `windows/arm64` is currently cross-compiled and verified via PE header + SHA-256 checks without native ARM64 hardware verification yet.
+- **Single-user runtime & NTFS security contract**: Runs as a single-user process with no built-in Windows Service registration (`cpampctl.ps1` does **not** have `install` or `upgrade` subcommands). Default Ingress listener is `0.0.0.0:18317` (internal loopbacks `18318`, `18319`, `18320`, `8317`). `cpamp-launcher.exe` enforces current-user private NTFS ACLs on `data\`, `run\`, `logs\`, and runtime/gateway directories, rejects reparse points / junctions / symlinks in path ancestors, holds `run\launcher.lock` to prevent concurrent launches, and performs graceful shutdown via `run\launcher.stop`. Prefer environment variables (`CPAMP_HOME`, `CPAMP_PUBLIC_ORIGIN`, etc.) over complex CLI arguments.
+- **Background control & initialization**: Use `.\cpampctl.ps1 start | stop | restart | status | logs [lines|-f|--follow]`, run `.\bin\cpamp.exe initialize`, and complete setup in the browser.
+
+```powershell
+Unblock-File .\cpamp-native-v2_<tag>_windows_amd64.zip
+Expand-Archive .\cpamp-native-v2_<tag>_windows_amd64.zip -DestinationPath .\cpamp
+cd .\cpamp
+Get-ChildItem -Recurse . | Unblock-File
+$env:USAGE_DATA_DIR = "$PWD\data"
+.\bin\cpamp.exe initialize
+.\cpampctl.ps1 start
+.\cpampctl.ps1 status
+```
+
+- **1.x → v2 migration (Manager data only)**: Run `.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run`, then `--confirm` (optional `--scratch-dir <dir>`). **Important**: Windows currently migrates **1.x Manager data only** (`--from-cpa-dir` and `--external-cpa-url` are rejected on Windows); configure the bundled `v8.1.12` Managed CPA or connect an External CPA in the Upgrade UI afterward.
+
+```powershell
+.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run
+.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --confirm
+```
+
+- **Manual full-package upgrade**: Online slot self-update and online managed CPA updates are disabled on Windows (bundled CPA stays pinned at `v8.1.12`). Download and unblock the new `cpamp-native-v2_<tag>_windows_<arch>.zip`, run `.\cpampctl.ps1 stop`, back up `data\`, replace binaries and scripts while preserving `data\`, and run `.\cpampctl.ps1 start`.
+
+---
 
 ## 1.X Stable: multi-platform single-binary packages
 

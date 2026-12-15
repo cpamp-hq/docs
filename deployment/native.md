@@ -1,21 +1,32 @@
-# 原生包部署（v2 Beta 支持 linux/amd64 与 linux/arm64）
+# 原生包部署（v2 Beta 支持 Linux / macOS / Windows 六平台）
 
-## v2 Beta：Linux 双架构（linux/amd64 与 linux/arm64）
+## v2 Beta：六平台原生包（linux / darwin / windows）
 
-v2 Beta 原生发行资产按宿主机架构分为 **`cpamp-native-v2_<ver>_linux_amd64.tar.gz`**（`x86_64`）与 **`cpamp-native-v2_<ver>_linux_arm64.tar.gz`**（`aarch64` / `arm64`），从对应的 GitHub Prerelease 手动下载并按同版 `checksums.txt` 核验。历史预发布 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`），`linux_arm64` 原生包与内置 CPA `v8.1.12` 自当前 `v2` / `v2.0.0-beta.3+` 起提供。不要用 1.x 的 `cpa-manager-plus_<ver>_<os>_<arch>` 命名推算 v2 下载地址。v2 Beta 仍**不发布** `darwin_amd64`、`darwin_arm64`、`windows_amd64`、`windows_arm64` 原生包；这些平台继续使用 1.x Stable，或在 `linux/amd64` 或 `linux/arm64` Docker 主机上运行 [Embedded Beta](./docker.md)。External 是 CPA 的运维模式，不会使未支持平台获得 v2 原生包。
+自 `v2.0.0-beta.6+` 起，v2 Beta 原生发行资产覆盖 **6 个平台**（`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`），均内置固定官方 CPA `v8.1.12`。历史预发布版本中，`v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`），`v2.0.0-beta.3` 至 `v2.0.0-beta.5` 提供 `linux_amd64` 与 `linux_arm64`（内置 CPA `v8.1.12`）。请从对应的 GitHub Prerelease 手动下载与宿主机匹配的归档，并按同版 `checksums.txt` 校验；不要用 1.x 的 `cpa-manager-plus_<ver>_<os>_<arch>` 命名推算 v2 下载地址。若需通过单镜像容器部署，可在 `linux/amd64` 或 `linux/arm64` 宿主机运行 [Embedded Beta](./docker.md)。
+
+macOS 与 Windows 首版原生包均为**未签名二进制**（尚未加入 Apple 公证或 Windows Authenticode 签名）；`cpamp-slot_<tag>_linux_{amd64,arm64}.tar.gz` 离线签名槽位包及在线槽位/CPA 自更新仅支持 **Linux 双架构**，`windows/arm64` 目前通过交叉编译生成并完成 PE 头与 SHA-256 校验（尚无原生 ARM64 实机验证）。
+
+| 平台 | 发行资产文件名（`<tag>` 含 `v` 前缀） | 格式与控制脚本 | 在线槽位 / 在线 CPA 更新 | 验证级别 |
+| --- | --- | --- | --- | --- |
+| `linux/amd64` | `cpamp-native-v2_<tag>_linux_amd64.tar.gz` | `.tar.gz`；`cpampctl`、`cpamp.service`、`cpamp-native-launcher` | 支持（`cpamp-slot` + 在线 CPA 更新） | 实机完整验证（`v2.0.0-beta.1+`） |
+| `linux/arm64` | `cpamp-native-v2_<tag>_linux_arm64.tar.gz` | `.tar.gz`；`cpampctl`、`cpamp.service`、`cpamp-native-launcher` | 支持（`cpamp-slot` + 在线 CPA 更新） | 实机完整验证（`v2.0.0-beta.3+`） |
+| `darwin/amd64` | `cpamp-native-v2_<tag>_darwin_amd64.tar.gz` | `.tar.gz`；`cpampctl`（LaunchAgent） | 不支持（`unsupported_platform`，手动整包替换） | `v2.0.0-beta.6+`（首版未公证） |
+| `darwin/arm64` | `cpamp-native-v2_<tag>_darwin_arm64.tar.gz` | `.tar.gz`；`cpampctl`（LaunchAgent） | 不支持（`unsupported_platform`，手动整包替换） | `v2.0.0-beta.6+`（首版未公证） |
+| `windows/amd64` | `cpamp-native-v2_<tag>_windows_amd64.zip` | `.zip`；`cpampctl.ps1` | 不支持（`unsupported_platform`，手动整包替换） | Windows 11 实机验证（`v2.0.0-beta.6+`，首版未签名） |
+| `windows/arm64` | `cpamp-native-v2_<tag>_windows_arm64.zip` | `.zip`；`cpampctl.ps1` | 不支持（`unsupported_platform`，手动整包替换） | 交叉编译 + PE 头与 SHA-256 校验（暂无 ARM64 实机验证，`v2.0.0-beta.6+`，首版未签名） |
 
 ### 包内容与运行边界
 
-与下方 1.x 单二进制包不同，v2 包内有：
+与下方 1.x 单二进制包不同，v2 原生包内包含：
 
-- `bin/cpamp`、`bin/cpamp-ingress`、`bin/cpamp-runtime-supervisor`、`bin/cli-proxy-api`（当前 `v2` 基线为固定官方 CPA `v8.1.12`；历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`）。
-- `cpamp-native-launcher`（根目录与 `bin/` 中）、`cpampctl`、`cpamp.service`。
-- `share/cpamp/runtime/cpa-artifact.json`、`share/cpamp/runtime/config.seed.yaml`、根 `LICENSE` 与 `share/licenses/cli-proxy-api/LICENSE`。
+- `bin/cpamp`、`bin/cpamp-ingress`、`bin/cpamp-runtime-supervisor`、`bin/cli-proxy-api`（Windows 为 `.exe`；当前 `v2` 基线为固定官方 CPA `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`）以及 `bin/cpamp-launcher`（Windows 为 `bin/cpamp-launcher.exe`）。
+- 平台根目录控制脚本与服务文件：Linux 为 `cpampctl`、`cpamp.service`、`cpamp-native-launcher`（同时位于 `bin/cpamp-native-launcher`）；macOS 为 `cpampctl`；Windows 为 `cpampctl.ps1`。
+- `share/cpamp/runtime/{cpa-artifact.json,config.seed.yaml,seed-lineage.json}`、`share/cpamp/provenance.json`、`share/cpamp/release/{base-abi.json,fullweb-manifest.json,public-api-transport-contract.json,third-party-inventory.txt}`、`share/cpamp/release/source-dependency-inventory.json`、根 `LICENSE` 与 `share/licenses/`（含 `share/licenses/cli-proxy-api/LICENSE` 与各组件 `inventory.json`）。
 - `data/`、`run/`、`logs/`；默认 Manager 数据位于 `data/usage.sqlite`、`data/data.key`，Runtime 数据位于 `data/runtime/`。备份还要包含 SQLite WAL/SHM、`usage-archives/`（存在时）与 Runtime 状态，见 [备份](../operations/backup.md)。
 
-Launcher 管理 Runtime Supervisor、Manager、Ingress，并由 Runtime 托管 CPA；不能仅启动 Manager 二进制替代完整栈。Launcher 以 root 运行，只有 CPA 子进程降权到专用身份；`cpampctl install` 创建 `cpamp-cpa` 账号及隔离目录。不要套用下方 1.x 的单进程 systemd 示例。
+Launcher 管理 Runtime Supervisor、Manager、Ingress，并由 Runtime 托管 CPA；不能仅启动 Manager 二进制替代完整栈。在 Linux 上，Launcher 以 root 运行，仅 CPA 子进程降权到 `cpamp-cpa`（由 `cpampctl install` 创建账号及隔离目录）；在 macOS 与 Windows 上，CPAMP 采用**单用户非 root** 模型运行，不需要 `sudo` 或单独的 `cpamp-cpa` 系统账号。不要将下方 1.x 的单进程示例套用到 v2。
 
-### 安装与首次认领
+### Linux 安装与首次认领（systemd）
 
 将包解压到固定目录（以下以 `/opt/cpamp` 为例，目录里应直接包含 `bin/` 与控制脚本，而非再嵌套一层归档目录）。在该目录执行：
 
@@ -49,7 +60,7 @@ sudo systemctl status cpamp.service
 
 在浏览器将公开 origin 与完整 Handoff 路径拼接，设置 Admin Key、配置独立随机生成的控制入口前缀与（Managed/Adopt 所需的）推理前缀（新安装不再使用固定的 `/console` 默认值；支持独立自定义/重新随机，或显式勾选共用入口确认项；External 仅配置控制前缀且客户端直连外部 CPA 真实地址），再选择 New Managed / Adopt / External 并完成资格检查（v2 仅支持 CPA v8，当前 `v2` 内置固定 `v8.1.12`——历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`，拒绝 `< 8` 与 `9+` 且不承诺未来主版本；公开 Fresh Adopt 仅接纳网络既有 CPA v8 `network_existing` 并拒绝 `legacy_managed`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查）。New Managed 会在完成页一次性展示首次 Client Key，随后应按实际推理前缀（如 OpenAI `<origin><inference-prefix>/v1`，Claude/Gemini `<origin><inference-prefix>`）完成首次请求验证；Admin Key 与 Client Key 严格分离。安装完成后，后续登录打开提交的控制前缀（例如 `https://cpamp.example.com/<你的控制前缀>`，前端 API 位于 `<控制前缀>/api/v2/*`；此前已提交 `/console` 的旧 v2 实例继续保留 `/console`，若缺少推理前缀则在登录后完成一次性补全，且不会回退到 `/` 或无前缀 `/v1`）；普通补丁升级会保留已提交前缀，没有通用前缀编辑页或环境变量覆盖开关。v2 不提供 `/management.html`，访问返回 404。若前置反向代理，须完整透传带前缀路径（不要二次剥离）并支持 SSE 与 WebSocket，见[反向代理](./reverse-proxy.md)。重新签发 `initialize`、重置管理员密钥、备份或迁移前先停止整个服务；不要并行运行 systemd 和 `cpampctl start`。升级已有 1.x 原生部署请按下方 [`cpampctl migrate-from-v1`](#migrate-from-v1) 与 [v1.14.10 离线迁移和回滚手册](../operations/update.md) 执行（Managed 升级来源在停机导入前也须已升级到 CPA v8；升级验证同样会要求配置控制/推理前缀，完成后进入对应控制前缀，而非 `/management.html`），不得指向原 1.x 目录直接启动 v2。
 
-当前 Native 包的许可证查验以实际包内 `LICENSE` 与 `share/licenses/cli-proxy-api/LICENSE` 为准；镜像的第三方清单与 Provenance 路径不适用于 Native，见 [发布与许可证](../reference/releases.md)。
+当前 Native 包的许可证与构建证据查验以包根目录下的 `LICENSE`、`share/licenses/`（含 `share/licenses/cli-proxy-api/LICENSE` 与各组件 `inventory.json`）、`share/cpamp/release/third-party-inventory.txt`、`share/cpamp/release/source-dependency-inventory.json` 与 `share/cpamp/provenance.json` 为准；容器内的 `/usr/local/share/...` 路径仅适用于 Docker 镜像，不适用于 Native 的相对路径 `share/...` 布局，见 [发布与许可证](../reference/releases.md)。
 
 ### 从 1.x 原生部署迁移到 v2（`cpampctl migrate-from-v1`） {#migrate-from-v1}
 
@@ -111,6 +122,59 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 ```
 
 `--rollback` 会停止并禁用 `cpamp.service`、恢复并启动原先记录的 1.x 服务（若迁移前处于启用/运行状态），原 1.x 数据保持只读未改；已保留的 v2 目录与备份归档供排查使用。
+
+### macOS（darwin/amd64 与 darwin/arm64）
+
+- **首版未公证与 Gatekeeper 隔离属性**：macOS 首版原生包（`v2.0.0-beta.6+`）尚未进行 Apple 公证（notarization）。核验 `checksums.txt` 并解压 `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` 后，如 Gatekeeper 拦截二进制运行，先移除隔离属性：`xattr -dr com.apple.quarantine <extracted-dir>`。
+- **单用户非 root 运行与默认监听**：不需要 `sudo` 或单独的 `cpamp-cpa` 系统账号。默认 Ingress 监听 `0.0.0.0:18317`（内部回环端口 `18318`、`18319`、`18320`、`8317`）。macOS 不会在启动时加载 `<home>/cpamp.env`（该文件仅由 Linux `cpamp.service` 读取）：通过 `./cpampctl start` 启动时可将 `CPAMP_HOME`、`CPAMP_PUBLIC_ORIGIN`、`CPAMP_LOG_DIR` 等通过 Shell 环境变量传入；通过 LaunchAgent 托管时，安装目录在 `./cpampctl install --home <dir>` 时写入 `ProgramArguments`，`CPAMP_PUBLIC_ORIGIN` 或代理等环境变量可写入 `~/Library/LaunchAgents/io.cpamp.native.plist` 的 `<key>EnvironmentVariables</key>`（若需更改已生成 plist 的安装根目录或日志路径，请同步调整 `ProgramArguments` 与 `StandardOutPath`/`StandardErrorPath`）；`config.json`（默认 `bin/config.json` 或由 `CPAMP_CONFIG` 指定）仅适用于 Manager 支持的 JSON 配置项（例如 `edgeAuthSameOriginCookies`），不支持上述路径或 `CPAMP_PUBLIC_ORIGIN` 环境变量。
+- **前台/后台控制与 LaunchAgent 安装**：使用 `./cpampctl start | stop | restart | status | logs [lines|-f|--follow]` 管理后台进程；或执行 `./cpampctl install [--home DIR] [--plist-dir DIR] [--label NAME] [--no-launchctl]` 写入 `~/Library/LaunchAgents/io.cpamp.native.plist`（默认 label `io.cpamp.native`），以 `RunAtLoad` 与 `KeepAlive` 拉起 `bin/cpamp-launcher --mode=native --home=<home>`（日志输出到 `logs/cpamp.log` 与 `logs/cpamp.err.log`），并在未传 `--no-launchctl` 时自动执行 `launchctl load`。初始化后打开 `<origin>/.well-known/cpamp-bootstrap/ui#handoff=...` 完成认领与前缀配置（同样不提供 `/management.html`）。不要并行运行 LaunchAgent 与手动 `./cpampctl start`。
+
+```bash
+xattr -dr com.apple.quarantine ./cpamp-native-v2_<tag>_darwin_arm64
+cd ./cpamp-native-v2_<tag>_darwin_arm64
+USAGE_DATA_DIR="$PWD/data" ./bin/cpamp initialize
+./cpampctl install --home "$PWD"
+./cpampctl status
+```
+
+- **1.x → v2 迁移（仅迁移 Manager 数据）**：运行 `./cpampctl migrate-from-v1 --from-home <1.x-dir> --dry-run`（或 `--from-dir <1.x-dir>`）只读预览后，再追加 `--confirm` 执行（可选 `--home <v2-dir>`、`--scratch-dir <dir>`）。**注意**：macOS 当前仅迁移 **1.x Manager 数据**，`--from-cpa-dir` 与 `--external-cpa-url` 会被拒绝；迁移后在 Upgrade UI 中配置内置 CPA `v8.1.12` 或连接外部 CPA。
+
+```bash
+# 1. 只读预览（仅迁移 1.x Manager 数据；拒绝 --from-cpa-dir 与 --external-cpa-url）
+./cpampctl migrate-from-v1 --from-home <1.x-dir> --dry-run
+# 2. 确认后执行迁移（可选 --home <v2-dir> --scratch-dir <dir>）
+./cpampctl migrate-from-v1 --from-home <1.x-dir> --confirm
+```
+
+- **手动整包升级**：`./cpampctl upgrade` 仅适用于 Linux `systemd`，macOS 上亦不可使用在线签名槽位自更新（`slotsEnabled` 仅限 Linux）或在线 Managed CPA 更新（内置 CPA 保持固定 `v8.1.12`，直至下一次整包升级）。升级时先停止 CPAMP（`./cpampctl stop` 或卸载 LaunchAgent），备份 `data/`（如修改过自定义 `config.json` 或 `~/Library/LaunchAgents/io.cpamp.native.plist` 也一并备份），使用新版 `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` 中的二进制与脚本覆盖替换（保留 `data/` 及自定义 `config.json` / LaunchAgent plist），再重新启动。
+
+### Windows（windows/amd64 与 windows/arm64）
+
+- **首版未签名、SmartScreen 解除锁定与验证覆盖范围**：Windows 首版原生包（`v2.0.0-beta.6+`）尚未包含 Authenticode 代码签名。核验 `checksums.txt` 后，若 SmartScreen / Mark-of-the-Web 拦截压缩包或脚本，先执行 `Unblock-File <archive.zip>`（或对解压目录执行 `Get-ChildItem -Recurse <dir> | Unblock-File`）。验证覆盖范围：`windows/amd64` 已在 Windows 11 实机完成验证；`windows/arm64` 当前为交叉编译产物，已完成 PE 头与 SHA-256 校验，尚无原生 ARM64 硬件实机验证。
+- **单用户运行时与 NTFS 安全契约**：以单用户进程运行，**不提供**内置 Windows 服务注册（`cpampctl.ps1` 不包含 `install` 或 `upgrade` 子命令）。默认 Ingress 监听 `0.0.0.0:18317`（内部回环端口 `18318`、`18319`、`18320`、`8317`）。`cpamp-launcher.exe` 会在 `data\`、`run\`、`logs\` 及 runtime/gateway 目录强制实施当前用户私有 NTFS ACL，拒绝路径祖先中的重解析点（reparse point）/ 目录联接（junction）/ 符号链接，通过 `run\launcher.lock` 防止重复启动，并通过 `run\launcher.stop` 执行优雅停机。运行参数优先使用环境变量（`CPAMP_HOME`、`CPAMP_PUBLIC_ORIGIN` 等），避免复杂的 CLI 参数转义。
+- **后台控制与初始化**：使用 `.\cpampctl.ps1 start | stop | restart | status | logs [lines|-f|--follow]` 管理进程，运行 `.\bin\cpamp.exe initialize` 后在浏览器完成引导认领。
+
+```powershell
+Unblock-File .\cpamp-native-v2_<tag>_windows_amd64.zip
+Expand-Archive .\cpamp-native-v2_<tag>_windows_amd64.zip -DestinationPath .\cpamp
+cd .\cpamp
+Get-ChildItem -Recurse . | Unblock-File
+$env:USAGE_DATA_DIR = "$PWD\data"
+.\bin\cpamp.exe initialize
+.\cpampctl.ps1 start
+.\cpampctl.ps1 status
+```
+
+- **1.x → v2 迁移（仅迁移 Manager 数据）**：先执行 `.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run` 预览，再追加 `--confirm` 执行（可选 `--scratch-dir <dir>`）。**注意**：Windows 当前仅迁移 **1.x Manager 数据**，`--from-cpa-dir` 与 `--external-cpa-url` 会被拒绝；迁移后在 Upgrade UI 中配置内置 CPA `v8.1.12` 或连接外部 CPA。
+
+```powershell
+.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run
+.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --confirm
+```
+
+- **手动整包升级**：Windows 不支持在线槽位自更新或在线 CPA 更新（内置 CPA 保持固定 `v8.1.12`）。下载新版 `cpamp-native-v2_<tag>_windows_<arch>.zip` 并解除锁定后，运行 `.\cpampctl.ps1 stop`，备份 `data\`，保留 `data\` 并替换包内二进制与脚本，再运行 `.\cpampctl.ps1 start`。
+
+---
 
 ## 1.x Stable：多平台单二进制包
 

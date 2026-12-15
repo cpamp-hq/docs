@@ -13,10 +13,10 @@ v2 Beta 不需要整仓 `git clone`，即可直接通过版本锁定的单文件
 | 全新单容器部署（`full`，推荐） | `docker-compose.v2-embedded.yml` | 否（Release 资产） | 当前 `v2`（`v2.0.0-beta.3+`）支持 `linux/amd64` 与 `linux/arm64` 并内置固定 CPA `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` + `v8.0.55`），见 [Docker 部署](./docker.md) |
 | 宿主机单目录 Bind 存储（Linux） | `bin/cpamp-docker-storage.sh` + `docker-compose.bind.yml` | 否（2 个单文件） | 支持 `prepare` 目录预检与 `migrate` 无损卷迁移，见 [宿主机单目录存储](./host-bind-storage.md) |
 | 1.x Docker → v2 受控升级与回滚 | `bin/upgrade-cpamp-v2.sh` | 否（单文件自包含） | 自动发现 1.x、离线备份、对账与可选 `--handoff-compose`，见 [更新 CPAMP](../operations/update.md) |
-| Linux 原生部署（`linux/amd64` 与 `linux/arm64`） | 发行包内 `cpampctl` + `cpamp.service` | 否（Release 压缩包） | 附 `checksums.txt` SHA-256 校验（`linux_arm64` 自 `v2.0.0-beta.3+` 起提供），见 [原生包部署](./native.md) |
+| 原生包部署（Linux / macOS / Windows） | Linux：`cpampctl` + `cpamp.service`；macOS：`cpampctl`；Windows：`cpampctl.ps1` | 否（Release 压缩包） | 6 平台发行包（`linux_amd64`/`linux_arm64` `.tar.gz`、`darwin_amd64`/`darwin_arm64` `.tar.gz`、`windows_amd64`/`windows_arm64` `.zip`，macOS/Windows 自 `v2.0.0-beta.6+` 起，均附 `checksums.txt`），见 [原生包部署](./native.md) |
 
 ::: tip 生产与安全原则
-所有脚本链接均锁定到具体发布 tag（下方示例以已发布的 `v2.0.0-beta.1` 为例；请注意 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 与内置 CPA `v8.0.55`，`linux/arm64` 多架构支持与内置 CPA `v8.1.12` 自 `v2.0.0-beta.3+` 起提供，部署新版时请将 tag 与镜像版本替换为实际目标版本号）。运行任何从网络下载的脚本前，请先下载到本地审阅，再执行 `bash ...`；不要直接 `curl | bash`。
+所有脚本链接均锁定到具体发布 tag（下方示例以已发布的 `v2.0.0-beta.1` 为例；请注意 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 与内置 CPA `v8.0.55`，`linux/arm64` 多架构支持与内置 CPA `v8.1.12` 自 `v2.0.0-beta.3+` 起提供，macOS 与 Windows 原生包自 `v2.0.0-beta.6+` 起提供，部署新版时请将 tag 与镜像版本替换为实际目标版本号）。运行任何从网络下载的脚本前，请先下载到本地审阅，再执行 `bash ...`；不要直接 `curl | bash`。
 :::
 
 ## 方式一：单容器快速部署（`docker-compose.v2-embedded.yml`）
@@ -93,9 +93,13 @@ bash upgrade-cpamp-v2.sh \
 
 完整参数与边界条件请参考 [更新 CPAMP](../operations/update.md)。
 
-## 方式四：Linux 原生安装包（`cpampctl`）
+## 方式四：原生安装包（Linux / macOS / Windows）
 
-适用于 `linux/amd64` 与 `linux/arm64` Linux 主机（带 systemd；下方命令以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例，`linux/arm64` 请改用 `v2.0.0-beta.3+` 发布的 `cpamp-native-v2_<tag>_linux_arm64.tar.gz`）：
+自 `v2.0.0-beta.6+` 起，原生发行包提供 6 个平台归档（均内置固定官方 CPA `v8.1.12` 并附 `checksums.txt`）：`linux_amd64` / `linux_arm64`（`.tar.gz`，`linux_arm64` 自 `v2.0.0-beta.3+` 起提供）、`darwin_amd64` / `darwin_arm64`（`.tar.gz`）与 `windows_amd64` / `windows_arm64`（`.zip`）。历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux_amd64`（内置 `v8.0.55`）。
+
+- **Linux（`linux_amd64` / `linux_arm64`）**：使用包内 `cpampctl` + `cpamp.service`（`systemd` 托管）；下方命令以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例，`linux/arm64` 请改用 `v2.0.0-beta.3+` 的 `cpamp-native-v2_<tag>_linux_arm64.tar.gz`。
+- **macOS（`darwin_amd64` / `darwin_arm64`，`v2.0.0-beta.6+`）**：单用户非 root 运行，使用 `./cpampctl`（`start`/`stop`/`restart`/`status`/`logs`）管理或通过 `./cpampctl install` 注册可选 LaunchAgent；首次解压若遇 Gatekeeper 拦截，先执行 `xattr -dr com.apple.quarantine <extracted-dir>` 清除隔离属性。
+- **Windows（`windows_amd64` / `windows_arm64`，`v2.0.0-beta.6+`）**：单用户运行，使用 PowerShell 脚本 `.\cpampctl.ps1`（`start`/`stop`/`restart`/`status`/`logs`，无内置 Windows 服务注册）；若 SmartScreen / Mark-of-the-Web 拦截压缩包或脚本，先执行 `Unblock-File <archive.zip>`（或对解压目录递归执行 `Unblock-File`）。
 
 ```bash
 # 1. 下载发行包与校验文件并验证 SHA-256
@@ -113,7 +117,7 @@ sudo systemctl start cpamp.service
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 ```
 
-完整配置与日常运维请参考 [原生包部署](./native.md)。
+Linux 完整参数与 macOS / Windows 非 Linux 安装、1.x 迁移和版本升级说明，请参考 [原生包部署](./native.md)。
 
 ## 1.x（升级前）
 

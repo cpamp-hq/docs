@@ -28,6 +28,16 @@ Before server inspection, confirm the CPA URL, CPA Management Key, auth files, a
 
 Missing fields remain unknown; they are not converted into healthy or unhealthy states.
 
+### Quota Window Mode (`quotaWindowMode`)
+
+In both local and server Codex inspection settings, **Quota Window Mode** (`quotaWindowMode`) controls which quota window(s) drive disable and recovery decisions:
+
+- `either` (default): **Either window (5h or weekly/monthly)**. Triggers disable when either the 5-hour window or the long (weekly/monthly) window reaches the configured threshold, and recovers only when the observed window(s) fall back below threshold.
+- `five_hour`: **5-hour window only**. Evaluates only the 5-hour quota window for disable and recovery decisions (if 5-hour data is missing, the account is kept as incomplete).
+- `long`: **Long window only (weekly/monthly)**. Evaluates only the weekly/monthly quota window for disable and recovery decisions (if long-window data is missing, the account is kept as incomplete).
+
+Existing configurations without `quotaWindowMode` (or with invalid values) automatically fall back to `either` for backward compatibility.
+
 ## xAI evidence
 
 xAI inspection prefers read-only evidence that does not send a model inference request:

@@ -126,7 +126,7 @@ sudo ./bin/cpamp manager-data-snapshot restore \
   --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-A held lock refuses the command: stop the actual service first. After `docker compose stop`, Docker can run `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpamp cpamp manager-data-snapshot ...` (with a host directory writable by UID `10002`), naming `/data/usage.sqlite`, `/data/data.key`, and a non-existent snapshot subdirectory. A full Native backup/restore also includes the same backup's `data/runtime/` and secrets in `run/`, preserving ownership/permissions.
+A held lock refuses the command: stop the actual service first (on macOS/Windows, omit `sudo`, stop first via `./cpampctl stop` or `.\cpampctl.ps1 stop`, and invoke `./bin/cpamp` or `.\bin\cpamp.exe`). After `docker compose stop`, Docker can run `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpamp cpamp manager-data-snapshot ...` (with a host directory writable by UID `10002`), naming `/data/usage.sqlite`, `/data/data.key`, and a non-existent snapshot subdirectory. A full Native backup/restore also includes the same backup's `data/runtime/` and secrets in `run/`, preserving ownership/permissions.
 
 For External, the operator separately backs up/restores CPA configuration, OAuth credentials, and process state. Manager snapshots do not back up the remote host. Configuration-only export is not a complete v2 upgrade path.
 
@@ -143,13 +143,16 @@ docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
   --data-key-path /data/data.key --confirm
 ```
 
-For the Linux native package (`linux/amd64` and `linux/arm64`), stop the `systemd` service first (replace `--latest` with `--snapshot-dir <absolute-path>` to target a specific snapshot directory):
+For the Linux native package (`linux/amd64` and `linux/arm64`), stop the `systemd` service first (replace `--latest` with `--snapshot-dir <absolute-path>` to target a specific snapshot directory, and start again with `sudo systemctl start cpamp.service` once matched to the database schema generation):
 
 ```bash
 sudo systemctl stop cpamp.service
 sudo ./bin/cpamp restore-pre-migrate --latest \
   --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm
 ```
+
+- **macOS (`darwin/amd64`, `darwin/arm64`)**: single-user non-root runtime (no `sudo` required). Run `./cpampctl stop` (or unload the LaunchAgent if installed via `cpampctl install`), run `./bin/cpamp restore-pre-migrate --latest --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm` (or `--snapshot-dir <absolute-path>`), and once matched to the database generation start with `./cpampctl start` (or reload the LaunchAgent).
+- **Windows (`windows/amd64`, `windows/arm64`)**: single-user runtime. In PowerShell, run `.\cpampctl.ps1 stop`, run `.\bin\cpamp.exe restore-pre-migrate --latest --db-path .\data\usage.sqlite --data-key-path .\data\data.key --confirm` (or `--snapshot-dir <absolute-path>`), and once matched to the database generation start with `.\cpampctl.ps1 start`.
 
 If the reverted upgrade had crossed a SQLite `schema_generation` boundary, switch the container image or native installation back to the matching earlier release before starting the service again; otherwise starting the newer binary will re-apply forward migrations. Like `manager-data-snapshot`, this command covers SQLite and `data.key` only and does not replace a full offline volume backup.
 

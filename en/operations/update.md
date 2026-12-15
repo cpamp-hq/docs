@@ -139,6 +139,25 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 \
 sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 ```
 
+#### macOS and Windows Native 1.x → v2 migration boundaries (Manager data only)
+
+Starting with `v2.0.0-beta.6+`, macOS (`darwin/amd64`, `darwin/arm64`) and Windows (`windows/amd64`, `windows/arm64`) Native packages also bundle `migrate-from-v1` under a single-user non-root model (no `sudo` or Linux `ProtectHome=true` restriction), subject to the following boundaries:
+
+- **Manager data only**: `migrate-from-v1` on macOS and Windows currently migrates **1.x Manager data only** and rejects `--from-cpa-dir` and `--external-cpa-url`. After migrating Manager data, initialize the package's bundled official CPA `v8.1.12` or connect an External CPA in the Upgrade UI.
+- **macOS (`./cpampctl`)**: clear quarantine with `xattr -dr com.apple.quarantine <extracted-dir>` if Gatekeeper blocks; run read-only `--dry-run` first (accepts `--from-home <1.x-dir>` or `--from-dir <1.x-dir>`), then re-run with `--confirm` (optional `--home <v2-dir>`, `--scratch-dir <dir>`).
+
+```bash
+./cpampctl migrate-from-v1 --from-home <1.x-dir> --dry-run
+./cpampctl migrate-from-v1 --from-home <1.x-dir> --confirm
+```
+
+- **Windows (`.\cpampctl.ps1`)**: unblock with `Unblock-File <archive.zip>` (or `Get-ChildItem -Recurse <dir> | Unblock-File`) if SmartScreen blocks; preview with `--dry-run` first, then re-run with `--confirm` (optional `--scratch-dir <dir>`).
+
+```powershell
+.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run
+.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --confirm
+```
+
 ### CLI engine (advanced manual path)
 
 `bin/upgrade-cpamp-v2.sh` covers Docker deployments only, and standard Linux Native deployments should use `cpampctl migrate-from-v1` above. Invoke the low-level CLI upgrade engine directly only for custom layouts or manual step-by-step control (these steps are self-contained):
@@ -194,13 +213,13 @@ Initialized or migrated v2 installations discover updates through the isolated `
 
 ### One-click signed-slot updates and automatic rollback (built in from `v2.0.0-beta.1`)
 
-On single-container Docker (`slim` / `full`) and root-managed Linux Native (`systemd`) deployments, `cpamp-launcher` performs control-plane self-updates in-app without mounting `/var/run/docker.sock` or running a companion container:
+On single-container Docker (`slim` / `full`) and root-managed Linux Native (`systemd`) deployments, `cpamp-launcher` performs control-plane self-updates in-app without mounting `/var/run/docker.sock` or running a companion container (**online signed-slot self-updates are Linux-only**; macOS and Windows Native disable `slotsEnabled` and do not accept `cpamp-slot` uploads):
 
 1. **Offline Ed25519 verification and read-only slot staging**: under `System -> Updates`, stage the `host_platform`-matched `cpamp-slot_<tag>_linux_amd64.tar.gz` or `cpamp-slot_<tag>_linux_arm64.tar.gz` archive online or upload it offline (`linux_arm64` slots are emitted from `v2.0.0-beta.3+`). `cpamp-launcher` verifies `slot-manifest.json.sig` against its compile-time embedded root public key (`cpamp-root-2026-01`), checks `min_base_epoch` compatibility and every member SHA-256 digest, and extracts the static binaries and runtime seeds into `/data/runtime/cpamp/slots/<ver>/` (`0:0`, binaries `0555`, with zero write permissions for Manager `10002`, Supervisor `10001`, or Ingress `10003`).
 2. **Online snapshot, trial write fence, and in-place `unix.Exec` handoff**: upon activation, Manager creates a pre-stop online SQLite snapshot via `VACUUM INTO` under `<dataDir>/backups/` and enables the trial write fence (pausing external and background mutations while keeping read-only queries available). `cpamp-launcher` drains child processes in order, replaces `PID 1` in place via `unix.Exec` without exiting the container, and runs a 60-second Trial Watchdog plus a 5-second zero-restart stability soak (`GET /health == 200` and live child processes).
 3. **Pre-commit automatic rollback and same-schema one-click rollback**: if health or stability checks fail before user writes reopen, the watchdog automatically restores the pre-stop snapshot and switches back to the previous working slot or base version; committed slots on the same SQLite `schema_generation` also support one-click rollback from the update page. The top bar, System Updates page, and `/health` report both the active running version (`version`) and the underlying image or package version (`base_version`).
 
-- **Unified offline slot archive (`:slim`, `:full`, and Linux Native) and control-plane-only scope**: `:slim`, `:full`, and Linux Native all share the exact same architecture-matched `cpamp-slot_<tag>_linux_<arch>.tar.gz` archive (`cpamp-slot_<tag>_linux_amd64.tar.gz` for `linux/amd64` and `cpamp-slot_<tag>_linux_arm64.tar.gz` for `linux/arm64`)—do **not** look for separate `slim` or `full` slot archives and do **not** upload `cpamp-native-v2_*` base packages. The update panel's offline upload view displays the matched package filename alongside direct GitHub and mirror download links; uploading a slot archive **upgrades only the CPAMP control plane** without changing the CPA gateway binary (upgrade CPA separately via CPA Runtime Update below).
+- **Unified offline slot archive (Linux-only across `:slim`, `:full`, and Linux Native) and control-plane-only scope**: `:slim`, `:full`, and Linux Native all share the exact same architecture-matched `cpamp-slot_<tag>_linux_<arch>.tar.gz` archive (`cpamp-slot_<tag>_linux_amd64.tar.gz` for `linux/amd64` and `cpamp-slot_<tag>_linux_arm64.tar.gz` for `linux/arm64`)—do **not** look for separate `slim`, `full`, macOS, or Windows slot archives and do **not** upload `cpamp-native-v2_*` base packages. The update panel's offline upload view displays the matched package filename alongside direct GitHub and mirror download links; uploading a slot archive **upgrades only the CPAMP control plane** without changing the CPA gateway binary (upgrade CPA separately via CPA Runtime Update below).
 - **Proxy, transparent TUN Fake-IP compatibility, and download failure diagnostics**: both CPAMP signed-slot self-updates (`cpamp-launcher`) and CPA online updates / `:slim` CPA acquisition (`cpamp-runtime-supervisor`) support transparent TUN Fake-IP DNS (IPv4 `198.18.0.0/15` and IPv6 `fc00::/18`, permitted per address family only when observed on `api.github.com`, while continuing to block `fd00::/8`, `fc00:4000::/18`–`fcff::/16`, `::1`, `fe80::/10`, private/loopback/RFC 6598 IPv4 ranges, and all literal Fake-IP URLs such as `198.18.x.x`, `[fc00::x]`, and `[::ffff:198.18.x.x]`) as well as explicit container or `systemd` (`/opt/cpamp/cpamp.env`) `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` settings (including lowercase `https_proxy` / `http_proxy` / `no_proxy` with uppercase precedence; `http`, `https`, `socks5`, and `socks5h`; `localhost` and loopback targets never proxied and internal loopback health probes kept direct). On online download failure or archive-size mismatch, sanitized single-line failure details (with control characters, URL/proxy credentials, query/fragment tokens, and local staging file paths stripped) are surfaced in the update panel alongside `cpamp-launcher` stderr logs.
 
 ### Manual Docker image or Native base-package upgrades
@@ -214,13 +233,15 @@ When crossing a `base_epoch` boundary or updating the base image or native packa
 sudo ./cpampctl upgrade --home /opt/cpamp
 ```
 
+- **macOS and Windows native packages (`darwin/{amd64,arm64}` and `windows/{amd64,arm64}`)**: `./cpampctl upgrade` is Linux `systemd`-only (`cpampctl.ps1` has no `upgrade` subcommand), and online signed-slot self-updates and online CPA updates are disabled on non-Linux (bundled CPA stays pinned at `v8.1.12`). On macOS, stop CPAMP (`./cpampctl stop` or unload the LaunchAgent), back up `data/` and any custom `config.json` or modified `~/Library/LaunchAgents/io.cpamp.native.plist` (macOS does not load `cpamp.env`, which is Linux `cpamp.service`-only), replace binaries and scripts from the new `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` (clearing quarantine with `xattr -dr com.apple.quarantine` if needed) while preserving `data/` and any custom config/LaunchAgent plist, and start again. On Windows, run `.\cpampctl.ps1 stop`, back up `data\` and any custom `config.json`, unblock the new `cpamp-native-v2_<tag>_windows_<arch>.zip` (`Unblock-File`), replace binaries and scripts while preserving `data\` and custom config, and run `.\cpampctl.ps1 start`.
+
 ### Cross-generation database fences and `recovery_required` manual recovery
 
 v2 maintains monotonic `upgrade_schema_meta` and `PRAGMA user_version` downgrade fences inside SQLite: an older binary refuses to start with zero writes when encountering a newer schema generation, preventing accidental downgrade corruption. Once a new release finishes migrating and reopens business writes, CPAMP **never** silently restores an older snapshot automatically, avoiding silent loss of post-upgrade usage and configuration records. If an interrupted rollback leaves the slot state locked in `recovery_required`, or if you explicitly choose to discard post-upgrade writes and revert the database, stop the service first and run `cpamp restore-pre-migrate` as documented in [Automatic pre-upgrade snapshots and manual post-commit restore](./backup.md#automatic-pre-upgrade-snapshots-and-manual-post-commit-restore-restore-pre-migrate).
 
 ### Managed CPA engine updates and baseline adoption
 
-Under Managed mode, `System -> Updates -> CPA Engine` accepts official CPA `v8` releases only (minimum `v8.0.55`; current `v2` / `v2.0.0-beta.3+` bundles pinned `v8.1.12`, while `v2.0.0-beta.1` / `beta.2` bundled `v8.0.55`) and records selection provenance (`selection-provenance.json`) once verified:
+Under Managed mode, `System -> Updates -> CPA Engine` accepts official CPA `v8` releases only (minimum `v8.0.55`; current `v2` / `v2.0.0-beta.3+` bundles pinned `v8.1.12`, while `v2.0.0-beta.1` / `beta.2` bundled `v8.0.55`), and **online Managed CPA updates are Linux-only (Docker and Linux Native)**. On macOS and Windows Native, online Managed CPA updates are unavailable, and Managed CPA stays pinned to the package's bundled `v8.1.12` until the next full Native package upgrade. Once verified, selection provenance (`selection-provenance.json`) is recorded:
 
 - **`:full` return to bundled baseline (`adopt-baseline`)**: if an instance previously applied an in-app CPA update (`user_update`), use "Adopt Bundled Baseline" on the CPA Engine card to clear the custom override and return to the verified CPA baseline bundled in the current base image or package.
 - **`:slim` baseline evolution (`baseline_acquire`)**: when a `:slim` base image upgrade advances the pinned official CPA version, instances still tracking the initial baseline (not overridden by an administrator `user_update`) can acquire the new digest-pinned CPA baseline from the panel or wizard without overwriting deliberate custom CPA selections.
@@ -250,6 +271,8 @@ For the Linux native package (`linux/amd64` and `linux/arm64`), stop the complet
 ```bash
 sudo ./bin/cpamp cleanup-derived --db-path "$PWD/data/usage.sqlite"
 ```
+
+On macOS and Windows Native, stop the full launcher first (`./cpampctl stop` or `.\cpampctl.ps1 stop`), then pass `--db-path` explicitly: `./bin/cpamp cleanup-derived --db-path ./data/usage.sqlite` (or `.\bin\cpamp.exe cleanup-derived --db-path .\data\usage.sqlite`).
 
 ## 1.x (before upgrading)
 

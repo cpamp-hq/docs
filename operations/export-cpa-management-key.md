@@ -16,7 +16,7 @@
 
 ## 执行前准备
 
-1. **先停止整个 v2 服务**：执行 `docker compose stop`（或停止 Linux Native 的 launcher / `systemd` 服务），释放 Manager 进程锁。服务仍在运行时，命令会检测到锁被占用并明确报错拒绝导出。
+1. **先停止整个 v2 服务**：执行 `docker compose stop`（原生包在 Linux 执行 `sudo systemctl stop cpamp.service`，在 macOS 执行 `./cpampctl stop` 或卸载 LaunchAgent，在 Windows 执行 `.\cpampctl.ps1 stop`），释放 Manager 进程锁。服务仍在运行时，命令会检测到锁被占用并明确报错拒绝导出。
 2. **确认解密密钥可用**：命令需要对应的 `data.key` 文件（默认与数据库同目录的 `/data/data.key`），或与运行期一致的环境变量（`CPAMP_DATA_KEY` / `CPAMP_DATA_KEY_FILE` / `CPAMP_DATA_KEY_PATH` 及 `CPA_MANAGER_*` 兼容变量）。若显式传入 `--data-key-path`，则优先使用该路径并覆盖环境变量。缺失 `data.key` 时命令直接失败，**绝不会**生成新密钥。
 3. **准备受控私有输出目录**：优先使用 `--output` 导出到宿主机上独立于 `/data`、不会被自动备份或共享同步的私有目录；不要写入 `/data`、代码仓库或公共临时共享目录。
 4. **切勿手动删锁**：不要删除 `usage.sqlite.manager.lock`、WAL/SHM 文件或任何安装状态记录。
@@ -100,9 +100,9 @@ docker compose -f docker-compose.bind.yml --env-file .env.bind \
 docker compose -f docker-compose.bind.yml --env-file .env.bind up -d
 ```
 
-## Linux 原生包部署（`linux/amd64` / `linux/arm64`）
+## 原生包部署（Linux / macOS / Windows）
 
-先停止完整的 launcher / `systemd` 服务，再在受控私有目录（非 `data/` 目录）执行：
+Linux（`linux/amd64` / `linux/arm64`，`systemd`）先停止完整的 launcher / `systemd` 服务（`sudo systemctl stop cpamp.service`），再在受控私有目录（非 `data/` 目录）执行，完成后重启原服务（`sudo systemctl start cpamp.service`）：
 
 ```bash
 sudo install -d -m 0700 /root/cpamp-export
@@ -111,7 +111,10 @@ sudo ./bin/cpamp export-cpa-management-key \
   --output /root/cpamp-export/cpa-management-key.txt
 ```
 
-如果数据密钥不是存放在默认的 `data/data.key`，而是通过环境变量或自定义路径管理，可相应传入 `--data-key-path /path/to/data.key` 或在执行环境中设置 `CPAMP_DATA_KEY` / `CPAMP_DATA_KEY_FILE` / `CPAMP_DATA_KEY_PATH`。完成后重启原服务并及时删除导出文件。
+- **macOS（`darwin/amd64`、`darwin/arm64`）**：单用户非 root 运行，无需 `sudo`。在包根目录先停止服务（`./cpampctl stop`，若已安装 LaunchAgent 则先卸载），在 `data/` 之外的私有目录（例如先 `install -d -m 0700 "$HOME/cpamp-export"`）执行 `./bin/cpamp export-cpa-management-key --db-path "$PWD/data/usage.sqlite" --output "$HOME/cpamp-export/cpa-management-key.txt"`（或改用 `--stdout`），完成后执行 `./cpampctl start`（或重新加载 LaunchAgent）。
+- **Windows（`windows/amd64`、`windows/arm64`）**：单用户运行。在包根目录的 PowerShell 中先执行 `.\cpampctl.ps1 stop`，导出到 `data\` 之外的私有路径（例如 `.\bin\cpamp.exe export-cpa-management-key --db-path .\data\usage.sqlite --output "$env:LOCALAPPDATA\cpamp-export\cpa-management-key.txt"` 或改用 `--stdout`），完成后执行 `.\cpampctl.ps1 start`。
+
+如果数据密钥不是存放在默认的 `data/data.key`（Windows 为 `data\data.key`），而是通过环境变量或自定义路径管理，可相应传入 `--data-key-path /path/to/data.key` 或在执行环境中设置 `CPAMP_DATA_KEY` / `CPAMP_DATA_KEY_FILE` / `CPAMP_DATA_KEY_PATH`。导出并重启原服务后，请及时删除导出的明文文件。
 
 ## 安全注意事项
 
@@ -134,7 +137,7 @@ sudo ./bin/cpamp export-cpa-management-key \
 
 ## 常见问题排查
 
-- `stop Manager Server and retry`：Manager 进程仍在运行并持有 `.manager.lock`。确认 `docker compose stop` 或 `systemctl stop` 已彻底完成；切勿手动删除锁文件。
+- `stop Manager Server and retry`：Manager 进程仍在运行并持有 `.manager.lock`。确认 `docker compose stop`、`systemctl stop`、`./cpampctl stop` 或 `.\cpampctl.ps1 stop` 已彻底完成；切勿手动删除锁文件。
 - `permission denied` / `symlink, hardlink, or regular-file validation` / `the data filesystem is read-only`：分别表示运行 UID 权限不匹配（Docker 请使用 `-u 10002:10002`）、数据库或锁文件存在非法符号链接/硬链接，或缺少既有 `.manager.lock` 且文件系统只读。命令不会把这类异常误报为“服务正在运行”。
 - `only supports Managed (built-in CPA) installations`：当前库为 **External CPA** 模式，CPAMP 不托管该 CPA 实例，请直接使用外部 CPA 自身的 Management Key。
 - `data key file not found` / `decrypt Managed CPA management key`：`data.key` 缺失、路径不对或与 `usage.sqlite` 不匹配。确认与备份配套的 `data.key` 或 `CPAMP_DATA_KEY*` 环境变量；缺失 `data.key` 时请从完整备份恢复，见[备份与恢复](./backup.md)。

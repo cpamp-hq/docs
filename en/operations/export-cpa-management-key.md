@@ -16,7 +16,7 @@ This command applies only to **v2 Managed (built-in CPA)** deployments (Fresh **
 
 ## Before you run it
 
-1. **Stop the entire v2 service first**: run `docker compose stop` (or stop the Linux Native launcher / `systemd` unit) so the Manager process lock is released. While the service is active, the command detects the held lock and refuses to export.
+1. **Stop the entire v2 service first**: run `docker compose stop` (for Native packages, run `sudo systemctl stop cpamp.service` on Linux, `./cpampctl stop` or unload the LaunchAgent on macOS, or `.\cpampctl.ps1 stop` on Windows) so the Manager process lock is released. While the service is active, the command detects the held lock and refuses to export.
 2. **Ensure the decryption key is available**: the command needs the matching `data.key` file (by default `/data/data.key` beside the database) or the same environment variable used at runtime (`CPAMP_DATA_KEY` / `CPAMP_DATA_KEY_FILE` / `CPAMP_DATA_KEY_PATH` and legacy `CPA_MANAGER_*` aliases). Passing `--data-key-path` explicitly takes precedence over environment variables. If `data.key` is missing, the command fails closed and **never** generates a replacement key.
 3. **Prepare a controlled private output directory**: prefer `--output` into a private host directory outside `/data` that is not included in automated backups or shared mounts; avoid writing inside `/data`, repositories, or shared temporary folders.
 4. **Never delete locks manually**: do not remove `usage.sqlite.manager.lock`, WAL/SHM files, or installation records.
@@ -100,9 +100,9 @@ docker compose -f docker-compose.bind.yml --env-file .env.bind \
 docker compose -f docker-compose.bind.yml --env-file .env.bind up -d
 ```
 
-## Linux native package (`linux/amd64` / `linux/arm64`)
+## Native packages (Linux / macOS / Windows)
 
-Stop the complete launcher / `systemd` service first, then run from the extracted package root into a private directory outside `data/`:
+On Linux (`linux/amd64` / `linux/arm64`, `systemd`), stop the complete launcher / `systemd` service (`sudo systemctl stop cpamp.service`) first, run from the extracted package root into a private directory outside `data/`, and restart afterward (`sudo systemctl start cpamp.service`):
 
 ```bash
 sudo install -d -m 0700 /root/cpamp-export
@@ -111,7 +111,10 @@ sudo ./bin/cpamp export-cpa-management-key \
   --output /root/cpamp-export/cpa-management-key.txt
 ```
 
-If the data key is stored outside the default `data/data.key` path or provided via environment variables, pass `--data-key-path /path/to/data.key` or set `CPAMP_DATA_KEY` / `CPAMP_DATA_KEY_FILE` / `CPAMP_DATA_KEY_PATH` in the environment. Restart the original service once finished and delete the exported file promptly.
+- **macOS (`darwin/amd64`, `darwin/arm64`)**: single-user non-root runtime (no `sudo` required). From the extracted package root, run `./cpampctl stop` (or unload the LaunchAgent if installed via `cpampctl install`), export to a private directory outside `data/` (for example `install -d -m 0700 "$HOME/cpamp-export"` then `./bin/cpamp export-cpa-management-key --db-path "$PWD/data/usage.sqlite" --output "$HOME/cpamp-export/cpa-management-key.txt"`, or pass `--stdout`), then run `./cpampctl start` (or reload the LaunchAgent).
+- **Windows (`windows/amd64`, `windows/arm64`)**: single-user runtime. From the extracted package root in PowerShell, run `.\cpampctl.ps1 stop`, export to a private path outside `data\` (for example `.\bin\cpamp.exe export-cpa-management-key --db-path .\data\usage.sqlite --output "$env:LOCALAPPDATA\cpamp-export\cpa-management-key.txt"`, or pass `--stdout`), then run `.\cpampctl.ps1 start`.
+
+If the data key is stored outside the default `data/data.key` (`data\data.key` on Windows) path or provided via environment variables, pass `--data-key-path /path/to/data.key` or set `CPAMP_DATA_KEY` / `CPAMP_DATA_KEY_FILE` / `CPAMP_DATA_KEY_PATH` in the environment. Delete the exported plaintext file promptly after restarting the service.
 
 ## Security precautions
 
@@ -134,7 +137,7 @@ If the data key is stored outside the default `data/data.key` path or provided v
 
 ## Troubleshooting
 
-- `stop Manager Server and retry`: Manager Server is still running and holds `.manager.lock`. Verify `docker compose stop` or `systemctl stop` has finished; never delete lock files manually.
+- `stop Manager Server and retry`: Manager Server is still running and holds `.manager.lock`. Verify `docker compose stop`, `systemctl stop`, `./cpampctl stop`, or `.\cpampctl.ps1 stop` has finished; never delete lock files manually.
 - `permission denied` / `symlink, hardlink, or regular-file validation` / `the data filesystem is read-only`: indicates mismatched UID permissions (use `-u 10002:10002` in Docker), an invalid symlink/hardlink on the database or lock file, or a missing `.manager.lock` on a read-only filesystem. These faults are classified accurately rather than misreported as a running service.
 - `only supports Managed (built-in CPA) installations`: the database is in **External CPA** mode; CPAMP does not own that CPA instance, so use your external CPA's own Management Key directly.
 - `data key file not found` / `decrypt Managed CPA management key`: `data.key` is missing, points to the wrong path, or does not match `usage.sqlite`. Verify the paired `data.key` or `CPAMP_DATA_KEY*` env var; if `data.key` was lost, restore from a complete backup per [Backup and restore](./backup.md).
