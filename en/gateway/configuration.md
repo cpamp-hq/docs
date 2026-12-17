@@ -2,6 +2,14 @@
 
 Check this page only when deploying Full Mode manually or when Monitoring never receives data. Users who installed “CPA + CPAMP” with the installer can usually skip it.
 
+::: warning Upstream CPA `/v0/management` removal compatibility notice (2027-01-01 UTC)
+
+- **Upstream removal schedule**: Upstream CLIProxyAPI announced removal of built-in `/v0/management/*` management endpoints on **2027-01-01 00:00 UTC**, superseded by `/v8/management/*`.
+- **1.x Stable scope**: **CPAMP 1.x Stable** (`maint/1.14`, maintenance-only) continues using `/v0/management/*` and will not port to `/v8/management/*`.
+- **Action for 1.x deployments**: Before upgrading CPA past the **2027-01-01 UTC** cutoff, either stay on a CPA version that still provides `/v0/management/*` or plan migration to **CPAMP v2** (see [CPAMP v2 documentation](https://cpamp-docs.seakee.dev/next/en/)), which migrates management calls to `/v8/management/*`.
+
+:::
+
 ## Two required settings
 
 ### 1. Allow CPAMP to manage CPA
