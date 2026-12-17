@@ -12,6 +12,7 @@ Open the [System Demo](https://cpamp-demo.seakee.dev/v2/system) to browse fictio
 - **Model list**: available models from the current connection, grouped by source.
 - **Clear login storage**: remove saved panel connection state from the browser.
 - **Connection state**: confirm whether the panel is connected to a usable CPA or Manager Server.
+- **Runtime status and recovery**: in Embedded / Managed mode, inspect the managed CPA process state, recent exits, and recovery attempts, and trigger recovery when needed.
 - **System updates**: in Full Mode (Manager Server), inspect the running and base versions, check for releases, and follow platform-specific online or manual upgrade guidance.
 
 The exact content depends on the usage option. The CPAMP Lightweight Panel connects to CPA, while Full Mode connects to Manager Server; Full Mode can be installed with Docker or a native package. The Live Demo only displays fictional data and is not a runtime mode that can connect to real services.
@@ -45,6 +46,16 @@ In Full Mode, **System -> Updates** checks `update-index-v2.json` and adapts its
 - **macOS and Windows Native (`darwin/{amd64,arm64}` and `windows/{amd64,arm64}`)**: both online signed-slot self-updates and online Managed CPA updates are unavailable, and bundled Managed CPA stays pinned to `v8.1.29` until the next full Native package upgrade. The update drawer matches the host's native package filename (`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` or `cpamp-native-v2_<tag>_windows_<arch>.zip`) and provides the direct download link, while the built-in copyable terminal command and hint still target Linux `systemd` (`cpampctl upgrade --home /opt/cpamp`). macOS and Windows operators should ignore that Linux command and follow the manual full-package replacement steps in the Native and Upgrade guides linked below: stop the service, back up `data/` and any custom `config.json` or macOS LaunchAgent plist (`~/Library/LaunchAgents/io.cpamp.native.plist`; `cpamp.env` is Linux-only), replace the binaries and scripts while preserving `data/` and those custom config/plist files, and restart.
 
 For full upgrade and platform procedures, see [Upgrade CPAMP](../operations/update.md) and [Native packages](../deployment/native.md).
+
+## Runtime auto-recovery and trial readiness gate
+
+In Embedded / Managed deployments, Runtime Supervisor handles recovery of the managed CPA process:
+
+- **Backoff restarts**: unexpected CPA exits are restarted automatically with exponential backoff (`1s -> 3s -> 10s`, up to 3 attempts) without manual intervention.
+- **Healthy-window budget reset**: once the recovered CPA stays healthy continuously for **5 minutes**, the recovery budget resets to 3 attempts, so intermittent OOMs or occasional exits do not accumulate into permanent `manual_intervention`.
+- **Handling `manual_intervention`**: if repeated rapid crashes exhaust the budget, the runtime enters `manual_intervention` and stops auto-restarts. Confirm the underlying cause in the logs (commonly insufficient memory, a configuration error, or port/data-directory permissions), resolve it, then use **Start gateway** or **Restart gateway** on the Runtime Status page to recover.
+
+Self-updates in **System Updates** add a readiness gate for Embedded runtimes during the Trial phase: when a managed runtime exists and its desired state is `running`, `cpamp-launcher` verifies Embedded runtime readiness via an internal loopback readiness check before committing the updated slot and automatically rolls back if readiness fails; External mode, installs without a configured managed runtime, and `desired=stopped` are not blocked. For disk and memory guidance on large databases or low-RAM hosts, see [Hardware sizing and memory guardrails](../deployment/docker.md#hardware-sizing-and-memory-guardrails).
 
 ## What to collect for troubleshooting
 

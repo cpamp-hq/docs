@@ -49,6 +49,25 @@ docker compose up -d --build
 
 Preserve the single-container security boundary: no Docker socket mount, privileged mode, host networking, or published internal loopback ports; do not use `--pid=host`, `--pid=container:...`, `--init`, or Compose `pid:` / `init: true`, and do not mount `/proc` with `hidepid` (`cpamp-launcher` must run as PID 1 in a private container PID namespace with an unfiltered `/proc` procfs view, and container UID `10001` is reserved for the managed CPA process). Back up the `/data` mount as a complete unit; see [Backup and Restore](../operations/backup.md). Configure graceful drain duration via `CPAMP_DRAIN_TIMEOUT` (default `90s`) and ensure `--stop-timeout` / `stop_grace_period >= CPAMP_DRAIN_TIMEOUT + 60s` (default `150s`).
 
+### Hardware sizing and memory guardrails
+
+`full` and `slim` images share the same `cpamp-launcher` and runtime stack. In `full` (Embedded) mode, CPA Engine, Manager Server, Runtime Supervisor, and Ingress run in one container, so plan RAM for the whole stack:
+
+| Scale | vCPU | Memory | Notes |
+| --- | --- | --- | --- |
+| **Minimum (personal / small scale)** | `1 vCPU` | `1 GiB RAM` | **`1–2 GiB swap`** is strongly recommended; without swap on `<= 1 GiB` hosts, upstream CPA memory spikes can trigger OOM kills |
+| **Recommended (production / multi-account / continuous usage)** | `2 vCPU` | `2 GiB+ RAM` | Use `4 GiB RAM` for high concurrency or large SQLite history |
+
+Use SSD storage: SQLite WAL writes use `synchronous=FULL` for usage and state writes, so disk latency directly affects write throughput.
+
+Memory guardrails are enabled by default and normally need no tuning:
+
+- **Adaptive `GOMEMLIMIT`**: on Linux containers with a finite cgroup v2/v1 memory limit, or on low-RAM hosts (`<= 2 GiB`), `cpamp-launcher` automatically computes default `GOMEMLIMIT` soft budgets for the managed process group: ~`40%` for Embedded CPA (passed to CPA's `GOMEMLIMIT` via `CPAMP_RUNTIME_CPA_GOMEMLIMIT`), `30%` for Manager Server, `7%` for Runtime Supervisor, and `7%` for Ingress, reserving headroom for the OS, page cache, and SQLite.
+- **Explicit override**: if the operator explicitly sets `GOMEMLIMIT`, `cpamp-launcher` preserves that value instead of overriding it.
+- **Embedded runtime auto-recovery**: Runtime Supervisor restarts unexpected Embedded CPA exits with exponential backoff (`1s -> 3s -> 10s`, up to 3 attempts). After the recovered CPA stays healthy continuously for **5 minutes**, the recovery budget automatically resets to 3 attempts, so intermittent OOMs do not accumulate into permanent `manual_intervention`. If repeated rapid crashes exhaust the budget and enter `manual_intervention`, inspect the logs, resolve the underlying resource or configuration issue, and use **Start gateway** or **Restart gateway** on the Runtime Status page to recover.
+
+For environment variable and UI details, see [Configuration and data directory](../operations/configuration.md) and [System](../manual/system.md).
+
 The `cpamp-data` named volume is the default. `/data` keeps `0:10002` ownership and sticky group-writable mode `01771` (paired with no-`O_CREAT` existing-file opens in lock/SQLite VFS and exit-time CLI ownership preservation) for cross-UID compatibility under Linux `fs.protected_regular=2`; see [Cross-UID lock compatibility](../operations/update.md#cross-uid-lock-and-ownership). For direct access on the Docker host, opt in to [host bind storage](./host-bind-storage.md). Use that deployment’s Compose files, project, and env file for all subsequent commands.
 
 The v2 `/health` response identifies the service as `"cpamp"`. A passing health check does not replace initialization and routing verification below.

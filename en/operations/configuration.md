@@ -29,6 +29,8 @@ Native package defaults:
 
 Use `CPAMP_CONFIG`, `CPAMP_ADMIN_KEY` / `CPAMP_ADMIN_KEY_FILE`, `CPAMP_DATA_KEY` / `CPAMP_DATA_KEY_FILE` / `CPAMP_DATA_KEY_PATH`, `CPAMP_PPROF_ADDR`, `CPAMP_UPDATE_INDEX_URL`, and `CPAMP_PREFLIGHT_TIMEOUT`. For these renamed settings, v2 reads `CPAMP_*` first and falls back to `CPA_MANAGER_*` when the corresponding new variable is unset. Do not maintain both sets; set the initial Admin Key for Fresh deployments in the browser wizard.
 
+On low-RAM or memory-limited v2 deployments, `cpamp-launcher` automatically computes `GOMEMLIMIT` soft budgets for the managed process group (Embedded CPA ~`40%`, passed via `CPAMP_RUNTIME_CPA_GOMEMLIMIT`; Manager Server `30%`; Runtime Supervisor and Ingress `7%` each). Set `GOMEMLIMIT` explicitly to override the default computation. See [Docker deployment](../deployment/docker.md#hardware-sizing-and-memory-guardrails) and [Native packages](../deployment/native.md#hardware-sizing-and-memory-guardrails) for sizing baselines and recovery behavior.
+
 The native systemd service reads its deployment environment from `/opt/cpamp/cpamp.env`. In Docker bind mode, `CPAMP_DATA_DIR` is the **Compose host path**, not the container data path, which remains `/data`. See [Host bind storage](../deployment/host-bind-storage.md).
 
 If CPAMP v2 runs behind Cloudflare Access or another same-origin authenticating reverse proxy, set `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` (or `"edgeAuthSameOriginCookies": true` in `config.json`; the env var takes precedence and defaults to `false`), restart the service, and **reload the browser page** to pick up the server-injected `<meta>` tag. When enabled, only exact same-origin requests attach edge session cookies (default is `credentials: 'omit'`), `redirect: 'error'` and mandatory CPAMP Bearer/Admin-Key authentication stay enforced, and both Manager and Ingress strip `Cookie` before forwarding upstream to CPA; see [Authenticating reverse proxies and same-origin cookies](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies).
@@ -68,6 +70,12 @@ Connection records follow these authority rules: a complete `manager_config_v1` 
 The CPAMP Lightweight Panel is hosted by CPA and continues to follow CPA-port access semantics; its browser-held key path is separate from Manager Server's server-side storage.
 
 ## Collection configuration
+
+Collection transport depends on the runtime mode:
+
+- **Embedded / Managed CPA (default v2 managed mode)**: locked to push-based RESP `subscribe` (after subscribe, pending backlog is replayed via independent-connection RESP `LPOP`/`RPOP`, so queued records are not lost). Polling-only settings (`pollIntervalMs`, `popSide`, `tlsSkipVerify`) are hidden/locked in the Configuration UI, and API requests that try to switch Embedded mode away from `subscribe` are rejected with `400`.
+- **External CPA**: supports `auto` (recommended default), `subscribe`, and `http`. In `auto` mode, Manager Server prefers `subscribe`; it immediately falls back to HTTP polling on structural subscribe incompatibility (for example HTTP-only reverse proxies) or after bounded transient errors (zero-retry circuit break on auth refusal to avoid CPA IP bans), then periodically probes and auto-promotes back to `subscribe` with exponential backoff (`1m -> 30m`). Explicit `http` mode stays on HTTP polling.
+- **Legacy (1.x) mode**: retains full collector mode selection.
 
 Recommended setting:
 

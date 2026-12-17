@@ -26,6 +26,19 @@ macOS 与 Windows 首版原生包均为**未签名二进制**（尚未加入 App
 
 Launcher 管理 Runtime Supervisor、Manager、Ingress，并由 Runtime 托管 CPA；不能仅启动 Manager 二进制替代完整栈。在 Linux 上，Launcher 以 root 运行，仅 CPA 子进程降权到 `cpamp-cpa`（由 `cpampctl install` 创建账号及隔离目录）；在 macOS 与 Windows 上，CPAMP 采用**单用户非 root** 模型运行，不需要 `sudo` 或单独的 `cpamp-cpa` 系统账号。不要将下方 1.x 的单进程示例套用到 v2。
 
+### 硬件规格与内存护栏
+
+与 Docker 形态相同，Embedded / Managed 原生部署在单机同时运行 CPA Engine、Manager Server、Runtime Supervisor 与 Ingress：
+
+| 规模 | vCPU | 内存 | 说明 |
+| --- | --- | --- | --- |
+| **最低（个人 / 小规模）** | `1 vCPU` | `1 GiB RAM` | 强烈建议额外配置 **`1–2 GiB swap`**；`<= 1 GiB` 宿主机无 swap 时，上游 CPA 内存峰值可能触发 OOM kill |
+| **推荐（生产 / 多账号 / 持续使用）** | `2 vCPU` | `2 GiB+ RAM` | 高并发或大型 SQLite 历史建议 `4 GiB RAM` |
+
+磁盘建议使用 SSD：SQLite WAL 在用量与状态写入时使用 `synchronous=FULL`。
+
+内存护栏由 `cpamp-launcher` 默认处理：低内存 Linux 宿主机（`<= 2 GiB`）或具有有限 cgroup 内存上限时，自动为受管进程组计算 `GOMEMLIMIT` 软预算（Embedded CPA 约 `40%`、Manager Server `30%`、Runtime Supervisor 与 Ingress 各 `7%`）；显式设置的 `GOMEMLIMIT` 会被原样保留。Runtime Supervisor 对意外的 Embedded CPA 退出按 `1s -> 3s -> 10s` 退避重启（最多 3 次）；恢复后的 CPA 连续健康 5 分钟后预算重置，持续快速崩溃耗尽预算后进入 `manual_intervention`，需在运行时状态页排查并恢复。环境变量与界面说明见[配置与数据目录](../operations/configuration.md)与[系统信息](../manual/system.md)；Docker 形态的完整说明见 [Docker 部署](./docker.md#硬件规格与内存护栏)。
+
 ### Linux 安装与首次认领（systemd）
 
 将包解压到固定目录（以下以 `/opt/cpamp` 为例，目录里应直接包含 `bin/` 与控制脚本，而非再嵌套一层归档目录）。在该目录执行：
