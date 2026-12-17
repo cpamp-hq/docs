@@ -29,7 +29,7 @@ Failure summaries are sanitized. Raw failure bodies stay in local SQLite and are
 
 ## Common investigation flow
 
-1. Select the time range first. Use a short range for active incidents and a larger range for trend review.
+1. Select the time range first: visible options are `Today`, `Yesterday`, `This Week`, `This Month`, and `Custom` (shared with [Usage Analytics](./usage-analytics.md)). Inside the `Custom` modal, you can pick a quick range (`Last 24 hours`, `Last 7 days`, `Last 30 days`, or `Last 6 months`) or enter custom start and end times. Use a short range for active incidents and a larger range for trend review.
 2. Check summary cards to see whether failures concentrate on a status code or model.
 3. Open Account Overview to see whether only a few accounts are unhealthy.
 4. Open API Key Summary to find abnormal callers.
