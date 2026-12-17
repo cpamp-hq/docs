@@ -24,6 +24,12 @@ Stable 1.x 是唯一的生产发布通道。Docker Hub `seakee/cpa-manager-plus`
 
 v2 属于预发布通道，文档位于 https://cpamp-docs.seakee.dev/next/，与本文档的 Stable 内容分开维护。`latest` 与应用内更新都不会提供 v2，因此除非主动切换通道，Stable 部署始终停留在 1.x。
 
+## 上游 CPA `/v0/management` 移除兼容说明（2027-01-01 UTC）
+
+- **上游移除计划**：上游 CLIProxyAPI 已宣布将于 **2027-01-01 00:00 UTC** 移除内置 `/v0/management/*` 管理端点，并由 `/v8/management/*` 替代。
+- **1.x 稳定版范围**：**CPAMP 1.x Stable**（`maint/1.14`，仅维护）继续使用 `/v0/management/*`，不会移植到 `/v8/management/*`。
+- **1.x 部署应对方式**：在将 CPA 升级至 **2027-01-01 UTC** 节点之后的版本前，请继续使用仍提供 `/v0/management/*` 的 CPA 版本，或规划迁移至 **CPAMP v2**（参见 [CPAMP v2 文档](https://cpamp-docs.seakee.dev/next/)），v2 已将管理调用迁移至 `/v8/management/*`。
+
 ## 升级前
 
 1. 阅读目标版本的 Upgrade Notes。

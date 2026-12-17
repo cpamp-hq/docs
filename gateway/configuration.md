@@ -2,6 +2,14 @@
 
 只有手动部署完整模式，或请求监控一直没有数据时，才需要直接检查本页配置。使用一键安装器完成“CPA + CPAMP”安装的用户通常可以跳过。
 
+::: warning 上游 CPA `/v0/management` 移除兼容说明（2027-01-01 UTC）
+
+- **上游移除计划**：上游 CLIProxyAPI 已宣布将于 **2027-01-01 00:00 UTC** 移除内置 `/v0/management/*` 管理端点，并由 `/v8/management/*` 替代。
+- **1.x 稳定版范围**：**CPAMP 1.x Stable**（`maint/1.14`，仅维护）继续使用 `/v0/management/*`，不会移植到 `/v8/management/*`。
+- **1.x 部署应对方式**：在将 CPA 升级至 **2027-01-01 UTC** 节点之后的版本前，请继续使用仍提供 `/v0/management/*` 的 CPA 版本，或规划迁移至 **CPAMP v2**（参见 [CPAMP v2 文档](https://cpamp-docs.seakee.dev/next/)），v2 已将管理调用迁移至 `/v8/management/*`。
+
+:::
+
 ## 必须准备的两项配置
 
 ### 1. 允许 CPAMP 管理 CPA
