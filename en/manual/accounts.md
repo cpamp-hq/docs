@@ -29,7 +29,7 @@ Keep `auth_index` stable in multi-account deployments. File-name-only identity i
 - Filter by search, provider, state, plan (the **Plan filter** supports multi-select OR matching across plans, single-item unchecking, and one-click **Reset to all plans**), quota window, or operational state; sort the list by **Plan remaining** (remaining paid subscription time, placing accounts without an expiry last), remaining quota, reset time, priority, recent requests, or creation time.
 - Pin credentials you watch from the inline button next to each credential name. Pinned credentials stay at the top in pin order across providers and plans, but filters still apply. Pins are stored only in the current browser and are hidden in selection mode.
 - Batch change priority or enabled state, and toggle WebSockets for selected Codex credentials.
-- Inspect overview, configuration, supported models, quota history, and diagnostic evidence.
+- Inspect overview, configuration, supported models, quota history, and diagnostic evidence; when an enabled third-party plugin on `CPA >= v8.1.29` declares an Extension Manifest for an external provider it owns on the server, the workspace also surfaces plugin provider branding (including dark-mode `logoDark`) and lazy-mounted `account-detail` extension tabs (strictly isolated from built-in providers and never exposing raw credentials or management keys; see [Third-party plugin development](../reference/plugin-development.md)).
 - Run local or Manager Server Codex/xAI inspection from the health workspace.
 
 If you are unsure whether an account is still needed, disable it before deleting it. Disable preserves history joins; deletion makes later inspection, quota, and action tracking harder.

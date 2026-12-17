@@ -60,6 +60,7 @@ const CHANGED_BILINGUAL_PAIRS = [
   'manual/codex-inspection.md',
   'manual/configuration.md',
   'manual/monitoring.md',
+  'manual/oauth.md',
   'manual/plugins.md',
   'manual/system.md',
   'migration/from-cpa-manager.md',
@@ -71,6 +72,7 @@ const CHANGED_BILINGUAL_PAIRS = [
   'operations/update.md',
   'reference/capability-matrix.md',
   'reference/faq.md',
+  'reference/plugin-development.md',
   'reference/releases.md',
   'troubleshooting/request-monitoring.md',
 ];

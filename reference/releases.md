@@ -8,13 +8,13 @@ v2 的主要镜像仓库为 `seakee/cpamp`（Docker Hub）和 `ghcr.io/cpamp-hq/
 
 当前源码具备覆盖 `linux/amd64` 与 `linux/arm64` 的双架构单镜像 `slim` / `full` 构建 target：`slim` 在向导中按固定摘要获取与当前架构匹配的官方 CPA `v8.1.29`，`full` 内置同版 CPA。它们是构建能力，**不是单镜像正式发布或滚动标签已可用的证明**。从源码本地构建请自选 `cpamp:full-local` / `slim-local`，不要覆盖本机 1.x 的 `:latest`；源码中的 `docker-compose.yml` 不是下载资产，部署示例见 [v2 Docker 安装](../deployment/docker.md)。
 
-当前发布流水线仅默认放行显式 opt-in 的 v2 **`DRY_RUN=true`** 演练，真实发布与线上索引写入仍受维护者门禁保护。Docker 单镜像（`slim` / `full`）与离线签名槽位包（`cpamp-slot`）的目标平台定义为 **`linux/amd64` 与 `linux/arm64`**（历史 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 为 `linux/amd64` 单架构并内置 CPA `v8.0.55`；`linux/arm64` 多架构交付与内置 CPA `v8.1.29` 自 `v2.0.0-beta.3+` 起提供（`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`））。Native 原生包在 `v2.0.0-beta.3`–`beta.5` 提供 `linux/amd64` 与 `linux/arm64`，自 **`v2.0.0-beta.6+`** 起扩展至 **6 个平台**（`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`，均内置官方 CPA `v8.1.29`）。其中 macOS 与 Windows 首版为**未签名二进制**（尚未加入 Apple 公证或 Windows Authenticode 签名，见 [原生部署](../deployment/native.md) 的隔离属性/解锁说明），`windows/amd64` 已在 Windows 11 实机验证，而 `windows/arm64` 当前仅完成交叉编译与 PE 头 + SHA-256 校验（尚无原生 ARM64 硬件验证）。单镜像 Docker 变体角色统一为无 `v` 前缀标签的 `slim`（`<semver>`，如 `2.0.0-beta.1`）与 `full`（`<semver>-full`，如 `2.0.0-beta.1-full`），且严禁改写 1.x 的 `:latest`、`:preview`、`:1` 与 `:1.x` 标签。安装前必须核对真实 Release 的同版镜像 `@sha256` 摘要（多架构 OCI Image Index 或对应平台 manifest）、平台与 Compose 是否一致。
+Docker 单镜像（`slim` / `full`）与离线签名槽位包（`cpamp-slot`）的目标平台定义为 **`linux/amd64` 与 `linux/arm64`**：已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 为 `linux/amd64` 单架构并内置官方 CPA `v8.0.55`；`v2.0.0-beta.3`–`v2.0.0-beta.7` 提供 `linux/amd64` 与 `linux/arm64` 双架构并内置官方 CPA `v8.1.12`；当前 `dev` 分支（面向即将到来的 `v2.0.0-rc.1`，尚未正式发布）已将内置官方 CPA 基线升级至 **`v8.1.29`**。Native 原生包在 `v2.0.0-beta.3`–`beta.5` 提供 `linux/amd64` 与 `linux/arm64`，自已发布的 **`v2.0.0-beta.6`–`beta.7`** 起扩展至 **6 个平台**（`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`）。其中 macOS 与 Windows 首版为**未签名二进制**（尚未加入 Apple 公证或 Windows Authenticode 签名，见 [原生部署](../deployment/native.md) 的隔离属性/解锁说明），`windows/amd64` 已在 Windows 11 实机验证，而 `windows/arm64` 当前仅完成交叉编译与 PE 头 + SHA-256 校验（尚无原生 ARM64 硬件验证）。单镜像 Docker 变体角色统一为无 `v` 前缀标签的 `slim`（`<semver>`，如 `2.0.0-beta.1`）与 `full`（`<semver>-full`，如 `2.0.0-beta.1-full`），且严禁改写 1.x 的 `:latest`、`:preview`、`:1` 与 `:1.x` 标签。安装前必须核对真实 Release 的同版镜像 `@sha256` 摘要（多架构 OCI Image Index 或对应平台 manifest）、平台与 Compose 是否一致。
 
 v2 Beta 发布包资产清单如下：
 
 | 文件 | 用途 |
 | --- | --- |
-| `cpamp-native-v2_<tag>_linux_amd64.tar.gz`<br>`cpamp-native-v2_<tag>_linux_arm64.tar.gz`<br>`cpamp-native-v2_<tag>_darwin_amd64.tar.gz`<br>`cpamp-native-v2_<tag>_darwin_arm64.tar.gz`<br>`cpamp-native-v2_<tag>_windows_amd64.zip`<br>`cpamp-native-v2_<tag>_windows_arm64.zip` | 六平台 Native 归档，`<tag>` 包含 `v` 前缀（`v2.0.0-beta.1` / `beta.2` 仅发布 `linux_amd64` + CPA `v8.0.55`；`v2.0.0-beta.3`–`beta.5` 提供 `linux_amd64` 与 `linux_arm64` + CPA `v8.1.12`；`v2.0.0-beta.6+` 起新增 `darwin_{amd64,arm64}.tar.gz` 与 `windows_{amd64,arm64}.zip` + CPA `v8.1.29`（`v2.0.0-beta.6`–`beta.7` 为 `v8.1.12`）；macOS/Windows 首版未签名；`windows/arm64` 为交叉编译 + PE/SHA-256 校验） |
+| `cpamp-native-v2_<tag>_linux_amd64.tar.gz`<br>`cpamp-native-v2_<tag>_linux_arm64.tar.gz`<br>`cpamp-native-v2_<tag>_darwin_amd64.tar.gz`<br>`cpamp-native-v2_<tag>_darwin_arm64.tar.gz`<br>`cpamp-native-v2_<tag>_windows_amd64.zip`<br>`cpamp-native-v2_<tag>_windows_arm64.zip` | 六平台 Native 归档，`<tag>` 包含 `v` 前缀（`v2.0.0-beta.1` / `beta.2` 仅发布 `linux_amd64` + CPA `v8.0.55`；`v2.0.0-beta.3`–`beta.5` 提供 `linux_amd64` 与 `linux_arm64` + CPA `v8.1.12`；`v2.0.0-beta.6`–`beta.7` 扩展至含 `darwin_{amd64,arm64}.tar.gz` 与 `windows_{amd64,arm64}.zip` 在内的六平台 + CPA `v8.1.12`；`dev` / 下一版 `v2.0.0-rc.1` 统一升级至 CPA `v8.1.29`；macOS/Windows 首版未签名；`windows/arm64` 为交叉编译 + PE/SHA-256 校验） |
 | `cpamp-slot_<tag>_linux_amd64.tar.gz`<br>`cpamp-slot_<tag>_linux_arm64.tar.gz` | **仅限 Linux 双架构**的离线 Ed25519 签名控制面槽位包，按 `host_platform` 自动匹配架构（已配置签名私钥时自 `v2.0.0-beta.1` 起随版签发 `linux_amd64`，`v2.0.0-beta.2` 起强制校验，`v2.0.0-beta.3+` 起双架构签发；含 `slot-manifest.json` 与 `slot-manifest.json.sig`，由 `cpamp-launcher` 按内置根公钥 `cpamp-root-2026-01` 验签；macOS 与 Windows Native 不使用槽位包） |
 | `management.html` | 独立 CPA 轻量面板，不是 Embedded Full Web |
 | `docker-compose.v2-embedded.yml` | 生成的 Embedded 单镜像 Compose 模板，不能用仓库根 `docker-compose.yml` 冒充 |
@@ -22,16 +22,25 @@ v2 Beta 发布包资产清单如下：
 | `release-info.json` | 同次发布元数据（`schema_version: 2`） |
 | `checksums.txt` | 同次资产 SHA-256 校验和 |
 
-v2 Beta 的 `release-info.json` 使用 `schema_version: 2`、`minimum_direct_upgrade_version: v1.14.10`；`v2.0.0-beta.3+` 起的 `minimum_cpa_version` 为 `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 记录保持 `v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`），双架构资格认证 `consumer.json` 同步使用 `schemaVersion: 2`。发布通道物理隔离为两套索引：1.x 继续独占 `update-index.json`（`schema_version: 1`）与 `stable-version.txt`；v2 独立写入 **`update-index-v2.json`**（`schema_version: 2`，含单调递增 `revision`、`channels.beta`、按 Linux `host_platform` 匹配的槽位坐标及绑定的 `release_info_sha256`）。Native 见 [原生部署](../deployment/native.md)，轻量面板的 Stable / Beta 取得方式见 [轻量面板](../deployment/cpa-panel.md)。
+v2 Beta 的 `release-info.json` 使用 `schema_version: 2`、`minimum_direct_upgrade_version: v1.14.10`；已发布的 `v2.0.0-beta.1` / `beta.2` 对应 `minimum_cpa_version: v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 对应 `v8.1.12`，当前 `dev` 分支（面向未发布的 `v2.0.0-rc.1`）已升级至 `v8.1.29`，双架构资格认证 `consumer.json` 同步使用 `schemaVersion: 2`。发布通道物理隔离为两套索引：1.x 继续独占 `update-index.json`（`schema_version: 1`）与 `stable-version.txt`；v2 独立写入 **`update-index-v2.json`**（`schema_version: 2`，含单调递增 `revision`、`channels.beta`、按 Linux `host_platform` 匹配的槽位坐标及绑定的 `release_info_sha256`）。Native 见 [原生部署](../deployment/native.md)，轻量面板的 Stable / Beta 取得方式见 [轻量面板](../deployment/cpa-panel.md)。
 
 **1.x 与 v2 应用内更新严格隔离：** 1.x 实例仅读取 `update-index.json`，即使切到 `beta` 通道也绝不会看到或误装 v2 Beta；从 1.x 升级到 v2 必须按 [离线预检、copy-in 与对账](../operations/update.md) 执行。已运行的 v2 实例读取 `update-index-v2.json`：单容器 Docker 与 Linux Native 内置一键 Ed25519 签名槽位自更新、60 秒 Trial 看门狗自动回滚、在线 Managed CPA 更新与 `:full` 内置 CPA 基线回归，同时保留变体匹配的 `@sha256` 镜像命令与 `cpampctl upgrade` 原生升级指引；macOS 与 Windows Native 不支持在线槽位或在线 CPA 自更新，需手动下载对应平台新归档整包替换（详见 [既有 v2 实例升级](../operations/update.md#既有-v2-实例升级-签名槽位自更新、手动换版与-cpa-基线)）。
 
-### 当前源码变更（尚未正式发布）
+### 已发布 `v2.0.0-beta.1`–`beta.7` 里程碑与 `dev` 待发布变更
 
-- 全新安装和升级完成页支持复制不含密钥的接入信息；忘记前缀时可运行只读 [`access show`](../deployment/docker.md#忘记接入前缀) 查询。
-- 已在 `v2` 分支合入单镜像 `update-index-v2.json` 隔离索引、签名槽位 `unix.Exec` 一键自更新与 60 秒看门狗自动回滚、SQLite `upgrade_schema_meta` 降级围栏与 `restore-pre-migrate`、`seed-lineage.json` 谱系校验、内置 CPA `adopt-baseline` 以及 `cpampctl upgrade` 原子升级。
-- 已在 `v2` 分支合入 `linux/amd64` + `linux/arm64` 双架构支持（多架构 OCI Image Index、`cpamp-native-v2_<tag>_linux_{amd64,arm64}.tar.gz` 与按 `host_platform` 匹配的 `cpamp-slot_<tag>_linux_{amd64,arm64}.tar.gz`），将内置官方 CPA 基线升级至 `v8.1.12`（当前 `v2` 已进一步升级至 `v8.1.29`，在 `linux/amd64` 与 `linux/arm64` 双架构完成验证； Managed CPA 引擎热更新与 External 最低版本要求仍保持 CPA `v8 >= v8.0.55`），并将 `embedded-release-pairing.json` 升级至 `schema_version: 2`、双架构资格认证 `consumer.json` 升级至 `schemaVersion: 2`。
-- 已在 `v2` 分支合入 `v2.0.0-beta.6` 六平台原生包交付能力（在 Linux 双架构基础上新增 `darwin_{amd64,arm64}.tar.gz` 与 `windows_{amd64,arm64}.zip`，内置官方 CPA `v8.1.12`（后于当前 `v2` 升级至 `v8.1.29`），提供 macOS `cpampctl` LaunchAgent 托管与 Windows `cpampctl.ps1` + `cpamp-launcher.exe` 私有 NTFS ACL/重解析点防护，明确 macOS/Windows 首版未签名、仅支持 Manager 数据的 `migrate-from-v1`、`windows/arm64` 交叉编译 PE/SHA-256 校验边界，以及仅 Linux 开放签名槽位与在线 CPA 更新的策略）。
+- **已发布里程碑（`v2.0.0-beta.1`–`v2.0.0-beta.7`）**：已完成 `update-index-v2.json` 通道隔离、Ed25519 签名槽位 `unix.Exec` 自更新与 60 秒看门狗自动回滚、`linux/amd64` + `linux/arm64` 双架构单镜像、六平台 Native 打包、`SQLite` 降级围栏与 `restore-pre-migrate`、`access show` 无密钥接入回显；`v2.0.0-beta.7` 进一步合入自定义 Client API Key、跨工作区偏好持久化、External Config API Key 回填、WAL 原地只读启动准入、采集器/巡检队列可靠性及离线第三方许可声明。
+- **`dev` 待发布变更（面向即将到来的 `v2.0.0-rc.1`，尚未正式发布）**：
+  - 将全平台内置官方 CPA 基线从 `v8.1.12` 升级至 **`v8.1.29`**（附 `linux/amd64` 与 `linux/arm64` 双架构资格验证；Managed 热更新与 External 最低版本要求仍保持 CPA `v8 >= v8.0.55`）。
+  - 将 Manager Server 与 Web / `management.html` 轻量面板全部内置管理请求迁移至 **`/v8/management/*`**，并对仍处于 v8 前期版本的 External 服务保留受限的 `404`/`405` `/v0/management/*` 回退。
+  - 合入 Scheme 1 CPAMC 同源插件对齐与 `/v8/management/plugin-routes/*` Go 代理加固（剥离 `Set-Cookie`/`Set-Cookie2`、隔离 External `401`/`403` 凭证锁死、manifest `3s` / `64 KiB` / `identity` 上限）。
+  - 新增第三方插件开放接入宿主能力（`schemaVersion: 1` Manifest、`@layer cpamp-base` 可选原生视觉套件、`account-detail` 抽屉标签、统一 OAuth 登录网格 + `sessionStorage` 单次验证重认证与全局品牌覆盖；详见 [第三方插件开发与开放接入](./plugin-development.md)）。
+  - 合入低配（`1C/1G`）运行时调优：后台 Worker `30s` 错峰启动、非关键 `SQLITE_BUSY` 写跳过、外部 HTTP 心跳持久化降频与 `500ms` Launcher 孤儿回收回退。
+
+## 2027-01-01 UTC 上游 `/v0/management` 移除兼容性说明
+
+- **上游移除时间线**：上游 CLIProxyAPI 已计划在 **`2027-01-01 00:00 UTC`** 移除内置 `/v0/management/*` 管理端点。
+- **CPAMP v2 现状**：`dev` 分支（面向即将到来的 `v2.0.0-rc.1`，尚未发布）已将 Manager Server 与 Web / 轻量面板的内置管理调用全量迁至 `/v8/management/*`（仅对旧版 External 服务在 `404`/`405` 时做受限 `/v0/management/*` 回退）；同时保留 `/v0/resource/plugins/*` 只读插件静态资源，并通过 `/v8/management/plugin-routes/*` 代理插件自定义路由。**注意**：此前已发布的 `v2.0.0-beta.1`–`v2.0.0-beta.7` 仍处于 `/v8/management/*` 全量迁移之前，生产跟进上游 CPA 升级前请升级至包含该迁移的版本。
+- **1.x Stable（`maint/1.14`）影响**：处于仅维护状态的 `1.x` 分支仍调用 `/v0/management/*`。如果部署环境计划停留在 `1.x`，请固定使用兼容 `/v0/management/*` 的 CPA 版本，或在升级 CPA 跨越该时间线前按 [更新与升级](../operations/update.md) 迁移至 CPAMP v2。
 
 ## 当前许可证与可核验文件
 
@@ -43,7 +52,7 @@ v2 Beta 的 `release-info.json` 使用 `schema_version: 2`、`minimum_direct_upg
 | --- | --- |
 | `/usr/local/share/licenses/cpamp/LICENSE` | 单镜像（`slim` 与 `full`）中的 CPAMP 项目许可证 |
 | `/usr/local/share/licenses/cli-proxy-api/LICENSE` | `full` 变体中随内置 CPA 分发的官方许可证（`slim` 不内置 CPA 二进制，因此不含该文件） |
-| `/usr/local/share/cpamp/runtime/cpa-artifact.json` | 镜像锁定的官方 CPA 版本（当前 `v2` 为 `8.1.29`；`v2.0.0-beta.1` / `beta.2` 为 `8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `8.1.12`）与对应架构的 `artifactId` SHA256 清单 |
+| `/usr/local/share/cpamp/runtime/cpa-artifact.json` | 镜像锁定的官方 CPA 版本（`v2.0.0-beta.1` / `beta.2` 为 `8.0.55`、`v2.0.0-beta.3`–`beta.7` 为 `8.1.12`、当前 `dev` / 下一版 `v2.0.0-rc.1` 为 `8.1.29`）与对应架构的 `artifactId` SHA256 清单 |
 | `/usr/local/share/cpamp/runtime/seed-lineage.json` | 兼容历史与当前网关 `config.seed.yaml` 引导指纹的只读谱系清单 |
 | `/usr/local/share/cpamp/release/base-abi.json` | 底座运行库与目录契约代际声明（`base_epoch`，供签名槽位校验 `min_base_epoch`） |
 | `/usr/local/share/cpamp/release/third-party-inventory.txt` | JSON 内容的聚合第三方收集清单（不要因 `.txt` 后缀当作纯文本列表） |
