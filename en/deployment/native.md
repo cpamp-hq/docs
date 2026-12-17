@@ -26,6 +26,19 @@ Unlike the 1.x single-binary package below, a v2 native package includes:
 
 The launcher manages Runtime Supervisor, Manager, and Ingress, with CPA managed by Runtime. Starting only the Manager binary does not start this stack. On Linux, the launcher runs as root and only the CPA child drops to `cpamp-cpa` (`cpampctl install` creates `cpamp-cpa` and the isolated directory layout). On macOS and Windows, CPAMP uses a **single-user non-root** model with no `sudo` or separate `cpamp-cpa` system account required. Do not apply the 1.x single-process examples below to v2.
 
+### Hardware sizing and memory guardrails
+
+As with Docker, an Embedded / Managed native deployment runs CPA Engine, Manager Server, Runtime Supervisor, and Ingress on one host:
+
+| Scale | vCPU | Memory | Notes |
+| --- | --- | --- | --- |
+| **Minimum (personal / small scale)** | `1 vCPU` | `1 GiB RAM` | **`1–2 GiB swap`** is strongly recommended; without swap on `<= 1 GiB` hosts, upstream CPA memory spikes can trigger OOM kills |
+| **Recommended (production / multi-account / continuous usage)** | `2 vCPU` | `2 GiB+ RAM` | Use `4 GiB RAM` for high concurrency or large SQLite history |
+
+Use SSD storage: SQLite WAL writes use `synchronous=FULL` for usage and state writes.
+
+`cpamp-launcher` handles memory guardrails by default: on low-RAM Linux hosts (`<= 2 GiB`) or with a finite cgroup memory limit, it computes `GOMEMLIMIT` soft budgets for the managed process group (Embedded CPA ~`40%`, Manager Server `30%`, Runtime Supervisor and Ingress `7%` each); an explicitly set `GOMEMLIMIT` is preserved as-is. Runtime Supervisor restarts unexpected Embedded CPA exits with backoff (`1s -> 3s -> 10s`, up to 3 attempts); after the recovered CPA stays healthy for 5 minutes the budget resets, and sustained rapid crashes that exhaust it enter `manual_intervention`, where you investigate and recover from the Runtime Status page. For environment variable and UI details, see [Configuration and data directory](../operations/configuration.md) and [System](../manual/system.md); for the full Docker description, see [Docker deployment](./docker.md#hardware-sizing-and-memory-guardrails).
+
 ### Linux install and claim (systemd)
 
 Extract into a fixed directory (the example uses `/opt/cpamp`, directly containing `bin/` and the control script, not another nested archive directory). From that directory:

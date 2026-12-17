@@ -33,10 +33,12 @@ After saving, return to Dashboard to confirm that CPA is connected, then send a 
 ::: details Advanced collection settings
 
 - **Collector mode**: auto, RESP, or HTTP. RESP must connect directly to the CPA API port and cannot go through a normal HTTP reverse proxy.
+- **Managed (Embedded) mode**: locked to push-based RESP `subscribe` collection (pending backlog is replayed over an independent connection after subscribe). Polling-only fields such as `pollIntervalMs`, `popSide`, and `tlsSkipVerify` are hidden/locked in the UI and the API refuses switching away from `subscribe`; collection latency is not governed by those fields.
+- **External mode**: `auto` (default) prefers `subscribe`, falls back to HTTP polling on structural incompatibility such as HTTP-only reverse proxies or after transient errors, and probes back to `subscribe` with exponential backoff (`1m -> 30m`); an explicit `http` choice stays on HTTP polling.
 - **Poll interval, batch size, and query limit**: control collection latency and read volume. Do not set the poll interval longer than CPA queue retention.
 - **Configuration source**: environment, SQLite, or unsaved. Environment values win over panel saves.
 
-Keep automatic mode and default values unless your network has a known restriction or Monitoring remains empty.
+Keep automatic mode and default values unless your network has a known restriction or Monitoring remains empty. For transport details and environment variables, see [Configuration and data directory](../operations/configuration.md#collection-configuration).
 
 :::
 

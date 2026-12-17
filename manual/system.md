@@ -12,6 +12,7 @@
 - **模型列表**：从当前连接读取可用模型，并按来源分组展示。
 - **登录存储清理**：清除浏览器里保存的登录连接信息。
 - **连接状态**：用于判断当前是否已经连接到可用 CPA 或 Manager Server。
+- **运行时状态与恢复**：Embedded / Managed 模式下查看托管 CPA 进程状态、最近退出与恢复次数；必要时执行恢复操作。
 - **系统更新**：在完整模式（Manager Server）下查看当前运行版本与底座版本、检查新版本，并按宿主机平台执行在线自更新或手动换包升级。
 
 实际显示内容会随使用方式变化。CPAMP 轻量面板连接 CPA，完整模式连接 Manager Server；完整模式可以通过 Docker 或原生包安装。在线演示只显示虚构数据，不属于可连接真实服务的运行模式。
@@ -45,6 +46,16 @@
 - **macOS 与 Windows Native（`darwin/{amd64,arm64}` 与 `windows/{amd64,arm64}`）**：在线签名槽位自更新与在线 Managed CPA 更新均不可用，内置 Managed CPA 在下一次整包升级前保持固定 `v8.1.29`。系统更新抽屉会自动匹配宿主机对应的原生包文件名（`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` 或 `cpamp-native-v2_<tag>_windows_<arch>.zip`）并提供直链下载，但抽屉内置的可复制终端命令与提示仍面向 Linux `systemd`（`cpampctl upgrade --home /opt/cpamp`）。macOS 与 Windows 运维人员请忽略该 Linux 命令，直接按照下方「原生包部署」与「更新 CPAMP」手册中的手动整包替换步骤操作：先停机、备份 `data/` 及任何自定义 `config.json` 或 macOS LaunchAgent plist（`~/Library/LaunchAgents/io.cpamp.native.plist`；`cpamp.env` 仅限 Linux），保留上述数据与自定义配置后替换二进制与控制脚本并重启。
 
 完整升级与平台运维步骤见 [更新 CPAMP](../operations/update.md) 与 [原生包部署](../deployment/native.md)。
+
+## 运行时自动恢复与试运行就绪门禁
+
+Embedded / Managed 部署中，Runtime Supervisor 负责托管 CPA 进程的异常恢复：
+
+- **退避重启**：意外的 CPA 退出会按 `1s -> 3s -> 10s` 的指数退避自动重启（最多 3 次），无需人工介入。
+- **健康窗口预算重置**：恢复后的 CPA 连续健康运行满 **5 分钟**后，恢复预算自动重置回 3 次，间歇性 OOM 或偶发退出不会累积为永久 `manual_intervention`。
+- **`manual_intervention` 处理**：若连续快速崩溃耗尽预算，状态会进入 `manual_intervention` 并停止自动重启。请先在日志中确认底层原因（常见为内存不足、配置错误或端口/数据目录权限），解决后在运行时状态页执行 `启动网关` 或 `重启网关` 恢复服务。
+
+在「系统更新」执行自更新时，Trial 阶段对 Embedded 运行时增加就绪门禁：当托管运行时被管理且期望状态为 `running` 时，`cpamp-launcher` 会在提交新槽位前通过内部回环就绪检查验证 Embedded 运行时；就绪检查失败会自动回滚到上一可用槽位，而 External 模式、未配置托管运行时的安装与 `desired=stopped` 状态不会被阻塞。超大库或低内存宿主机的磁盘与内存建议见[硬件规格与内存护栏](../deployment/docker.md#硬件规格与内存护栏)。
 
 ## 排障时建议提供
 

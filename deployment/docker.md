@@ -49,6 +49,25 @@ docker compose up -d --build
 
 请保持单容器拓扑边界：不要挂载 Docker socket、启用 `privileged`、使用 `network_mode: host` 或将内部回环端口发布到宿主机；禁止使用 `--pid=host`、`--pid=container:...`、`--init` 或在 Compose 中配置 `pid:` / `init: true`，且不要对 `/proc` 挂载 `hidepid`（`cpamp-launcher` 必须作为独立容器 PID 命名空间的 PID 1 运行并拥有未过滤的 `/proc` 视图，且容器内 UID `10001` 专供受管 CPA 进程使用）。备份时应完整保留 `/data` 挂载中的数据，详见[备份与恢复](../operations/backup.md)。可通过 `CPAMP_DRAIN_TIMEOUT`（默认 `90s`）调整停机排空超时，并必须满足 `--stop-timeout` / `stop_grace_period >= CPAMP_DRAIN_TIMEOUT + 60s`（默认 `150s`）。
 
+### 硬件规格与内存护栏
+
+`full` 与 `slim` 镜像共用同一套 `cpamp-launcher` 与运行栈；在 `full`（Embedded）模式下，单容器内同时运行 CPA Engine、Manager Server、Runtime Supervisor 与 Ingress，内存规划需按整套栈计算：
+
+| 规模 | vCPU | 内存 | 说明 |
+| --- | --- | --- | --- |
+| **最低（个人 / 小规模）** | `1 vCPU` | `1 GiB RAM` | 强烈建议额外配置 **`1–2 GiB swap`**；`<= 1 GiB` 宿主机无 swap 时，上游 CPA 内存峰值可能触发 OOM kill |
+| **推荐（生产 / 多账号 / 持续使用）** | `2 vCPU` | `2 GiB+ RAM` | 高并发或大型 SQLite 历史建议 `4 GiB RAM` |
+
+磁盘建议使用 SSD：SQLite WAL 在用量与状态写入时使用 `synchronous=FULL`，磁盘延迟会直接影响写入吞吐。
+
+内存护栏默认开启，通常无需手工调参：
+
+- **自适应 `GOMEMLIMIT`**：在具有有限 cgroup v2/v1 内存上限的 Linux 容器中，或低内存宿主机（`<= 2 GiB`）上，`cpamp-launcher` 会为受管进程组自动计算默认 `GOMEMLIMIT` 软预算——Embedded CPA 约 `40%`（经 `CPAMP_RUNTIME_CPA_GOMEMLIMIT` 传给 CPA 的 `GOMEMLIMIT`）、Manager Server `30%`、Runtime Supervisor `7%`、Ingress `7%`，为操作系统、页缓存与 SQLite 预留余量。
+- **显式覆盖**：若操作者显式设置 `GOMEMLIMIT`，`cpamp-launcher` 会保留该显式值而不再改写。
+- **Embedded 运行时自动恢复**：Runtime Supervisor 对意外的 Embedded CPA 退出按 `1s -> 3s -> 10s` 指数退避重启（最多 3 次）；恢复后的 CPA 连续健康运行 **5 分钟**后，恢复预算自动重置回 3 次，间歇性 OOM 不会累积为永久 `manual_intervention`。若连续快速崩溃耗尽预算并进入 `manual_intervention`，在解决底层资源或配置问题后，可在运行时状态页执行 `启动网关` 或 `重启网关` 重新恢复。
+
+详细的环境变量与界面说明见[配置与数据目录](../operations/configuration.md)与[系统信息](../manual/system.md)。
+
 命名卷 `cpamp-data` 是默认存储。`/data` 目录采用 `0:10002` 与 sticky + 同组可写权限 `01771`（配合锁与 SQLite VFS 对既有文件剥离 `O_CREAT` 打开及升级 CLI 退出期属主保留），以兼容 Linux `fs.protected_regular=2` 跨 UID 访问，详见[跨 UID 容器锁说明](../operations/update.md#cross-uid-lock-and-ownership)。若需要在 Docker 宿主机上直接管理目录，请使用可选的 [Docker 宿主目录存储](./host-bind-storage.md)；后续命令都必须沿用该实例的 Compose 文件、项目与环境文件。
 
 `/health` 在 v2 返回的 `service` 为 `"cpamp"`。健康探测不能代替下文的初始化和路由验证。
