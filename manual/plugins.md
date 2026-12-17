@@ -99,13 +99,13 @@ Manager 会对每个插件资源请求校验 Fetch Metadata（`Sec-Fetch-Site` /
 CPA `v8.1.29` 起，插件可以在 `GET /v8/management/plugins` 的 `management_routes` 中声明自己的管理路由。CPAMP 会：
 
 - 从已保存 CPA 连接读取 `management_routes`（按连接指纹缓存、TTL 与 singleflight，插件或连接变更后立即失效）。
-- 将 `/v8/management/plugin-routes/<插件 id>/<子路径>` 代理给已认证管理员，使用服务端保存的 CPA 管理密钥；指向 `/v8/management/plugin-routes` 的不完整或非规范路径（如缺少 `<subpath>`、末尾带 `/`、点段/编码段）以及未暴露的 `/v8/management/*` 子树（含仅供内部发现的 `GET /v8/management/plugins`）均返回 `404`。
+- 将 `/v8/management/plugin-routes/<插件 id>/<子路径>` 代理给已认证管理员，使用服务端保存的 CPA 管理密钥；指向 `/v8/management/plugin-routes` 的不完整或非规范路径（如缺少 `<subpath>`、末尾带 `/`、点段/编码段）以及未暴露的 `/v8/management/*` 子树（含仅供内部发现的 `GET /v8/management/plugins`）均返回 `404`。Go 代理对所有 `/v8/management/plugin-routes/*` 响应剥离 `Set-Cookie`/`Set-Cookie2`（含 chunked trailers），不会因插件 `2xx` 重置 `callerAuthGuard` 或因插件 `401`/`403` 锁死 External 保存凭证；针对 `GET /v8/management/plugin-routes/<插件 id>/cpamp-ext/<插件 id>/manifest` 额外强制 `Accept-Encoding: identity`、3 秒超时与 64 KiB 响应上限。
 - 对注册在 `/v0/management/<插件路由>` 的插件路由做准入：先校验 `cpaBuiltinManagementPathHeads` 内置 slug 保留，插件路由永远不会遮蔽内置 CPA 管理路径，也不能绕过 `api-keys`、`config.yaml`、`config` 或 External 凭证门禁。
-- 在 CPA `< v8.1.29` 上，路由发现会优雅降级（视为不支持），不影响核心功能；公开 Ingress 仍对 `/v8/management/*` 返回 `404`。
+- 在 CPA `< v8.1.29` 上，路由发现会优雅降级（视为不支持），不影响核心功能；公开 Ingress 仍对 `/v8/management/*` 返回 `404`。扩展清单协议、原生 UI 套件与开发规范见 [第三方插件开发与开放接入](../reference/plugin-development.md)。
 
 ## 主题同步与宿主样式
 
-插件页面与 Console 同源，宿主可以直接把主题写入同源 iframe 的 DOM，并以 `postMessage` 作为兼容回退。Console 在 iframe 加载完成、自身主题变化以及页面重新导航后，向同源文档注入主题属性（`data-cpamp-plugin-host`、`data-theme`、`theme-dark` / `theme-light` 类）与一个 `<style id="cpamp-plugin-host-style">`，其中包含管理界面已可见的 CSS 自定义属性（`--app-*`、`--bg-*`、`--text-*`、`--border-*`、`--primary-*` 等）；写入通过有界 `MutationObserver` 观察，避免对插件 DOM 的无界扫描。同时仍向 iframe 的 window 发送同样的消息：
+插件页面与 Console 同源，宿主可以直接把主题写入同源 iframe 的 DOM，并以 `postMessage` 作为兼容回退。Console 在 iframe 加载完成、自身主题变化以及页面重新导航后，向同源文档注入主题属性（`data-cpamp-plugin-host`、`data-theme`、`theme-dark` / `theme-light` 类）与置于 `@layer cpamp-base` 中的 `<style id="cpamp-plugin-host-style">`（当插件通过 `<html data-cpamp-ui="native">` 或 Manifest `ui.nativeKit` 显式启用时，还会注入同层 `#cpamp-plugin-native-ui` 原生视觉套件与透明画布），其中包含管理界面已可见的 CSS 自定义属性（`--app-*`、`--bg-*`、`--text-*`、`--border-*`、`--primary-*` 等）；写入通过有界 `MutationObserver` 观察，避免对插件 DOM 的无界扫描。同时仍向 iframe 的 window 发送 `cpamp:plugin-theme`、`cpamp:plugin-locale` 与 `cpamp:plugin-host-context` 消息：
 
 ```json
 {
@@ -118,9 +118,9 @@ CPA `v8.1.29` 起，插件可以在 `GET /v8/management/plugins` 的 `management
 }
 ```
 
-- 因为文档同源，`targetOrigin` 使用 Console 自身 origin（不可用时回退 `*`）；消息中不含任何凭证，只有管理界面已可见的主题变量。
-- 插件无需任何改造即可跟随主题；只有在自己的文档中监听 `message` 并主动应用变量的插件才会使用消息路径。
-- Console 只发送，不监听插件消息，也不向插件暴露任何回调或 API。
+- 因为文档同源，`targetOrigin` 严格使用 Console 自身同源（`window.location.origin`），**绝不回退为 `*`**；消息中不含任何凭证或管理密钥，只有管理界面已可见的主题变量及非敏感展示元数据。
+- 插件无需任何改造即可跟随主题（未声明原生套件的既有 CPAMC 插件保留实心不透明 `--app-surface-strong` 背景）；监听 `message` 的插件可主动应用变量与实时上下文。
+- 对普通插件页，Console 仅接收同源 `cpamp:plugin-ready` 以重发主题与上下文；若插件通过扩展 Manifest（`schemaVersion: 1`）显式声明了 `account-detail` 抽屉标签，Console 还会接受经过每文档轮换 `channelToken` 与四重门禁校验的 `cpamp:plugin-resize`（`[120, 4000]` px）及四项受限 `cpamp:plugin-action`（`refresh-account`、`notify`、`open-tab`、`start-reauth`），详见 [第三方插件开发与开放接入](../reference/plugin-development.md)。
 - `variables` 使用 CSS 自定义属性，可直接写入 `document.documentElement.style`。
 
 消息回退的最小实现：

@@ -19,7 +19,7 @@ The page shows login methods based on CPA and plugin capabilities. Common entrie
 
 Some entries appear only when the runtime supports them. If an entry is missing, check CPA version, plugin status, and configuration.
 
-Plugin-provided OAuth is started from its plugin page; plugin pages share the Console origin and inherit the plugin trust model described in [Same-Origin Plugin UI & Trust Boundary](./plugins.md#same-origin-plugin-ui-trust-boundary), so enable only trusted plugins.
+Plugin-provided OAuth entries appear alongside built-in providers in the unified OAuth & Device Code grid with an extension badge: when a plugin declares an Extension Manifest on `CPA >= v8.1.29`, its card reflects manifest `flow` (`browser` / `device`), `region`, dark-mode `logoDark`, and localized callback hints/placeholders, while unmodified legacy plugins still work seamlessly; active OAuth attempts are scoped to the live plugin instance identity (auto-canceling on disable, fuse, upgrade, or revocation), and re-authentication launched from Accounts only auto-opens after `sessionStorage` single-use verification (navigating safely to `/oauth` when multiple entries or plugins match). See [Same-Origin Plugin UI & Trust Boundary](./plugins.md#same-origin-plugin-ui-trust-boundary) and [Third-party plugin development](../reference/plugin-development.md) for the trust model and manifest contract.
 
 ## Standard flow
 
