@@ -51,7 +51,7 @@ The table below is the **1.x Stable** split (for v2 Beta, pass full prefixed pat
 | New paths without explicit ownership         | CPA `:8317`         | Avoid blocking future CPA endpoints, except `/v8/management/*` (see above).                                                                             |
 | RESP Pub/Sub / RESP pop                      | Direct CPA `:8317`  | Cannot go through an HTTP reverse proxy.                                                                                                               |
 
-This `/v8/management/config/api-keys[/*]` read-only route belongs to the 1.x Stable `/management.html` management surface. v2 Beta does not serve `/management.html`, and the public Ingress refuses the whole `/v8/management/*` namespace (even under shared-entry mode, `/v8` and `/v0` stay blocked); a sandboxed plugin iframe is a cross-site fetch client, so neither can reach it.
+This `/v8/management/config/api-keys[/*]` read-only route belongs to the 1.x Stable `/management.html` management surface. v2 Beta does not serve `/management.html`, and the public Ingress refuses the whole `/v8/management/*` namespace (even under shared-entry mode, `/v8` and `/v0` stay blocked); CPA `v8.1.29` plugin management routes `/v8/management/plugin-routes/<plugin id>/*subpath` and plugin management endpoints registered under `/v0/management/<plugin-route>` are proxied only internally by the Manager for verified admins (using the saved CPA management key), and the public Ingress also returns `404` for them. Plugin pages themselves share the Console origin, which is the trusted-plugin trust boundary; see [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary).
 
 1.x Stable recommended architecture:
 
@@ -89,7 +89,7 @@ remote-management:
 
 Even when both containers are in the same Docker network, CPA usually does not see the request source as `localhost`, so `allow-remote: true` is required.
 
-1.x Stable recommended CPA version (1.x Stable historical compatibility only; v2 Beta supports CPA v8 only—current `v2` Embedded pins `v8.1.12` (`v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`), External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification—rejecting `< 8` and `9+` without promising future major versions):
+1.x Stable recommended CPA version (1.x Stable historical compatibility only; v2 Beta supports CPA v8 only—current `v2` Embedded pins `v8.1.29` (`v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`, and `v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`), External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification—rejecting `< 8` and `9+` without promising future major versions):
 
 ```text
 v7.1.39+
@@ -229,6 +229,7 @@ Security boundaries and reload requirements:
 - **`redirect: 'error'` and mandatory CPAMP auth**: Full Web `fetch` calls enforce `redirect: 'error'`, so an expired edge session attempting an IdP redirect fails explicitly rather than following a cross-origin redirect silently (refresh the page to re-authenticate at the proxy). Edge cookies **never** grant CPAMP authentication or act as a session fallback—explicit CPAMP Bearer/Admin-Key authentication (or upgrade credentials) remains mandatory.
 - **Both Manager and Ingress strip `Cookie` upstream to CPA**: both Manager (management and `/models` proxy paths) and Ingress (Gateway inference forwarding to CPA, stripping both `Cookie` and `Cookie2`) strip cookie headers before forwarding upstream to Managed or External CPA so edge session cookies never leak to CPA.
 - **Page reload required after toggling**: CPAMP signals this mode by injecting `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">` into served HTML. Whenever you toggle the setting and restart CPAMP, **reload the browser page** so the frontend picks up the updated `<meta>` tag.
+- **Same-origin plugin pages**: enabled plugin pages share the Console origin and therefore share Console-origin cookies and `localStorage['cli-proxy-auth']`; edge authentication cookies still only affect same-origin browser requests to CPAMP and never grant CPAMP authority. See [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary).
 
 Full **1.x Stable** `nginx.conf` split example:
 
@@ -585,7 +586,7 @@ Make sure plugin resources go to CPAMP:
 location ^~ /v0/resource/plugins/ { proxy_pass http://cpamp; }
 ```
 
-The CPAMP panel uses this path to load plugin page resources. Do not send it to the normal CPA fallback, or a plugin menu may appear while its page content fails to load.
+The CPAMP panel uses this path to load plugin page resources. Do not send it to the normal CPA fallback, or a plugin menu may appear while its page content fails to load. CPA `v8.1.29` plugin management routes `/v8/management/plugin-routes/<plugin id>/*subpath` are proxied only internally by CPAMP and must not be exposed by a reverse proxy; the public Ingress still returns `404` for `/v8/management/*`. Plugin pages share the Console origin; see [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary) for the trust boundary.
 
 ### Should `/config`, `/logs`, and `/auth-files` be proxied to CPAMP?
 

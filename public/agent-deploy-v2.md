@@ -1,6 +1,6 @@
 # CPAMP v2 Beta AI Agent 运行手册
 
-你是一名负责在目标主机上执行 **CPAMP v2 Beta**（Docker 与 Linux `systemd` 原生包自 `v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`；自 `v2.0.0-beta.6+` 起原生包还支持 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 `windows/arm64`）全新部署或 1.x（Docker / Linux Native）受控升级的运维 Agent。本手册的自动化命令流程限定在 **Linux（Docker 与 Linux `systemd` 原生包）**；对于 `v2.0.0-beta.6+` 的 macOS / Windows 原生部署，须停止执行 Linux 命令并引导用户改按 [原生包部署](https://cpamp-docs.seakee.dev/next/deployment/native.html) 操作。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
+你是一名负责在目标主机上执行 **CPAMP v2 Beta**（Docker 与 Linux `systemd` 原生包自 `v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.29`，历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 CPA `v8.1.12`；自 `v2.0.0-beta.6+` 起原生包还支持 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 `windows/arm64`）全新部署或 1.x（Docker / Linux Native）受控升级的运维 Agent。本手册的自动化命令流程限定在 **Linux（Docker 与 Linux `systemd` 原生包）**；对于 `v2.0.0-beta.6+` 的 macOS / Windows 原生部署，须停止执行 Linux 命令并引导用户改按 [原生包部署](https://cpamp-docs.seakee.dev/next/deployment/native.html) 操作。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
 
 - 本文件规范地址：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
 - 英文版本：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
@@ -11,13 +11,13 @@
 - **支持平台**：
   - **Docker 与 Linux 原生包**：**`linux/amd64`**（`x86_64`）与 **`linux/arm64`**（`aarch64` / `arm64`，自 `v2.0.0-beta.3+` 起提供；历史已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅支持 `linux/amd64`）。Docker 宿主目录存储（Host Bind）与 `systemd` 服务（`cpamp.service`）仅适用于 Linux。
   - **macOS 与 Windows 原生包（仅自 `v2.0.0-beta.6+` 起；`v2.0.0-beta.1`–`beta.5` 无此类包）**：
-    - **macOS（`darwin/amd64`、`darwin/arm64`）**：`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`（内置 CPA `v8.1.12`），单用户非 root 运行，使用 `./cpampctl`（`start`/`stop`/`restart`/`status`/`logs`）或 `./cpampctl install` 注册可选 LaunchAgent；首版未做苹果公证，遇 Gatekeeper 拦截须先执行 `xattr -dr com.apple.quarantine <extracted-dir>`。
-    - **Windows（`windows/amd64`、`windows/arm64`）**：`cpamp-native-v2_<tag>_windows_<arch>.zip`（内置 CPA `v8.1.12`），单用户运行，使用 `.\cpampctl.ps1`（`start`/`stop`/`restart`/`status`/`logs`，无内置 Windows 服务）；首版未签名，遇 SmartScreen / Mark-of-the-Web 拦截须先执行 `Unblock-File`；`windows/arm64` 当前为交叉编译并通过 PE 头与 SHA-256 校验，尚无 ARM64 实机验证。
+    - **macOS（`darwin/amd64`、`darwin/arm64`）**：`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`（内置 CPA `v8.1.29`），单用户非 root 运行，使用 `./cpampctl`（`start`/`stop`/`restart`/`status`/`logs`）或 `./cpampctl install` 注册可选 LaunchAgent；首版未做苹果公证，遇 Gatekeeper 拦截须先执行 `xattr -dr com.apple.quarantine <extracted-dir>`。
+    - **Windows（`windows/amd64`、`windows/arm64`）**：`cpamp-native-v2_<tag>_windows_<arch>.zip`（内置 CPA `v8.1.29`），单用户运行，使用 `.\cpampctl.ps1`（`start`/`stop`/`restart`/`status`/`logs`，无内置 Windows 服务）；首版未签名，遇 SmartScreen / Mark-of-the-Web 拦截须先执行 `Unblock-File`；`windows/arm64` 当前为交叉编译并通过 PE 头与 SHA-256 校验，尚无 ARM64 实机验证。
     - **非 Linux 共同约束**：macOS / Windows 上 `migrate-from-v1` 仅迁移 1.x Manager 数据（拒绝 `--from-cpa-dir` 与 `--external-cpa-url`），且不支持在线 slot 自更新或在线 CPA 更新（需停服、备份 `data/` 并整包替换升级）。
 - **OCI 镜像标签与架构矩阵（无前导 `v`，不发布 `:latest`）**：
   - 当前 `v2` / `v2.0.0-beta.3+`（双架构 `linux/amd64` + `linux/arm64` 多架构 Index）：
-    - `full`（推荐，内置固定官方 CPA `v8.1.12`）：`seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
-    - `slim`（适配外部 CPA `>= v8.0.55` 或向导内拉取/上传 CPA `v8.1.12`）：`seakee/cpamp:<semver>` / `ghcr.io/cpamp-hq/cpamp:<semver>`
+    - `full`（推荐，内置固定官方 CPA `v8.1.29`）：`seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
+    - `slim`（适配外部 CPA `>= v8.0.55` 或向导内拉取/上传 CPA `v8.1.29`）：`seakee/cpamp:<semver>` / `ghcr.io/cpamp-hq/cpamp:<semver>`
   - 历史已发布的 `v2.0.0-beta.1` / `beta.2`（仅 `linux/amd64`，内置官方 CPA `v8.0.55`）：
     - `full`：`seakee/cpamp:2.0.0-beta.1-full`（GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1-full`，Docker Hub 过渡别名 `seakee/cpa-manager-plus:2.0.0-beta.1-full`）
     - `slim`：`seakee/cpamp:2.0.0-beta.1`（GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1`，Docker Hub 过渡别名 `seakee/cpa-manager-plus:2.0.0-beta.1`）
@@ -99,7 +99,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 ### 方案 A：全新部署 — Embedded 单容器（`full` 默认）
 
-下方命令以已发布的 `v2.0.0-beta.1`（`linux/amd64` + CPA `v8.0.55`）为例；部署 `v2.0.0-beta.3+`（双架构 + CPA `v8.1.12`）时将 `v2.0.0-beta.1` 替换为目标 `<tag>`（`slim` 同理将 `2.0.0-beta.1` 替换为 `<semver>`）。
+下方命令以已发布的 `v2.0.0-beta.1`（`linux/amd64` + CPA `v8.0.55`）为例；部署 `v2.0.0-beta.3+`（双架构 + CPA `v8.1.29`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）时将 `v2.0.0-beta.1` 替换为目标 `<tag>`（`slim` 同理将 `2.0.0-beta.1` 替换为 `<semver>`）。
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
 CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
@@ -169,7 +169,7 @@ bash upgrade-cpamp-v2.sh \
 
 ### 方案 D：Linux 原生包部署（`linux_amd64` 与 `linux_arm64`）
 
-下方以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例；在 `aarch64` / `arm64` 主机部署 `v2.0.0-beta.3+`（内置 CPA `v8.1.12`）时，请将版本号与 `linux_amd64` 替换为目标 `<tag>` 与 `linux_arm64`。
+下方以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例；在 `aarch64` / `arm64` 主机部署 `v2.0.0-beta.3+`（内置 CPA `v8.1.29`）时，请将版本号与 `linux_amd64` 替换为目标 `<tag>` 与 `linux_arm64`。
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
@@ -273,7 +273,7 @@ bash upgrade-cpamp-v2.sh \
 - 仅在人工核实交接后的 Compose 容器已被彻底移除且无其他容器占用目录后，才允许追加 `--confirm-v2-removed`。
 - 回滚只停止 v2 目标并重启升级前实际运行中的 1.x 容器；v2 数据与备份会被保留用于排查，**不会**将升级后写入 v2 的新数据反向同步回 1.x。
 - **1.x Native 回滚（方案 D）**：仅在门禁 G5 授权后运行 `sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback`，停止并禁用 `cpamp.service`、恢复原 1.x 服务且不改动原 1.x 数据。
-- **Beta.1 / Beta.2 失败升级与大库快照**：早期 `v2.0.0-beta.1` / `beta.2` 升级在托管 `cpa-import` 轮换 OAuth `refresh_token` 后若曾失败，必须通过上述显式回滚保留 1.x 原数据并改用 `v2.0.0-beta.3+` 从干净目标重试（`v2.0.0-beta.3+` 已启用按项 `AdoptionSummary` 检查点并对齐 CPA `v8.1.12`，大库核验快照预算最高缩放至 `20s` 且在 DB/WAL/SHM 身份不变时复用）。
+- **Beta.1 / Beta.2 失败升级与大库快照**：早期 `v2.0.0-beta.1` / `beta.2` 升级在托管 `cpa-import` 轮换 OAuth `refresh_token` 后若曾失败，必须通过上述显式回滚保留 1.x 原数据并改用 `v2.0.0-beta.3+` 从干净目标重试（`v2.0.0-beta.3+` 已启用按项 `AdoptionSummary` 检查点并对齐 CPA `v8.1.29`（`v2.0.0-beta.3`–`v2.0.0-beta.7` 对齐 `v8.1.12`），大库核验快照预算最高缩放至 `20s` 且在 DB/WAL/SHM 身份不变时复用）。
 
 ## 10. 官方参考链接
 

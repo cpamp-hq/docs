@@ -5,7 +5,7 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 
 # AI Agent 部署与升级手册（v2 Beta）
 
-本页适用于计划将 **CPAMP v2 Beta** 的全新部署或 1.x 到 v2 的受控升级交由 AI 编程/运维 Agent（如 Claude Code、Codex、OpenClaw、Cursor）协助执行的用户。其中 Docker 镜像与 Linux systemd 原生包自 `v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`）；自 `v2.0.0-beta.6+` 起，原生包还提供 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 `windows/arm64`（同样内置 CPA `v8.1.12`）。本文档的自动化命令流程仍限定在 **Linux（Docker 与 Linux `systemd` 原生包）**；对于 `v2.0.0-beta.6+` 的 macOS / Windows 原生部署，Agent 应停止执行 Linux 命令并引导运维人员按 [原生包部署](./native.md) 的对应章节操作。文档明确划分了 Agent 可自动执行的命令边界、必须停机确认的门禁，以及只能由运维人员在浏览器亲自完成的交接步骤。
+本页适用于计划将 **CPAMP v2 Beta** 的全新部署或 1.x 到 v2 的受控升级交由 AI 编程/运维 Agent（如 Claude Code、Codex、OpenClaw、Cursor）协助执行的用户。其中 Docker 镜像与 Linux systemd 原生包自 `v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）；自 `v2.0.0-beta.6+` 起，原生包还提供 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 `windows/arm64`（同样内置 CPA `v8.1.29`）。本文档的自动化命令流程仍限定在 **Linux（Docker 与 Linux `systemd` 原生包）**；对于 `v2.0.0-beta.6+` 的 macOS / Windows 原生部署，Agent 应停止执行 Linux 命令并引导运维人员按 [原生包部署](./native.md) 的对应章节操作。文档明确划分了 Agent 可自动执行的命令边界、必须停机确认的门禁，以及只能由运维人员在浏览器亲自完成的交接步骤。
 
 可直接交给 Agent 抓取的独立纯 Markdown 运行手册（无网页排版噪音、仅含绝对链接）：[中文纯 Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md) ｜ [English pure Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md)。
 
@@ -94,11 +94,11 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 ## 执行路径（按场景选择）
 
-v2 Beta 的 OCI 镜像标签均**不带前导 `v`**，也不发布 `:latest`：当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index，主要仓库为 `seakee/cpamp:<semver>-full`（内置固定官方 CPA `v8.1.12`）与 `seakee/cpamp:<semver>`（`slim`，适配外部 CPA `>= v8.0.55` 或向导内准备 CPA `v8.1.12`），同时镜像至 `ghcr.io/cpamp-hq/cpamp:<semver>-full` / `<semver>`。历史已发布的 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 且内置 CPA `v8.0.55`（例如 `seakee/cpamp:2.0.0-beta.1-full`、`seakee/cpamp:2.0.0-beta.1`，并在过渡期保留 `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1` 别名）。原生包自 `v2.0.0-beta.6+` 起扩展至 6 平台（`linux`、`darwin`、`windows` × `amd64`/`arm64`，均内置 CPA `v8.1.12`）。
+v2 Beta 的 OCI 镜像标签均**不带前导 `v`**，也不发布 `:latest`：当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index，主要仓库为 `seakee/cpamp:<semver>-full`（内置固定官方 CPA `v8.1.29`）与 `seakee/cpamp:<semver>`（`slim`，适配外部 CPA `>= v8.0.55` 或向导内准备 CPA `v8.1.29`），同时镜像至 `ghcr.io/cpamp-hq/cpamp:<semver>-full` / `<semver>`。历史已发布的 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 且内置 CPA `v8.0.55`（例如 `seakee/cpamp:2.0.0-beta.1-full`、`seakee/cpamp:2.0.0-beta.1`，并在过渡期保留 `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1` 别名），`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 CPA `v8.1.12`。原生包自 `v2.0.0-beta.6+` 起扩展至 6 平台（`linux`、`darwin`、`windows` × `amd64`/`arm64`，均内置 CPA `v8.1.29`）。
 
 | 方案 | 适用场景 | 镜像或安装包 | 存储方式 |
 | --- | --- | --- | --- |
-| 方案 A：Embedded 单容器 | 全新 Docker 部署（Linux，默认首选） | `seakee/cpamp:<semver>-full`（如 `2.0.0-beta.1-full` 内置 `v8.0.55`；`v2.0.0-beta.3+` 双架构内置 `v8.1.12`） | Docker 命名卷 |
+| 方案 A：Embedded 单容器 | 全新 Docker 部署（Linux，默认首选） | `seakee/cpamp:<semver>-full`（如 `2.0.0-beta.1-full` 内置 `v8.0.55`；`v2.0.0-beta.3+` 双架构内置 `v8.1.29`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`） | Docker 命名卷 |
 | 方案 B：宿主目录存储 | 全新 Docker 部署且需直接在宿主机管理/备份数据目录 | `seakee/cpamp:<semver>-full` 或 `seakee/cpamp:<semver>` | 单一 Linux 本地 POSIX 宿主目录 |
 | 方案 C：1.x Docker 升级 | 将受支持的 `v1.14.x` Docker 实例受控迁移到 v2 | `seakee/cpamp:<semver>-full` 或 `seakee/cpamp:<semver>` | 新建独立命名卷或指定 `--target-data-dir` |
 | 方案 D：Linux 原生包 | 无 Docker 的 Linux 主机（`linux/amd64` 与 `linux/arm64`，全新部署或 1.x Native 迁移，`systemd` 托管；`arm64` 需 `v2.0.0-beta.3+`） | `cpamp-native-v2_<tag>_linux_amd64.tar.gz` / `cpamp-native-v2_<tag>_linux_arm64.tar.gz` | `/opt/cpamp/data` 宿主目录 |
@@ -106,7 +106,7 @@ v2 Beta 的 OCI 镜像标签均**不带前导 `v`**，也不发布 `:latest`：�
 
 ### 方案 A：全新部署 — Embedded 单容器（推荐 `full`）
 
-下载发布资产 `docker-compose.v2-embedded.yml`，传入用户确认的 `CPAMP_PUBLIC_ORIGIN` 启动容器，并执行一次性初始化认领（下方命令以已发布的 `v2.0.0-beta.1` 为例，适用于 `linux/amd64` + CPA `v8.0.55`；部署 `v2.0.0-beta.3+` 多架构与 CPA `v8.1.12` 时请将版本号替换为目标 tag）：
+下载发布资产 `docker-compose.v2-embedded.yml`，传入用户确认的 `CPAMP_PUBLIC_ORIGIN` 启动容器，并执行一次性初始化认领（下方命令以已发布的 `v2.0.0-beta.1` 为例，适用于 `linux/amd64` + CPA `v8.0.55`；部署 `v2.0.0-beta.3+` 多架构与 CPA `v8.1.29` 时请将版本号替换为目标 tag）：
 
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
@@ -186,7 +186,7 @@ bash upgrade-cpamp-v2.sh \
 
 ### 方案 D：Linux 原生包部署（linux/amd64 与 linux/arm64）
 
-当前 `v2`（`v2.0.0-beta.3+`）同时提供 `linux_amd64` 与 `linux_arm64` 原生包（内置 CPA `v8.1.12`）；历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`）。下方以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例，在 `aarch64`/`arm64` 主机部署 `v2.0.0-beta.3+` 时请将版本号与 `linux_amd64` 替换为目标 `<tag>` 与 `linux_arm64`，并务必先用同版 `checksums.txt` 完成 SHA-256 校验再解压安装：
+当前 `v2`（`v2.0.0-beta.3+`）同时提供 `linux_amd64` 与 `linux_arm64` 原生包（内置 CPA `v8.1.29`）；历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`）。下方以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例，在 `aarch64`/`arm64` 主机部署 `v2.0.0-beta.3+` 时请将版本号与 `linux_amd64` 替换为目标 `<tag>` 与 `linux_arm64`，并务必先用同版 `checksums.txt` 完成 SHA-256 校验再解压安装：
 
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz

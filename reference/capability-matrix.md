@@ -12,7 +12,7 @@ description: 对比 CPAMP 轻量面板和完整模式支持的管理、监控、
 | 能力                                      | CPAMP 轻量面板        | CPAMP 完整模式  |
 | ----------------------------------------- | --------------------- | --------------- |
 | CPA 配置、Provider、凭证管理、OAuth、日志 | ✅                    | ✅              |
-| 插件管理和插件页面                        | 取决于 CPA 与插件路径 | ✅              |
+| 插件管理和插件页面                        | 取决于 CPA 与插件路径 | ✅（同源 CPAMC 兼容页面；CPA `v8.1.29` 插件管理路由） |
 | 浏览器本地账号检查                        | ✅                    | ✅              |
 | SQLite 请求历史                           | ❌                    | ✅              |
 | 请求监控与失败诊断                        | ❌                    | ✅              |
@@ -66,4 +66,5 @@ v2 Beta 不提供 `/management.html`，访问返回 404；不要把它当作 v2 
 - [账号巡检](../manual/codex-inspection.md)
 - [凭证管理与账号状态](../manual/accounts.md)
 - [账号处理队列](../manual/account-actions.md)
+- [插件管理](../manual/plugins.md)
 - [Manager Server 指南](../operations/manager-server.md)

@@ -1,6 +1,6 @@
 # CPAMP v2 Beta AI Agent Runbook
 
-You are an operations agent deploying **CPAMP v2 Beta** (Docker and Linux `systemd` native packages support `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.12` from `v2.0.0-beta.3+`, while historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55`; from `v2.0.0-beta.6+`, native archives also ship for `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`) or running a controlled 1.x Docker or Linux Native upgrade on the target host. Automated workflows in this runbook apply to **Linux (Docker and Linux `systemd` Native)**; on `v2.0.0-beta.6+` macOS or Windows native hosts, stop running Linux commands and direct the operator to [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html). Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
+You are an operations agent deploying **CPAMP v2 Beta** (Docker and Linux `systemd` native packages support `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.29` from `v2.0.0-beta.3+`, while historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55` and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`; from `v2.0.0-beta.6+`, native archives also ship for `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`) or running a controlled 1.x Docker or Linux Native upgrade on the target host. Automated workflows in this runbook apply to **Linux (Docker and Linux `systemd` Native)**; on `v2.0.0-beta.6+` macOS or Windows native hosts, stop running Linux commands and direct the operator to [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html). Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
 
 - Canonical English URL: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
 - Chinese version: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
@@ -11,13 +11,13 @@ You are an operations agent deploying **CPAMP v2 Beta** (Docker and Linux `syste
 - **Supported platforms**:
   - **Docker & Linux Native**: **`linux/amd64`** (`x86_64`) and **`linux/arm64`** (`aarch64` / `arm64`, supported from `v2.0.0-beta.3+`; historical published `v2.0.0-beta.1` and `v2.0.0-beta.2` shipped `linux/amd64` only). Docker Host Bind storage and `systemd` (`cpamp.service`) apply to Linux only.
   - **macOS & Windows Native (`v2.0.0-beta.6+` only; NO packages exist for `v2.0.0-beta.1`–`beta.5`)**:
-    - **macOS (`darwin/amd64`, `darwin/arm64`)**: `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` (bundles CPA `v8.1.12`), single-user non-root runtime using `./cpampctl` (`start`/`stop`/`restart`/`status`/`logs`) or optional LaunchAgent via `./cpampctl install`; initial unsigned binaries lack Apple notarization, so clear quarantine with `xattr -dr com.apple.quarantine <extracted-dir>` if Gatekeeper blocks them.
-    - **Windows (`windows/amd64`, `windows/arm64`)**: `cpamp-native-v2_<tag>_windows_<arch>.zip` (bundles CPA `v8.1.12`), single-user runtime using `.\cpampctl.ps1` (`start`/`stop`/`restart`/`status`/`logs`, no built-in Windows service); initial unsigned binaries lack Authenticode signatures, so run `Unblock-File` first if SmartScreen / Mark-of-the-Web blocks them; `windows/arm64` is currently cross-compiled and verified via PE header + SHA-256 checks without native ARM64 hardware verification yet.
+    - **macOS (`darwin/amd64`, `darwin/arm64`)**: `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` (bundles CPA `v8.1.29`), single-user non-root runtime using `./cpampctl` (`start`/`stop`/`restart`/`status`/`logs`) or optional LaunchAgent via `./cpampctl install`; initial unsigned binaries lack Apple notarization, so clear quarantine with `xattr -dr com.apple.quarantine <extracted-dir>` if Gatekeeper blocks them.
+    - **Windows (`windows/amd64`, `windows/arm64`)**: `cpamp-native-v2_<tag>_windows_<arch>.zip` (bundles CPA `v8.1.29`), single-user runtime using `.\cpampctl.ps1` (`start`/`stop`/`restart`/`status`/`logs`, no built-in Windows service); initial unsigned binaries lack Authenticode signatures, so run `Unblock-File` first if SmartScreen / Mark-of-the-Web blocks them; `windows/arm64` is currently cross-compiled and verified via PE header + SHA-256 checks without native ARM64 hardware verification yet.
     - **Shared non-Linux limits**: `migrate-from-v1` on macOS and Windows migrates 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` are rejected), and online slot self-update / online CPA updates are disabled (upgrade by stopping, backing up `data/`, and replacing binaries/scripts).
 - **OCI image tags and platform matrix (no leading `v`; Beta does NOT publish `:latest`)**:
   - Current `v2` / `v2.0.0-beta.3+` (dual-arch `linux/amd64` + `linux/arm64` multi-arch Index):
-    - `full` (recommended; bundles pinned official CPA `v8.1.12`): `seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
-    - `slim` (external CPA `>= v8.0.55` or wizard-fetched/uploaded CPA `v8.1.12`): `seakee/cpamp:<semver>` / `ghcr.io/cpamp-hq/cpamp:<semver>`
+    - `full` (recommended; bundles pinned official CPA `v8.1.29`): `seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
+    - `slim` (external CPA `>= v8.0.55` or wizard-fetched/uploaded CPA `v8.1.29`): `seakee/cpamp:<semver>` / `ghcr.io/cpamp-hq/cpamp:<semver>`
   - Historical published `v2.0.0-beta.1` / `beta.2` (`linux/amd64` only; bundles pinned official CPA `v8.0.55`):
     - `full`: `seakee/cpamp:2.0.0-beta.1-full` (GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1-full`, transitional alias `seakee/cpa-manager-plus:2.0.0-beta.1-full`)
     - `slim`: `seakee/cpamp:2.0.0-beta.1` (GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1`, transitional alias `seakee/cpa-manager-plus:2.0.0-beta.1`)
@@ -99,7 +99,7 @@ What is the target host OS?
 
 ### Option A: Fresh Embedded Single Container (`full` Default)
 
-The commands below use the published `v2.0.0-beta.1` release (`linux/amd64` + CPA `v8.0.55`); when deploying `v2.0.0-beta.3+` (dual-arch + CPA `v8.1.12`), replace `v2.0.0-beta.1` with the target `<tag>` (and likewise `2.0.0-beta.1` with `<semver>` for `slim`).
+The commands below use the published `v2.0.0-beta.1` release (`linux/amd64` + CPA `v8.0.55`); when deploying `v2.0.0-beta.3+` (dual-arch + CPA `v8.1.29`, with `v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`), replace `v2.0.0-beta.1` with the target `<tag>` (and likewise `2.0.0-beta.1` with `<semver>` for `slim`).
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
 CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
@@ -169,7 +169,7 @@ bash upgrade-cpamp-v2.sh \
 
 ### Option D: Linux Native Package (`linux_amd64` & `linux_arm64`)
 
-The example below uses the published `v2.0.0-beta.1` `linux_amd64` release; on `aarch64` / `arm64` hosts deploying `v2.0.0-beta.3+` (bundled CPA `v8.1.12`), substitute the target `<tag>` and `linux_arm64`.
+The example below uses the published `v2.0.0-beta.1` `linux_amd64` release; on `aarch64` / `arm64` hosts deploying `v2.0.0-beta.3+` (bundled CPA `v8.1.29`), substitute the target `<tag>` and `linux_arm64`.
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
@@ -273,7 +273,7 @@ bash upgrade-cpamp-v2.sh \
 - Pass `--confirm-v2-removed` ONLY if a post-handoff Compose container was already manually removed after inspection and no other container holds the directory.
 - Rollback stops the v2 target and restarts only the 1.x containers that were running prior to the upgrade. v2 data and backups are retained for diagnosis; writes made in v2 are NOT copied back to 1.x.
 - **1.x Native rollback (Option D)**: Run `sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback` only after explicit Gate G5 authorization; it stops and disables `cpamp.service` and restores the recorded 1.x service without touching 1.x data.
-- **Failed Beta.1 / Beta.2 upgrades & large-store budgets**: if an earlier `v2.0.0-beta.1` / `beta.2` upgrade failed mid-`cpa-import` after rotating destination OAuth refresh tokens, use the explicit rollback flow above to keep 1.x untouched and retry from a clean target on `v2.0.0-beta.3+` (which checkpoints settled items in `AdoptionSummary`, aligns with CPA `v8.1.12`, scales large-SQLite verification snapshots up to `20s`, and reuses snapshots while DB/WAL/SHM identities remain unchanged).
+- **Failed Beta.1 / Beta.2 upgrades & large-store budgets**: if an earlier `v2.0.0-beta.1` / `beta.2` upgrade failed mid-`cpa-import` after rotating destination OAuth refresh tokens, use the explicit rollback flow above to keep 1.x untouched and retry from a clean target on `v2.0.0-beta.3+` (which checkpoints settled items in `AdoptionSummary`, aligns with CPA `v8.1.29` (`v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`), scales large-SQLite verification snapshots up to `20s`, and reuses snapshots while DB/WAL/SHM identities remain unchanged).
 
 ## 10. Official Reference Links
 

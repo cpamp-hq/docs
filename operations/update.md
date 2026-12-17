@@ -4,7 +4,7 @@
 
 ::: warning 支持的来源、停止条件与验证范围
 - **支持已证明的 v1.14.x 来源**：预检同时核对 1.x 的物理 schema 与语义 profile（历史、定价、覆盖、身份等）后才放行。不是要求精确 `v1.14.10`，也不代表任意 1.x 都能直升；更早的 1.x 先在原部署内升级到受支持的 v1.14.x 并验证。来源补丁未知时保持未知，`--source-version` 只是如实声明，不会把不兼容格式变成兼容。
-- **CPA 只支持 v8 主版本**（`8.0.0` 起、含 8.x；拒绝 7.x 与 9+，也不承诺未来主版本）。当前 `v2`（`v2.0.0-beta.3+`）`full` 镜像内置官方固定 `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`）；Managed 导入要求原 1.x 托管 CPA 已是 CPA v8（`>= v8.0.55`，低于 v8 必须先在 1.x 栈内升级并验证再停机）；External 要求外部 CPA 已是 CPA v8 并提供 v8 配置文档。
+- **CPA 只支持 v8 主版本**（`8.0.0` 起、含 8.x；拒绝 7.x 与 9+，也不承诺未来主版本）。当前 `v2`（`v2.0.0-beta.3+`）`full` 镜像内置官方固定 `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）；Managed 导入要求原 1.x 托管 CPA 已是 CPA v8（`>= v8.0.55`，低于 v8 必须先在 1.x 栈内升级并验证再停机）；External 要求外部 CPA 已是 CPA v8 并提供 v8 配置文档。
 - **结构上不支持或无法安全归类的来源、配置与加密路径在停机前拒绝**：例如使用外部 `CPA_MANAGER_CONFIG`、外部 data-key secret 或 `config.json` 挂载的旧 Manager，无法安全归类的数据路径，嵌套来源挂载，多个不同发布端口，或 `host`/`none` 网络；拒绝时不会停止旧服务。来源数据本身的 schema/profile 由停机后的离线预检判定，不兼容时不会写入目标，原数据不变，修正后按同一 `--state-dir` 恢复或显式回滚。
 - 本页的 Docker 升级流程面向 **v2 Beta 预发布通道**，升级前仍请先做好完整离线备份，且不要在未验证回滚方案的情况下直接操作关键生产实例。如需交给 AI Agent 执行升级，请配合 [AI Agent 部署与升级指南](../deployment/agent-playbook.md) 的安全护栏操作。
 :::
@@ -13,7 +13,7 @@
 
 ### 第 1 步：准备脚本、镜像与独立状态目录
 
-1. **固定精确 v2 镜像**：`--image` 必须是实际 v2 版本的完整引用，例如 slim 的 `seakee/cpamp:2.0.0-beta.1`、full 的 `seakee/cpamp:2.0.0-beta.1-full`，或带 `@sha256:<digest>` 的完整摘要（注：`v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 并内置 CPA `v8.0.55`；`linux/arm64` 与内置 CPA `v8.1.12` 需使用 `v2.0.0-beta.3+`）。不接受 `latest`、`slim`、`full` 这类浮动标签；脚本还会核对镜像内 OCI version 与 40 位 revision，因此本地自建且无这些标签的镜像不能作为目标。该版本是否已发布见[发布资产与门禁](../reference/releases.md)。
+1. **固定精确 v2 镜像**：`--image` 必须是实际 v2 版本的完整引用，例如 slim 的 `seakee/cpamp:2.0.0-beta.1`、full 的 `seakee/cpamp:2.0.0-beta.1-full`，或带 `@sha256:<digest>` 的完整摘要（注：`v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 并内置 CPA `v8.0.55`；`linux/arm64` 与内置 CPA `v8.1.29` 需使用 `v2.0.0-beta.3+`（`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 `v8.1.12`））。不接受 `latest`、`slim`、`full` 这类浮动标签；脚本还会核对镜像内 OCI version 与 40 位 revision，因此本地自建且无这些标签的镜像不能作为目标。该版本是否已发布见[发布资产与门禁](../reference/releases.md)。
 2. **取得并审阅脚本**：`bin/upgrade-cpamp-v2.sh` 是自包含单文件脚本（已内置 `docker-compose.bind.yml` 模板）。未克隆仓库的宿主机可直接按精确发布 tag 下载（例如 `curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh`），也可从本地仓库提取（`git show v2.0.0-beta.1:bin/upgrade-cpamp-v2.sh > upgrade-cpamp-v2.sh`）；请先审阅保存后的本地文件，再执行运行。更多单文件脚本用法见 [脚本手动部署与升级](../deployment/installer.md)。
 3. **选择独立状态目录**：`--state-dir` 保存操作清单（不含凭证）。它必须位于原 Manager 数据、CPA 配置/认证目录之外，也要避开经符号链接、VM 共享别名或当前工作目录解析后仍落在这些目录内的位置；默认在当前目录创建 `.cpamp-v2-<Manager ID 前缀>`。脚本会在创建目录前拒绝重叠路径。
 4. **保持原数据只读**：原 1.x 容器不会删除，原数据、配置和认证不改写。默认新建 `/data`、`/runtime` 与备份三个独立卷；也可[直接升级到宿主目录](#host-bind-upgrade)。升级前仍建议按[备份](./backup.md)另行保留原数据副本。
@@ -143,7 +143,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 
 自 `v2.0.0-beta.6+` 起，macOS（`darwin/amd64`、`darwin/arm64`）与 Windows（`windows/amd64`、`windows/arm64`）原生包也内置了 `migrate-from-v1`，采用单用户非 root 模型运行（无需 `sudo`，也不受 Linux `ProtectHome=true` 限制），但具有以下明确边界：
 
-- **仅迁移 1.x Manager 数据**：macOS 与 Windows 上的 `migrate-from-v1` 当前仅迁移 1.x Manager 数据，传入 `--from-cpa-dir` 或 `--external-cpa-url` 会直接拒绝。迁移完成后，在 Upgrade UI 中初始化内置官方 CPA `v8.1.12` 或连接外部 CPA。
+- **仅迁移 1.x Manager 数据**：macOS 与 Windows 上的 `migrate-from-v1` 当前仅迁移 1.x Manager 数据，传入 `--from-cpa-dir` 或 `--external-cpa-url` 会直接拒绝。迁移完成后，在 Upgrade UI 中初始化内置官方 CPA `v8.1.29` 或连接外部 CPA。
 - **macOS（`./cpampctl`）**：若 Gatekeeper 拦截，先执行 `xattr -dr com.apple.quarantine <extracted-dir>`；先执行只读 `--dry-run`（支持 `--from-home <1.x-dir>` 或 `--from-dir <1.x-dir>`），确认后再传 `--confirm`（可选 `--home <v2-dir>`、`--scratch-dir <dir>`）。
 
 ```bash
@@ -193,7 +193,7 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 
 ### 托管 CPA 凭据导入血统校验、`AdoptionSummary` 重试与 Beta.1/Beta.2 失败恢复 {#cpa-import-lineage-and-beta-recovery}
 
-`cpa-import`（及 Fresh Adopt）已对齐内置官方 CPA **`v8.1.12`**（`v2.0.0-beta.1` / `beta.2` 内置 `v8.0.55`）在导入临近过期或已过期 OAuth 凭据（`codex`、`claude`、`antigravity`、`kimi`、`xai`）时的后台自动刷新行为，包括 `refresh_token` 轮换、`access_token`/`id_token`/`expired`/`expires_at`/`last_refresh` 更新，以及 CPA `v8.1.12` 中 Codex 嵌套 `siwc` 分区的 `earliest_refresh_at` 续期窗口与派生 `scopes`（如 `chatgpt.tokens.use.direct`）校验：
+`cpa-import`（及 Fresh Adopt）已对齐内置官方 CPA **`v8.1.29`**（`v2.0.0-beta.1` / `beta.2` 内置 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 `v8.1.12`）在导入临近过期或已过期 OAuth 凭据（`codex`、`claude`、`antigravity`、`kimi`、`xai`）时的后台自动刷新行为，包括 `refresh_token` 轮换、`access_token`/`id_token`/`expired`/`expires_at`/`last_refresh` 更新，以及 CPA `v8.1.29` 中 Codex 嵌套 `siwc` 分区的 `earliest_refresh_at` 续期窗口与派生 `scopes`（如 `chatgpt.tokens.use.direct`）校验：
 
 - **已确认上传血统与按项 `AdoptionSummary` 检查点**：目标端已存在的同名凭据只有在保留相同 `refresh_token` 且通过账号身份与结构校验时才允许直接复用；目标端发生过 `refresh_token` 轮换的新令牌，**仅在**本轮运行向先前确认不存在的空目标文件名完成“已确认上传”后才会被认定为合法衍生。每项凭据一旦结算（`migrated` 或 `manual`），其结果与非敏感轮换凭据收据即写入 `AdoptionSummary` 持久化检查点；失败后重跑时，已结算项目会自动跳过，不会重复上传或破坏已轮换的新令牌。
 - **未结算分叉令牌故障关闭（禁止盲目覆盖）**：若重试前存在尚未写入检查点却已经发生 `refresh_token` 分叉的目标文件，会以 `upgrade_cpa_import_verify_failed`（`reason=destination_refresh_token_diverged`）故障关闭；若上传回读或字段校验不一致，则报 `upgrade_cpa_import_verify_failed`（`reason=verify_mismatch`）；若目标同名文件属于不同账号，则报 `upgrade_cpa_import_credential_conflict`（`reason=identity_conflict`）。以上情况均不会静默覆盖目标凭据，须先人工核查或重新授权对应账号后再继续。
@@ -233,7 +233,7 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 sudo ./cpampctl upgrade --home /opt/cpamp
 ```
 
-- **macOS 与 Windows 原生包（`darwin/{amd64,arm64}` 与 `windows/{amd64,arm64}`）**：`./cpampctl upgrade` 仅适用于 Linux `systemd`（`cpampctl.ps1` 无 `upgrade` 子命令），且非 Linux 平台不支持在线签名槽位自更新与在线 CPA 更新（内置 CPA 保持固定 `v8.1.12`）。macOS 升级时先停止服务（`./cpampctl stop` 或卸载 LaunchAgent），备份 `data/` 及任何自定义 `config.json` 或 `~/Library/LaunchAgents/io.cpamp.native.plist` 修改（macOS 不加载 `cpamp.env`，该文件仅限 Linux `cpamp.service`），用新版 `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` 中的二进制与脚本覆盖替换（必要时执行 `xattr -dr com.apple.quarantine`）并保留 `data/` 与上述自定义配置/plist 后重启；Windows 升级时先运行 `.\cpampctl.ps1 stop`，备份 `data\` 及任何自定义 `config.json`，对新版 `cpamp-native-v2_<tag>_windows_<arch>.zip` 执行 `Unblock-File` 解锁并保留 `data\` 与自定义配置替换二进制与脚本后再运行 `.\cpampctl.ps1 start`。
+- **macOS 与 Windows 原生包（`darwin/{amd64,arm64}` 与 `windows/{amd64,arm64}`）**：`./cpampctl upgrade` 仅适用于 Linux `systemd`（`cpampctl.ps1` 无 `upgrade` 子命令），且非 Linux 平台不支持在线签名槽位自更新与在线 CPA 更新（内置 CPA 保持固定 `v8.1.29`）。macOS 升级时先停止服务（`./cpampctl stop` 或卸载 LaunchAgent），备份 `data/` 及任何自定义 `config.json` 或 `~/Library/LaunchAgents/io.cpamp.native.plist` 修改（macOS 不加载 `cpamp.env`，该文件仅限 Linux `cpamp.service`），用新版 `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` 中的二进制与脚本覆盖替换（必要时执行 `xattr -dr com.apple.quarantine`）并保留 `data/` 与上述自定义配置/plist 后重启；Windows 升级时先运行 `.\cpampctl.ps1 stop`，备份 `data\` 及任何自定义 `config.json`，对新版 `cpamp-native-v2_<tag>_windows_<arch>.zip` 执行 `Unblock-File` 解锁并保留 `data\` 与自定义配置替换二进制与脚本后再运行 `.\cpampctl.ps1 start`。
 
 ### 跨代际数据库围栏与 `recovery_required` 人工恢复
 
@@ -241,7 +241,7 @@ v2 在 SQLite 中维护单调递增的 `upgrade_schema_meta` 与 `PRAGMA user_ve
 
 ### 内置 CPA 引擎更新与切回内置基线
 
-Managed 模式的「系统更新 → CPA 引擎」仅接受官方 CPA `v8`（最低 `v8.0.55`；当前 `v2` / `v2.0.0-beta.3+` 内置基线为 `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`），且**在线 Managed CPA 更新仅支持 Linux（Docker 与 Linux Native）**；在 macOS 与 Windows Native 上不提供在线 Managed CPA 更新，内置 CPA 将保持固定 `v8.1.12` 直至下一次整包替换升级。通过摘要与运行确认后记录来源血统（`selection-provenance.json`）：
+Managed 模式的「系统更新 → CPA 引擎」仅接受官方 CPA `v8`（最低 `v8.0.55`；当前 `v2` / `v2.0.0-beta.3+` 内置基线为 `v8.1.29`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`），且**在线 Managed CPA 更新仅支持 Linux（Docker 与 Linux Native）**；在 macOS 与 Windows Native 上不提供在线 Managed CPA 更新，内置 CPA 将保持固定 `v8.1.29` 直至下一次整包替换升级。通过摘要与运行确认后记录来源血统（`selection-provenance.json`）：
 
 - **`:full` 切回内置基线（`adopt-baseline`）**：若此前通过面板将内置 CPA 热更新到了其他 `v8.x` 版本（标记为 `user_update`），可在 CPA 引擎卡片一键执行「切回内置基线」，清除外部覆盖选择并回归当前底座内置且校验通过的 CPA 基线。
 - **`:slim` 跨版本基线演进（`baseline_acquire`）**：当 `:slim` 实例更新底座镜像且新镜像锁定更高版本的官方 CPA 时，若当前仍处于初始基线（未由管理员手动覆写为 `user_update`），可在面板或向导中按固定摘要获取新基线 CPA 制品，不会覆盖管理员主动锁定的自定义 CPA 版本。

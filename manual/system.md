@@ -42,7 +42,7 @@
 完整模式下的「系统管理 → 系统更新」通过 `update-index-v2.json` 发现新版本，并根据当前宿主机部署平台展示对应的更新能力：
 
 - **Linux 部署（Docker `slim` / `full` 与 Linux Native）**：开放面板内一键在线 Ed25519 签名槽位自更新（匹配 `cpamp-slot_<tag>_linux_amd64.tar.gz` 或 `cpamp-slot_<tag>_linux_arm64.tar.gz`）以及在线 Managed CPA 运行时更新（包括 `:full` 切回内置基线与 `:slim` 基线演进）。
-- **macOS 与 Windows Native（`darwin/{amd64,arm64}` 与 `windows/{amd64,arm64}`）**：在线签名槽位自更新与在线 Managed CPA 更新均不可用，内置 Managed CPA 在下一次整包升级前保持固定 `v8.1.12`。系统更新抽屉会自动匹配宿主机对应的原生包文件名（`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` 或 `cpamp-native-v2_<tag>_windows_<arch>.zip`）并提供直链下载，但抽屉内置的可复制终端命令与提示仍面向 Linux `systemd`（`cpampctl upgrade --home /opt/cpamp`）。macOS 与 Windows 运维人员请忽略该 Linux 命令，直接按照下方「原生包部署」与「更新 CPAMP」手册中的手动整包替换步骤操作：先停机、备份 `data/` 及任何自定义 `config.json` 或 macOS LaunchAgent plist（`~/Library/LaunchAgents/io.cpamp.native.plist`；`cpamp.env` 仅限 Linux），保留上述数据与自定义配置后替换二进制与控制脚本并重启。
+- **macOS 与 Windows Native（`darwin/{amd64,arm64}` 与 `windows/{amd64,arm64}`）**：在线签名槽位自更新与在线 Managed CPA 更新均不可用，内置 Managed CPA 在下一次整包升级前保持固定 `v8.1.29`。系统更新抽屉会自动匹配宿主机对应的原生包文件名（`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` 或 `cpamp-native-v2_<tag>_windows_<arch>.zip`）并提供直链下载，但抽屉内置的可复制终端命令与提示仍面向 Linux `systemd`（`cpampctl upgrade --home /opt/cpamp`）。macOS 与 Windows 运维人员请忽略该 Linux 命令，直接按照下方「原生包部署」与「更新 CPAMP」手册中的手动整包替换步骤操作：先停机、备份 `data/` 及任何自定义 `config.json` 或 macOS LaunchAgent plist（`~/Library/LaunchAgents/io.cpamp.native.plist`；`cpamp.env` 仅限 Linux），保留上述数据与自定义配置后替换二进制与控制脚本并重启。
 
 完整升级与平台运维步骤见 [更新 CPAMP](../operations/update.md) 与 [原生包部署](../deployment/native.md)。
 

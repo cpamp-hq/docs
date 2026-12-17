@@ -59,7 +59,7 @@ CPA Management Key 用于访问 CPA 管理接口。
 - 通过 setup 或面板保存的 CPA 连接，会使用 `data.key` 加密后写入 SQLite。
 - 一键安装器接收的 `CPA_UPSTREAM_URL` 和 `CPA_MANAGEMENT_KEY` / `CPA_MANAGEMENT_KEY_FILE` 只作为一次性导入输入，成功后会使用 `data.key` 加密写入 SQLite，并删除临时 `secrets/cpa-management-key`。手动部署仍可使用这些环境变量作为运行时兼容方式，但不属于安装器的最终配置。
 
-配置 API 只返回 `managementKeyConfigured` 状态，不返回可逆解密后的 CPA Management Key。CPAMP 服务端在代理请求时读取并解密该密钥；浏览器和第三方 iframe 不需要接触它。
+配置 API 只返回 `managementKeyConfigured` 状态，不返回可逆解密后的 CPA Management Key。CPAMP 服务端在代理请求时读取并解密该密钥，浏览器不需要接触它。已启用的插件页面与 Console 同源，可以读取 Console 的 `localStorage['cli-proxy-auth']`，因此只应启用可信插件；插件信任边界见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
 
 在 v2 Managed（内置 CPA）部署中，如需进行灾备恢复、排障、数据迁移或退出 CPAMP 托管，可在停机后通过离线 CLI 命令 `cpamp export-cpa-management-key` 安全导出内置 CPA Management Key，详见[导出 CPA Management Key](./export-cpa-management-key.md)。
 

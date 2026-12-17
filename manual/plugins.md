@@ -1,6 +1,6 @@
 ---
 title: CPA 插件管理与插件商店
-description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA 插件，包括 GitHub Release、prerelease、手动 tag、沙箱化插件页面与主题同步协议。
+description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA 插件，包括 GitHub Release、prerelease、手动 tag、同源 CPAMC 兼容插件页面、CPA v8.1.29 插件管理路由与主题同步。
 ---
 
 # CPA 插件管理与插件商店
@@ -57,38 +57,55 @@ GitHub Release 列表可能受到仓库权限、网络、代理或 API rate limi
 
 保存后如果提示需要重启，应按部署方式重启 CPA 或 Manager Server，不要只刷新浏览器。
 
-## 插件页面的沙箱边界
+## 同源插件页面与信任边界
 
-插件页面在 Console 中以 iframe 打开，并始终运行在**不透明来源**（sandboxed opaque origin）中。这不是可选配置，而是 Manager 强制的响应契约：
+插件页面在 Console 中以**同源 iframe** 打开，与官方 CPAMC（`router-for-me/Cli-Proxy-API-Management-Center`）保持一致的运行方式。Manager 不再为插件资源下发 opaque-origin iframe 沙箱，也不再对插件资源发送通配 `Access-Control-Allow-Origin: *`。这样现有的 CPAMC 插件（例如 WorkBuddy、CommandCode、Candy、Sub2API Balance 等）无需改造即可直接使用。
 
-- 每个 `/v0/resource/plugins/*` 响应都带 `Content-Security-Policy: sandbox allow-scripts allow-forms`，不含 `allow-same-origin`。
-- iframe 自身使用 `sandbox="allow-scripts allow-forms"`，不授予弹窗、顶层导航、下载或同源访问。
-- 响应只保留一组表示型响应头白名单（`Content-Type`、`Content-Length`、`Content-Encoding`、`Content-Language`、`Content-Disposition`、`ETag`、`Last-Modified`、`Cache-Control`、`Expires`、`Vary`、`Accept-Ranges`、`Content-Range` 以及经过校验的 `Location`），并强制附带 `Referrer-Policy: no-referrer`（Console 页面则设置 `Referrer-Policy: same-origin`）。转发给上游前会始终剥离 `Cookie` 与 `Cookie2`，并对插件资源请求额外剥离 `Referer`；插件发送的其余响应头一律丢弃，包括 `Set-Cookie`、`Clear-Site-Data`、`NEL`、`Report-To`、`Reporting-Endpoints`、`Strict-Transport-Security`、`Alt-Svc` 与 `Access-Control-Allow-Credentials`。跳转只能指向同一插件自身的前缀，且管理端点在 `RejectCrossSiteAdmin` 中显式拒绝来自沙箱 iframe 的 `Origin: null` 请求。
+之所以移除旧的隔离沙箱，是因为 CPA 插件二进制本身已经以 CPA 宿主权限运行：旧的隔离沙箱并没有降低插件二进制的权限，只是让官方 CPAMC 插件无法读取 Console 存储或调用同源接口。插件页面因此应当被视为**在 Console 源中运行的受信任第三方代码**。
 
-由此得到的限制：
+信任边界需要明确：
 
-- 插件页面**不能**读取 `localStorage`、`sessionStorage`、Cookie 或管理界面的 DOM，也不能调用管理 API。
-- 沙箱给页面的是**不透明来源**，这才是失去管理权限的原因。它**并不**限制插件的网络访问：插件 CSP 不含任何 fetch 指令，因此页面可以从任意来源加载资源、向任意来源发送数据；插件资源以 `Access-Control-Allow-Origin: *` 提供，页面因此也能读取其他插件的资源。请把插件页面当作恰好在 Console 框架内运行的不可信第三方代码，而不是网络受限的页面。
-- 依赖同源访问的插件（例如直接读取 Console 存储、依赖 Console 下的相对路径 API 或使用同源 Cookie 的页面）**不受支持**。界面会显示“无法显示该插件页面”的说明，而不会降级为同源加载。
+- 已启用的插件页面与 CPAMP Console 同源，可以读取 `localStorage['cli-proxy-auth']` 等 Console 存储，也可以访问 Console 源下的相对路径与接口。
+- 在 External 模式下，插件页面可以借此横向调用 CPAMP 管理 API；插件页面内的 XSS 也会以 Console 源为影响范围。
+- CPAMP 将 `enc::v2::` 的 `localStorage` 混淆密钥与官方 CPAMC 对齐（`${SECRET_SALT}|${host}`），并对早期 CPAMP v2 会话执行一次性自动迁移，已有用户无需重新登录。
+- 请只安装并启用你信任的插件；来源不明的插件不应启用。
+
+非沙箱防护仍然完整保留：
+
+- **路径规范与重定向限制**：Gate A 规范化路径并拒绝 `..`、编码穿越、重复斜杠与非规范段；`Location` 必须是单值且留在应答插件自身的前缀内，多值或越界重定向一律拒绝。
+- **响应头加固**：只保留表示型响应头白名单（`Content-Type`、`Content-Length`、`Content-Encoding`、`Content-Language`、`Content-Disposition`、`ETag`、`Last-Modified`、`Cache-Control`、`Expires`、`Vary`、`Accept-Ranges`、`Content-Range` 以及经过校验的 `Location`）；强制附带 `X-Frame-Options: SAMEORIGIN`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`；剥离 `Set-Cookie`、`Clear-Site-Data`、`NEL`、`Report-To`、`Reporting-Endpoints`、`Strict-Transport-Security`、`Alt-Svc`、`Service-Worker-Allowed`、`Content-Security-Policy` 与 `Access-Control-*`。转发给上游前会始终剥离 `Cookie` 与 `Cookie2`，并对插件资源请求额外剥离 `Referer`。
+- **方法限制**：`OPTIONS /v0/resource/plugins/*` 返回 `405`，且不附带任何 CORS 头。
+- **跨站防护**：插件资源请求校验 Fetch Metadata（`Sec-Fetch-Site` / `Sec-Fetch-Dest`），管理端点由 `RejectCrossSiteAdmin` 拒绝跨站请求。
+- **既有不变量**：`v1.11.11` 的未认证保存密钥守卫（保存的 CPA 管理密钥永远不会附加到未认证请求）、Console 的 nonce CSP、Fresh / Upgrade 单写者围栏，以及公开 Ingress 对 `/v8/management/*` 的 `404` 拒绝均保持不变。
 
 插件资源命名空间在 CPA 侧是只读的：`pluginapi.ResourceRoute` 就是插件自己的页面（“the management UI menu label for this GET resource”），CPA 的插件宿主只对 GET 提供服务。需要接收输入的插件应注册 Management 路由——官方 Codex Invite 插件用 GET 从 `/v0/resource/plugins/codex-invite/invite` 提供页面，把发送动作 POST 到 `/v0/management/codex-invite/invite`。
 
 写入会被哪一层拦下取决于部署形态，两层都会拒绝：
 
 - **Full Docker（前置 Ingress）：** Ingress 自己接管插件资源命名空间，只有针对规范资源的裸 `GET` 或 `HEAD` 才会被转发给 Manager；其他方法在传输边缘即以 `404` 拒绝，既不会到达 Manager，也不会到达 Gateway。
-- **仅 Manager（无 Ingress）：** Manager 的插件代理是通用反向代理，会按调用方使用的方法原样转发，因此写入会到达 CPA，由 CPA 拒绝（`404`，因为资源路由只支持 GET）。
+- **仅 Manager（无 Ingress）：** Manager 仅允许 `GET`/`HEAD`/`POST`/`PUT`/`PATCH`/`DELETE`，其他方法（如 `OPTIONS`、`TRACE`）直接返回 `405`；写请求（`POST`/`PUT`/`PATCH`/`DELETE`）仅在 `Sec-Fetch-Site: same-origin` 时放行，非同源或缺失 `Sec-Fetch-Site` 的写请求在 Manager 层即被 `403` 拒绝。抵达 CPA 资源路由的同源写请求仍按 CPA 自身语义返回 `404`（资源路由只支持 GET）。
 
-Manager 不会自行追加方法限制，因为它并不拥有该命名空间。无论哪种情况，隔离本身都与请求方法无关：沙箱 CSP、响应头白名单、跳转限制与 Fetch Metadata 策略对写入与读取一视同仁。
+Manager 会对每个插件资源请求校验 Fetch Metadata（`Sec-Fetch-Site` / `Sec-Fetch-Dest`），规则如下：
 
-Manager 还会对每个插件资源请求校验 Fetch Metadata：在 `https://` 与回环地址（`localhost`、`127.0.0.1`、`[::1]`）上，缺少 `Sec-Fetch-Site` 的请求一律返回 403，来自管理界面的 `script`、`worker`、`style`、`font` 等非文档型子资源请求也会被拒绝。拦下管理界面加载插件代码的是这项校验，而不是 CSP；管理站点的 CSP 并不按路径排除插件 URL。
+- `Sec-Fetch-Site: same-origin`：放行 `GET`/`HEAD`/`POST`/`PUT`/`PATCH`/`DELETE`，不限 `Sec-Fetch-Dest`（含同源 `script`/`style`/`worker`/`font`/`empty` 子资源）。
+- `Sec-Fetch-Site` 为 `same-site`、`none` 或缺失：仅放行 `GET`/`HEAD`；不再依赖 `CPAMP_PUBLIC_ORIGIN`、私有 IP 或转发头回退。
+- `Sec-Fetch-Site: cross-site`：仅放行 `Sec-Fetch-Dest: document` 的顶层 `GET`/`HEAD` 导航，拒绝跨站子资源加载（`iframe`/`script`/`style`/`image`/`empty`）与全部跨站写请求（`403`）。
+- 未知或多值 `Sec-Fetch-*` 头按 fail-closed 返回 `403`。
 
-在局域网明文 HTTP 访问场景下（例如 `http://192.168.x.x:18317` 或内网域名），现代浏览器在非安全上下文中不会发送 `Sec-Fetch-*` 头。此时 Manager 会对缺失 `Sec-Fetch-*` 的 `GET`/`HEAD` 请求启用严格故障关闭的局域网 HTTP 兜底策略：要求当前连接未携带 TLS 或非明文 HTTP 转发指示头（`X-Forwarded-Proto`、`X-Forwarded-Scheme`、`X-Url-Scheme`、`Front-End-Https`、`X-Forwarded-Ssl`、冲突 `X-Forwarded-Host` 或 RFC 7239 `Forwarded`；Full Docker 下 Ingress 会先清理不可信转发头，并在检测到外层非明文 HTTP 转发指示时向 Manager 侧保留只降级、故障关闭的 TLS 指示头），且请求的完整 origin（协议、主机与端口）精确匹配已配置的非安全 `http://` `CPAMP_PUBLIC_ORIGIN`（或在未配置 `CPAMP_PUBLIC_ORIGIN` 时属于非回环私网/CGNAT/链路本地/ULA IP），同时拒绝任何非 `null` 的具体 `Origin` 头（含同源 `Origin`）、外站或畸形 `Referer` 以及不允许的非文档子资源 `Accept` 头，并保持完整的不透明来源沙箱 CSP 与响应头白名单不变。若通过自定义局域网主机名（如 `http://nas.local:18317`）经明文 HTTP 打开插件页面，请将 `CPAMP_PUBLIC_ORIGIN` 显式设为该精确 `http://` origin；若部署在外部 TLS 反向代理之后，请务必同时显式设置 `CPAMP_PUBLIC_ORIGIN=https://...`，避免剥离转发头的反代配置削弱安全上下文约束。
+响应头白名单与重定向限制对写入与读取一视同仁。
 
-在 `https://` 或回环地址下，不支持 Fetch Metadata 的老旧浏览器仍可使用插件管理，但插件页面无法打开；这是预期的降级，安全上下文不会放宽 `Sec-Fetch-Site` 要求。
+## CPA v8.1.29 插件管理路由发现
 
-## 主题同步协议
+CPA `v8.1.29` 起，插件可以在 `GET /v8/management/plugins` 的 `management_routes` 中声明自己的管理路由。CPAMP 会：
 
-插件页面无法被宿主读取或写入 DOM，主题因此改为完全可选的消息协议。Console 在 iframe 加载完成、自身主题变化以及页面重新导航后，向 iframe 的 window 发送：
+- 从已保存 CPA 连接读取 `management_routes`（按连接指纹缓存、TTL 与 singleflight，插件或连接变更后立即失效）。
+- 将 `/v8/management/plugin-routes/<插件 id>/<子路径>` 代理给已认证管理员，使用服务端保存的 CPA 管理密钥；指向 `/v8/management/plugin-routes` 的不完整或非规范路径（如缺少 `<subpath>`、末尾带 `/`、点段/编码段）以及未暴露的 `/v8/management/*` 子树（含仅供内部发现的 `GET /v8/management/plugins`）均返回 `404`。
+- 对注册在 `/v0/management/<插件路由>` 的插件路由做准入：先校验 `cpaBuiltinManagementPathHeads` 内置 slug 保留，插件路由永远不会遮蔽内置 CPA 管理路径，也不能绕过 `api-keys`、`config.yaml`、`config` 或 External 凭证门禁。
+- 在 CPA `< v8.1.29` 上，路由发现会优雅降级（视为不支持），不影响核心功能；公开 Ingress 仍对 `/v8/management/*` 返回 `404`。
+
+## 主题同步与宿主样式
+
+插件页面与 Console 同源，宿主可以直接把主题写入同源 iframe 的 DOM，并以 `postMessage` 作为兼容回退。Console 在 iframe 加载完成、自身主题变化以及页面重新导航后，向同源文档注入主题属性（`data-cpamp-plugin-host`、`data-theme`、`theme-dark` / `theme-light` 类）与一个 `<style id="cpamp-plugin-host-style">`，其中包含管理界面已可见的 CSS 自定义属性（`--app-*`、`--bg-*`、`--text-*`、`--border-*`、`--primary-*` 等）；写入通过有界 `MutationObserver` 观察，避免对插件 DOM 的无界扫描。同时仍向 iframe 的 window 发送同样的消息：
 
 ```json
 {
@@ -101,19 +118,19 @@ Manager 还会对每个插件资源请求校验 Fetch Metadata：在 `https://` 
 }
 ```
 
-- 因为沙箱文档的来源是 `null`，`targetOrigin` 只能是 `*`。消息中不含任何凭证，只有管理界面已可见的主题变量。
-- Plugin 只有在自己的文档中监听 `message` 并主动应用变量时才会跟随主题；不监听则保持自身样式。
+- 因为文档同源，`targetOrigin` 使用 Console 自身 origin（不可用时回退 `*`）；消息中不含任何凭证，只有管理界面已可见的主题变量。
+- 插件无需任何改造即可跟随主题；只有在自己的文档中监听 `message` 并主动应用变量的插件才会使用消息路径。
 - Console 只发送，不监听插件消息，也不向插件暴露任何回调或 API。
-- `variables` 使用 CSS 自定义属性（包括 `--app-*`、`--bg-*`、`--text-*`、`--border-*`、`--primary-*` 等），可直接写入 `document.documentElement.style`。
+- `variables` 使用 CSS 自定义属性，可直接写入 `document.documentElement.style`。
 
-最小实现：
+消息回退的最小实现：
 
 ```js
 window.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || data.type !== 'cpamp:plugin-theme' || data.version !== 1) return;
   const root = document.documentElement;
-  root.setAttribute(data.hostAttribute, '');
+  root.setAttribute(data.hostAttribute, data.theme);
   root.setAttribute('data-theme', data.themeAttribute);
   for (const [name, value] of Object.entries(data.variables)) {
     root.style.setProperty(name, value);
@@ -123,7 +140,7 @@ window.addEventListener('message', (event) => {
 
 ## 插件页面和反向代理
 
-插件页面资源通过 `/v0/resource/plugins/*` 访问，位置在站点根命名空间，而不是 `/api/v2/cpamp` 之下。自定义反向代理必须把该路径交给 CPAMP，否则页面可能空白。
+插件页面资源通过 `/v0/resource/plugins/*` 访问，位置在站点根命名空间，而不是 `/api/v2/cpamp` 之下。自定义反向代理必须把该路径交给 CPAMP，否则页面可能空白。CPA `v8.1.29` 的插件管理路由 `/v8/management/plugin-routes/*` 仅在 CPAMP 内部由 Manager 代理，公开 Ingress 仍拒绝整个 `/v8/management/*`。
 
 常见问题：
 
@@ -132,20 +149,22 @@ window.addEventListener('message', (event) => {
 - 反向代理路径错误。
 - 插件版本与 CPA runtime 不兼容。
 - 插件配置缺少必填项。
-- 插件页面依赖同源访问：只支持 `/v0/resource/plugins/<插件 id>/` 前缀下的资源。
+- 插件页面使用了外部、`data:` 或 `blob:` 地址：只支持 `/v0/resource/plugins/<插件 id>/` 前缀下的资源。
+- 插件页面依赖 Console 存储或同源接口：这是同源信任模型的一部分，只应启用可信插件。
 
 ## CPA 版本升级回归清单
 
-CPAMP v2 仅支持 CPA v8（当前 `v2` 内置受管运行时固定为官方 `v8.1.12`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`；拒绝低于 v8 的版本与 9+，本版本也不承诺未来主版本的资格）。当更新所固定的 CPA v8 版本时，必须回归：
+CPAMP v2 仅支持 CPA v8（当前 `v2` 内置受管运行时固定为官方 `v8.1.29`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`；拒绝低于 v8 的版本与 9+，本版本也不承诺未来主版本的资格）。当更新所固定的 CPA v8 版本时，必须回归：
 
 1. **插件 v0 接口**：`/v0/management/plugins`、`/v0/management/plugins/<id>/enabled`、`/v0/management/plugins/<id>/config`、`/v0/management/plugin-store` 仍存在且语义不变。插件启停与配置只在 `v0` 提供，`/v8/management` 不替代它们。
 2. **管理路径归属**：`cpaBuiltinManagementPathHeads` 必须与 CPA 当前内置路由一致。"非内置即插件"的判断一旦错位，插件接口会被误判为内置或反之。
 3. **`pluginabi` 版本**：`pluginabi.SchemaVersion`（v8.0.44 为 7）与插件商店中插件的兼容性；版本不一致会导致安装成功但无法加载。
-4. **资源前缀**：`/v0/resource/plugins/<id>/` 前缀自 `v8.0.13` 至 `v8.1.12` 未变，升级后重新验证一次插件页面打开与主题同步。
+4. **资源前缀**：`/v0/resource/plugins/<id>/` 前缀自 `v8.0.13` 至 `v8.1.29` 未变，升级后重新验证一次插件页面打开与主题同步。
+5. **管理路由发现**：在 CPA `v8.1.29` 上验证 `management_routes` 发现、`/v8/management/plugin-routes/<id>/*subpath` 代理、内置 slug 保留与 `< v8.1.29` 的优雅降级。
 
 ## 安全边界
 
-- 插件是可执行扩展，应像部署服务端代码一样审查来源、权限和更新。
+- 插件是可执行扩展，应像部署服务端代码一样审查来源、权限和更新；已启用的插件页面与 Console 同源。
 - CPAMP 展示插件元数据并代理管理操作，不保证第三方插件安全或兼容。
 - 未认证请求永远不会获得保存的 CPA 管理密钥；插件管理代发只在已认证管理员会话下发生。
 - 不要把插件目录、配置或密钥放入公开日志和 Issue。
