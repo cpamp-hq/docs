@@ -51,7 +51,7 @@ v2 Beta 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口
 | 未明确归属的新路径                           | CPA `:8317`      | 避免阻断 CPA 未来新增接口（`/v8/management/*` 除外，见上）。                                            |
 | RESP Pub/Sub / RESP pop                      | 直连 CPA `:8317` | 不能经过 HTTP 反向代理。                                                                                |
 
-上述 `/v8/management/config/api-keys[/*]` 只读路由属于 1.x Stable 的 `/management.html` 管理面。v2 Beta 不提供 `/management.html`，公开 Ingress 也拒绝整个 `/v8/management/*`（即使在共用前缀模式下也不放行 `/v8` 与 `/v0`）；沙箱化插件 iframe 是跨站取用者，两者都不可达。
+上述 `/v8/management/config/api-keys[/*]` 只读路由属于 1.x Stable 的 `/management.html` 管理面。v2 Beta 不提供 `/management.html`，公开 Ingress 也拒绝整个 `/v8/management/*`（即使在共用前缀模式下也不放行 `/v8` 与 `/v0`）；CPA `v8.1.29` 的插件管理路由 `/v8/management/plugin-routes/<插件 id>/*subpath` 与注册在 `/v0/management/<插件路由>` 的插件管理接口只在 CPAMP 内部由 Manager 代理给已认证管理员（使用服务端保存的 CPA 管理密钥），公开 Ingress 对其同样返回 `404`。插件页面本身与 Console 同源，这是受信任的插件信任边界，详见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
 
 1.x Stable 推荐架构：
 
@@ -89,7 +89,7 @@ remote-management:
 
 两个容器即使在同一个 Docker network 内，CPA 看到的访问来源也通常不是 `localhost`，所以 `allow-remote: true` 是必要的。
 
-1.x Stable 推荐 CPA 版本（仅限 1.x Stable 历史兼容范围；v2 Beta 仅支持 CPA v8，当前 `v2` 内置固定 `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`），External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查，拒绝 `< 8` 与 `9+` 且不承诺未来主版本）：
+1.x Stable 推荐 CPA 版本（仅限 1.x Stable 历史兼容范围；v2 Beta 仅支持 CPA v8，当前 `v2` 内置固定 `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`），External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查，拒绝 `< 8` 与 `9+` 且不承诺未来主版本）：
 
 ```text
 v7.1.39+
@@ -229,6 +229,7 @@ CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true
 - **强制保留 `redirect: 'error'` 与 CPAMP 显式鉴权**：Full Web `fetch` 始终携带 `redirect: 'error'`——若前置认证会话过期并触发跳转到 IdP 登录页，前端会显式报错而不静默跟随跨源跳转（此时请刷新页面重新完成前置登录）。前置 Cookie **永不**赋予 CPAMP 权限，也不会作为会话回退：所有 CPAMP 管理接口仍强制要求显式 Bearer / Admin Key（或升级凭据）认证。
 - **Manager 与 Ingress 均向上游 CPA 剥离 `Cookie`**：无论是 Manager（代理 CPA 管理与模型列表接口）还是 Ingress（Gateway 向 CPA 转发模型推理请求，同时剥离 `Cookie` 与 `Cookie2`），在转发至 Managed 或 External CPA 前都会移除请求中的 `Cookie` 头，防止前置认证 Cookie 泄露到上游 CPA。
 - **切换后必须重新加载页面**：服务端在开启该选项后会在 HTML 文档中注入 `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">`；每次开启或关闭后除了重启 CPAMP 服务，还必须在浏览器**刷新重新加载页面**以读取最新的 `<meta>` 标签。
+- **同源插件页面**：已启用的插件页面与 Console 同源，因此会共享 Console 源的 Cookie 与 `localStorage['cli-proxy-auth']`；前置认证 Cookie 只影响浏览器到 CPAMP 的同源请求，仍不赋予 CPAMP 权限。插件信任边界见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
 
 下方是 **1.x Stable** 的 `nginx.conf` 拆分示例：
 
@@ -580,7 +581,7 @@ location / {
 location ^~ /v0/resource/plugins/ { proxy_pass http://cpamp; }
 ```
 
-这个路径由 CPAMP 面板加载插件页面资源时使用。不要把它交给普通 CPA API 兜底规则，否则插件页面可能能显示菜单但内容加载失败。
+这个路径由 CPAMP 面板加载插件页面资源时使用。不要把它交给普通 CPA API 兜底规则，否则插件页面可能能显示菜单但内容加载失败。CPA `v8.1.29` 的插件管理路由 `/v8/management/plugin-routes/<插件 id>/*subpath` 只在 CPAMP 内部代理，不应在反向代理上公开；公开 Ingress 仍对 `/v8/management/*` 返回 `404`。插件页面与 Console 同源，相关信任边界见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
 
 ### 是否需要把 `/config`、`/logs`、`/auth-files` 也转给 CPAMP
 

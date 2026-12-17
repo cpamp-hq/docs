@@ -12,7 +12,7 @@ Use this page to confirm which features each usage option provides and what evid
 | Capability                                       | CPAMP Lightweight Panel     | CPAMP Full Mode |
 | ------------------------------------------------ | --------------------------- | --------------- |
 | CPA config, providers, Accounts, OAuth, and logs | ✅                          | ✅              |
-| Plugin management and plugin pages               | Depends on CPA/plugin paths | ✅              |
+| Plugin management and plugin pages               | Depends on CPA/plugin paths | ✅ (same-origin CPAMC-compatible pages; CPA `v8.1.29` plugin management routes) |
 | Browser-local account checks                     | ✅                          | ✅              |
 | SQLite request history                           | ❌                          | ✅              |
 | Request monitoring and failure diagnosis         | ❌                          | ✅              |
@@ -66,4 +66,5 @@ v2 Beta does not serve `/management.html`; it returns 404 and is not the v2 entr
 - [Account Inspection](../manual/codex-inspection.md)
 - [Accounts and Credential Health](../manual/accounts.md)
 - [Account Action Queue](../manual/account-actions.md)
+- [Plugin Management](../manual/plugins.md)
 - [Manager Server Guide](../operations/manager-server.md)

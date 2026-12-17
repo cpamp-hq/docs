@@ -1,6 +1,6 @@
 ---
 title: CPA plugin management and store
-description: Install, select versions, enable, configure, and troubleshoot CPA plugins with GitHub Releases, prereleases, manual tags, sandboxed plugin pages, and the theme message protocol.
+description: Install, select versions, enable, configure, and troubleshoot CPA plugins with GitHub Releases, prereleases, manual tags, same-origin CPAMC-compatible plugin pages, CPA v8.1.29 plugin management routes, and theme synchronization.
 ---
 
 # CPA plugin management and store
@@ -56,39 +56,55 @@ Before installing or upgrading:
 - Remove plugin configuration or files.
 
 If the UI says a restart is required, restart CPA or Manager Server for the deployment mode; a browser refresh is not enough.
+## Same-Origin Plugin UI & Trust Boundary
 
-## Sandbox boundary for plugin pages
+Plugin pages open inside the Console as a **same-origin iframe**, matching the official CPAMC (`router-for-me/Cli-Proxy-API-Management-Center`) runtime. The Manager no longer serves an opaque-origin iframe sandbox for plugin resources and no longer sends a wildcard `Access-Control-Allow-Origin: *` on plugin resources. Existing CPAMC plugins (such as WorkBuddy, CommandCode, Candy, and Sub2API Balance) therefore work out of the box.
 
-Plugin pages open inside the Console as an iframe and always run in a **sandboxed opaque origin**. This is not a setting; the Manager enforces it on every response:
+The previous opaque iframe sandbox was removed because CPA plugin binaries already execute with CPA host privilege: that previous sandbox did not reduce the plugin binary's authority; it only prevented official CPAMC plugins from reading Console storage or calling same-origin endpoints. Treat a plugin page as **trusted third-party code running in the Console origin**.
 
-- Every `/v0/resource/plugins/*` response carries `Content-Security-Policy: sandbox allow-scripts allow-forms`, without `allow-same-origin`.
-- The iframe itself uses `sandbox="allow-scripts allow-forms"`, which grants no popups, top-level navigation, downloads, or same-origin access.
-- Responses are reduced to an allowlist of representation headers (`Content-Type`, `Content-Length`, `Content-Encoding`, `Content-Language`, `Content-Disposition`, `ETag`, `Last-Modified`, `Cache-Control`, `Expires`, `Vary`, `Accept-Ranges`, `Content-Range`, and a validated `Location`) and always include `Referrer-Policy: no-referrer` (while Console HTML sets `Referrer-Policy: same-origin`). `Cookie` and `Cookie2` are always stripped before forwarding upstream, and `Referer` is additionally stripped on plugin resource requests; everything else the plugin sends is dropped, including `Set-Cookie`, `Clear-Site-Data`, `NEL`, `Report-To`, `Reporting-Endpoints`, `Strict-Transport-Security`, `Alt-Svc`, and `Access-Control-Allow-Credentials`. Redirects may only stay inside the plugin's own prefix, and admin endpoints explicitly reject `Origin: null` from sandboxed iframes.
+The trust boundary is explicit:
 
-The consequences:
+- Enabled plugin pages share the CPAMP Console origin and can read `localStorage['cli-proxy-auth']` and other Console storage, and reach relative paths and endpoints under the Console origin.
+- In External mode a plugin page can therefore laterally call CPAMP admin APIs, and XSS inside a plugin page has Console-origin impact.
+- CPAMP aligns the `enc::v2::` `localStorage` obfuscation key with official CPAMC (`${SECRET_SALT}|${host}`) and performs a one-time automatic migration for earlier CPAMP v2 sessions, so existing users stay logged in.
+- Install and enable only plugins you trust; do not enable plugins from untrusted sources.
 
-- A plugin page **cannot** read `localStorage`, `sessionStorage`, cookies, or the admin document's DOM, and cannot call the management API.
-- The sandbox gives the page an **opaque origin**, which is what removes admin authority. It does **not** confine the plugin's network access: the plugin CSP carries no fetch directives, so a page can load from and send data to any origin it likes, and it can read other plugins' resources because those are served with `Access-Control-Allow-Origin: *`. Treat a plugin page as untrusted third-party code that happens to run inside the Console frame, not as a page with a narrowed network.
-- Plugins that depend on same-origin access (reading Console storage, relative API paths under the Console, same-origin cookies) are **not supported**. The UI shows a "cannot display this plugin page" explanation instead of falling back to a same-origin load.
+The non-sandbox defenses remain intact:
+
+- **Path canonicalization and redirect confinement**: Gate A canonicalizes paths and rejects `..`, encoded traversal, duplicate slashes, and non-canonical segments; `Location` must be single-valued and stay inside the answering plugin's own prefix — multi-valued or out-of-prefix redirects are rejected.
+- **Response header hardening**: only an allowlist of representation headers is kept (`Content-Type`, `Content-Length`, `Content-Encoding`, `Content-Language`, `Content-Disposition`, `ETag`, `Last-Modified`, `Cache-Control`, `Expires`, `Vary`, `Accept-Ranges`, `Content-Range`, and a validated `Location`); `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer` are always attached; `Set-Cookie`, `Clear-Site-Data`, `NEL`, `Report-To`, `Reporting-Endpoints`, `Strict-Transport-Security`, `Alt-Svc`, `Service-Worker-Allowed`, `Content-Security-Policy`, and `Access-Control-*` are stripped. `Cookie` and `Cookie2` are always stripped before forwarding upstream, and `Referer` is additionally stripped on plugin resource requests.
+- **Method confinement**: `OPTIONS /v0/resource/plugins/*` returns `405` without any CORS headers.
+- **Cross-site protection**: plugin resource requests validate Fetch Metadata (`Sec-Fetch-Site` / `Sec-Fetch-Dest`), and `RejectCrossSiteAdmin` rejects cross-site requests to management endpoints.
+- **Existing invariants**: the `v1.11.11` unauthenticated saved-key guard (the saved CPA management key is never attached to unauthenticated requests), the Console nonce CSP, the Fresh / Upgrade single-writer fences, and the public Ingress `404` denial for `/v8/management/*` all remain in force.
 
 The plugin resource namespace is read-only in CPA: a `pluginapi.ResourceRoute` is the plugin's own page ("the management UI menu label for this GET resource"), and CPA's plugin host serves it only for GET. A plugin that needs to accept input registers a Management route instead — the official Codex Invite plugin serves its page from `/v0/resource/plugins/codex-invite/invite` over GET and posts the send action to `/v0/management/codex-invite/invite`.
 
 What a write gets depends on which layer answers it, and both layers refuse:
 
 - **Full Docker (Ingress in front):** the Ingress routes the plugin resource namespace itself and only a bare, unescaped `GET` or `HEAD` for a canonical resource is forwarded to the Manager. Any other method is denied at the transport edge with `404`, before it reaches the Manager or the Gateway.
-- **Manager only (no Ingress):** the Manager's plugin proxy is a generic reverse proxy and forwards whatever method the caller used, so the write reaches CPA, and CPA refuses it (`404`, because the resource route is GET-only).
+- **Manager only (no Ingress):** the Manager admits only `GET`/`HEAD`/`POST`/`PUT`/`PATCH`/`DELETE` and returns `405` for every other method (for example `OPTIONS` or `TRACE`). Write methods (`POST`/`PUT`/`PATCH`/`DELETE`) are admitted only with `Sec-Fetch-Site: same-origin`; non-same-origin or missing-`Sec-Fetch-Site` writes are rejected at the Manager with `403`. A same-origin write that reaches CPA's resource route still gets CPA's own `404` (the resource route is GET-only).
 
-The Manager does not add a method veto of its own, because it does not own that namespace. Nothing about the isolation depends on the method either way: the sandbox CSP, the response-header allowlist, redirect confinement and the Fetch Metadata policy apply to a write exactly as to a read.
+The Manager validates Fetch Metadata (`Sec-Fetch-Site` / `Sec-Fetch-Dest`) on every plugin resource request:
 
-The Manager also enforces Fetch Metadata on every plugin resource request: on `https://` and loopback (`localhost`, `127.0.0.1`, `[::1]`) origins, a request without `Sec-Fetch-Site` is rejected with 403, and so are same-origin subresource requests whose `Sec-Fetch-Dest` is not a document destination (for example `script`, `worker`, `style`, or `font`). That check, not the CSP, is what stops an admin document from loading plugin code; the admin document's CSP does not exclude plugin URLs by path.
+- `Sec-Fetch-Site: same-origin`: admits `GET`/`HEAD`/`POST`/`PUT`/`PATCH`/`DELETE` with any `Sec-Fetch-Dest` (including same-origin `script`/`style`/`worker`/`font`/`empty` subresources).
+- `Sec-Fetch-Site` of `same-site`, `none`, or absent: admits `GET`/`HEAD` only; there is no `CPAMP_PUBLIC_ORIGIN`, private-IP, or forwarding-header fallback.
+- `Sec-Fetch-Site: cross-site`: admits only top-level `GET`/`HEAD` navigations with `Sec-Fetch-Dest: document`; cross-site subresource loads (`iframe`/`script`/`style`/`image`/`empty`) and all cross-site writes are rejected with `403`.
+- Unknown or multi-valued `Sec-Fetch-*` headers fail closed with `403`.
 
-When accessed over plain HTTP on a LAN (for example `http://192.168.x.x:18317` or an internal hostname), modern browsers omit `Sec-Fetch-*` headers outside trustworthy contexts. For missing-`Sec-Fetch-*` `GET`/`HEAD` requests on eligible plain-HTTP LAN origins, the Manager applies a strict fail-closed fallback: it requires no TLS-terminating or non-plain-HTTP forwarding indicators (`X-Forwarded-Proto`, `X-Forwarded-Scheme`, `X-Url-Scheme`, `Front-End-Https`, `X-Forwarded-Ssl`, mismatching `X-Forwarded-Host`, or RFC 7239 `Forwarded`; in Full Docker, Ingress still strips untrusted forwarding headers while preserving a downgrade-only fail-closed TLS indicator on the Manager leg whenever outer non-plain-HTTP forwarding headers are observed), and requires the full request origin (scheme, host, and port) to either match a configured non-trustworthy `http://` `CPAMP_PUBLIC_ORIGIN` or (when `CPAMP_PUBLIC_ORIGIN` is unset) be a non-loopback private/CGNAT/link-local/ULA IP address. It rejects any concrete non-`null` `Origin` header (including a same-origin `Origin`), foreign or malformed `Referer`, and disallowed subresource `Accept` headers while keeping the full opaque-origin sandbox CSP and header allowlist intact. If you access plugin pages over plain HTTP via a custom LAN hostname (such as `http://nas.local:18317`), set `CPAMP_PUBLIC_ORIGIN` explicitly to that exact `http://` origin; if you terminate TLS in front of CPAMP at an external reverse proxy, always set `CPAMP_PUBLIC_ORIGIN=https://...` explicitly so proxies that strip forwarding headers still fail closed.
+The response-header allowlist and redirect confinement apply to writes exactly as to reads.
 
-On `https://` and loopback origins, older browsers without Fetch Metadata still support plugin management, but cannot open plugin pages. That degradation is expected; trustworthy contexts never relax the `Sec-Fetch-Site` requirement.
+## CPA v8.1.29 plugin management route discovery
 
-## Theme message protocol
+Starting with CPA `v8.1.29`, plugins can declare their management routes in `management_routes` on `GET /v8/management/plugins`. CPAMP:
 
-The host cannot read or write the plugin document, so theme synchronization is a strictly optional message protocol. The Console posts to the iframe window after the frame loads, when the host theme changes, and after the page navigates again:
+- Reads `management_routes` from the saved CPA connection (cached per connection fingerprint with TTL and singleflight, invalidated immediately on plugin or connection changes).
+- Proxies `/v8/management/plugin-routes/<plugin id>/<subpath>` to verified admins using the saved CPA management key; incomplete or non-canonical paths targeting `/v8/management/plugin-routes` (such as a missing `<subpath>`, a trailing `/`, or dot/encoded segments) and unexposed `/v8/management/*` subtrees (including the discovery-only `GET /v8/management/plugins`) return `404`.
+- Admits plugin routes registered at `/v0/management/<plugin-route>` after checking `cpaBuiltinManagementPathHeads` built-in slug reservation: plugin routes can never shadow built-in CPA management paths or bypass the `api-keys`, `config.yaml`, `config`, or External credential gates.
+- On CPA `< v8.1.29`, route discovery degrades gracefully (treated as unsupported) without breaking core features; the public Ingress still returns `404` for `/v8/management/*`.
+
+## Theme sync and host styles
+
+Because plugin pages share the Console origin, the host writes the theme directly into the same-origin iframe DOM and keeps `postMessage` as a compatible fallback. After the iframe loads, when the host theme changes, and after the page navigates again, the Console injects theme attributes (`data-cpamp-plugin-host`, `data-theme`, the `theme-dark` / `theme-light` classes) and a `<style id="cpamp-plugin-host-style">` containing CSS custom properties already visible in the admin UI (`--app-*`, `--bg-*`, `--text-*`, `--border-*`, `--primary-*`, and others) into the same-origin document; writes are observed with a bounded `MutationObserver` to avoid unbounded scanning of plugin DOM. It still posts the same message to the iframe window:
 
 ```json
 {
@@ -101,19 +117,19 @@ The host cannot read or write the plugin document, so theme synchronization is a
 }
 ```
 
-- Because the sandboxed document's origin is `null`, `targetOrigin` can only be `*`. The payload contains no credentials, only theme variables already visible in the admin UI.
-- A plugin follows the theme only if it listens for `message` in its own document and applies the variables itself; otherwise it keeps its own styling.
+- Because the document is same-origin, `targetOrigin` uses the Console's own origin (falling back to `*` when unavailable). The payload contains no credentials, only theme variables already visible in the admin UI.
+- Plugins follow the theme without changes; only plugins that listen for `message` in their own document and apply the variables themselves use the message path.
 - The Console only sends. It never listens for plugin messages and exposes no callback or API to the plugin.
-- `variables` are CSS custom properties (`--app-*`, `--bg-*`, `--text-*`, `--border-*`, `--primary-*`, and others) that can be written directly to `document.documentElement.style`.
+- `variables` are CSS custom properties that can be written directly to `document.documentElement.style`.
 
-Minimal implementation:
+Minimal message fallback implementation:
 
 ```js
 window.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || data.type !== 'cpamp:plugin-theme' || data.version !== 1) return;
   const root = document.documentElement;
-  root.setAttribute(data.hostAttribute, '');
+  root.setAttribute(data.hostAttribute, data.theme);
   root.setAttribute('data-theme', data.themeAttribute);
   for (const [name, value] of Object.entries(data.variables)) {
     root.style.setProperty(name, value);
@@ -123,7 +139,7 @@ window.addEventListener('message', (event) => {
 
 ## Plugin pages and reverse proxies
 
-Plugin pages use `/v0/resource/plugins/*`, in the site's root namespace rather than below `/api/v2/cpamp`. A custom reverse proxy must route that path to CPAMP or the page may be blank.
+Plugin pages use `/v0/resource/plugins/*`, in the site's root namespace rather than below `/api/v2/cpamp`. A custom reverse proxy must route that path to CPAMP or the page may be blank. CPA `v8.1.29` plugin management routes under `/v8/management/plugin-routes/*` are proxied only internally by the Manager; the public Ingress still denies the whole `/v8/management/*` namespace.
 
 Common causes:
 
@@ -132,20 +148,22 @@ Common causes:
 - Reverse-proxy paths are wrong.
 - The plugin version is incompatible with CPA runtime.
 - Required configuration is missing.
-- The plugin page depends on same-origin access: only resources below `/v0/resource/plugins/<plugin id>/` are supported.
+- The plugin page uses an external, `data:`, or `blob:` URL: only resources below `/v0/resource/plugins/<plugin id>/` are supported.
+- The plugin page depends on Console storage or same-origin endpoints: that is part of the same-origin trust model, so enable only trusted plugins.
 
 ## CPA version upgrade regression checklist
 
-CPAMP v2 supports CPA v8 only (the bundled managed runtime is pinned to official `v8.1.12` on current `v2`, and was `v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`; releases below v8 and 9+ are rejected, and future major versions are not qualified by this release). When updating the pinned CPA v8 version, re-verify:
+CPAMP v2 supports CPA v8 only (the bundled managed runtime is pinned to official `v8.1.29` on current `v2`; `v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`, and `v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`; releases below v8 and 9+ are rejected, and future major versions are not qualified by this release). When updating the pinned CPA v8 version, re-verify:
 
 1. **Plugin v0 endpoints** — `/v0/management/plugins`, `/v0/management/plugins/<id>/enabled`, `/v0/management/plugins/<id>/config`, and `/v0/management/plugin-store` still exist with the same semantics. Plugin enable/disable and configuration exist only in `v0`; `/v8/management` does not replace them.
 2. **Management path ownership** — `cpaBuiltinManagementPathHeads` must match CPA's current built-in routes. If the "not built-in means plugin" test drifts, plugin endpoints are classified wrongly in either direction.
 3. **`pluginabi` version** — `pluginabi.SchemaVersion` (7 in v8.0.44) and the store plugins' compatibility. A mismatch installs successfully but never loads.
-4. **Resource prefix** — `/v0/resource/plugins/<id>/` has not changed from `v8.0.13` through `v8.1.12`; re-verify that plugin pages open and that theme synchronization still works.
+4. **Resource prefix** — `/v0/resource/plugins/<id>/` has not changed from `v8.0.13` through `v8.1.29`; re-verify that plugin pages open and that theme synchronization still works.
+5. **Management route discovery** — on CPA `v8.1.29`, verify `management_routes` discovery, `/v8/management/plugin-routes/<id>/*subpath` proxying, built-in slug reservation, and graceful degradation on `< v8.1.29`.
 
 ## Security boundaries
 
-- Plugins are executable extensions. Review sources, permissions, and updates like server-side code.
+- Plugins are executable extensions. Review sources, permissions, and updates like server-side code; enabled plugin pages share the Console origin.
 - CPAMP displays metadata and proxies management operations; it does not guarantee third-party plugin security or compatibility.
 - An unauthenticated request never receives the saved CPA management key; plugin management proxying happens only inside an authenticated admin session.
 - Do not publish plugin directories, configuration, or credentials in logs and issues.

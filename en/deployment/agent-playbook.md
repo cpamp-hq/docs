@@ -5,7 +5,7 @@ description: Operational playbook and hard-stop guardrails for delegating CPAMP 
 
 # AI Agent Deployment & Upgrade Playbook (v2 Beta)
 
-This page is for operators delegating **CPAMP v2 Beta** fresh deployment or controlled 1.x-to-v2 upgrades to an AI coding or operations agent (such as Claude Code, Codex, OpenClaw, or Cursor). Docker images and Linux `systemd` native packages support `linux/amd64` and `linux/arm64` from `v2.0.0-beta.3+` with bundled CPA `v8.1.12` (historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55`); from `v2.0.0-beta.6+`, native archives also ship for `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64` (likewise bundling CPA `v8.1.12`). Automated commands in this playbook remain scoped to **Linux (Docker and Linux `systemd` Native)**; on `v2.0.0-beta.6+` macOS or Windows native hosts, the agent should stop running Linux commands and direct the operator to the matching sections in [Native Packages](./native.md). This page defines what the agent may run automatically, which approval gates must stop execution, and which browser steps remain strictly human-only.
+This page is for operators delegating **CPAMP v2 Beta** fresh deployment or controlled 1.x-to-v2 upgrades to an AI coding or operations agent (such as Claude Code, Codex, OpenClaw, or Cursor). Docker images and Linux `systemd` native packages support `linux/amd64` and `linux/arm64` from `v2.0.0-beta.3+` with bundled CPA `v8.1.29` (historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55`, and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`); from `v2.0.0-beta.6+`, native archives also ship for `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64` (likewise bundling CPA `v8.1.29`). Automated commands in this playbook remain scoped to **Linux (Docker and Linux `systemd` Native)**; on `v2.0.0-beta.6+` macOS or Windows native hosts, the agent should stop running Linux commands and direct the operator to the matching sections in [Native Packages](./native.md). This page defines what the agent may run automatically, which approval gates must stop execution, and which browser steps remain strictly human-only.
 
 Standalone pure-Markdown runbooks built for direct agent fetching (no web chrome, absolute links only): [中文纯 Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md) | [English pure Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md).
 
@@ -94,11 +94,11 @@ After presenting the discovery report, the agent must confirm the following item
 
 ## Execution Workflows
 
-All v2 Beta OCI image tags have **no leading `v`** and Beta does **not** publish `:latest`. Current `v2` (`v2.0.0-beta.3+`) publishes dual-arch OCI Image Index images for **`linux/amd64` and `linux/arm64`**: primary images are `seakee/cpamp:<semver>-full` (bundled official CPA `v8.1.12`) and `seakee/cpamp:<semver>` (`slim`, for external CPA `>= v8.0.55` or wizard-fetched CPA `v8.1.12`), mirrored at `ghcr.io/cpamp-hq/cpamp:<semver>-full` / `<semver>`. Historical published `v2.0.0-beta.1` / `beta.2` releases are `linux/amd64`-only with bundled CPA `v8.0.55` (such as `seakee/cpamp:2.0.0-beta.1-full` and `seakee/cpamp:2.0.0-beta.1`, with transitional aliases at `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1`). Native packages expand in `v2.0.0-beta.6+` to 6 platforms (`linux`, `darwin`, `windows` × `amd64`/`arm64`, all bundling CPA `v8.1.12`).
+All v2 Beta OCI image tags have **no leading `v`** and Beta does **not** publish `:latest`. Current `v2` (`v2.0.0-beta.3+`) publishes dual-arch OCI Image Index images for **`linux/amd64` and `linux/arm64`**: primary images are `seakee/cpamp:<semver>-full` (bundled official CPA `v8.1.29`) and `seakee/cpamp:<semver>` (`slim`, for external CPA `>= v8.0.55` or wizard-fetched CPA `v8.1.29`), mirrored at `ghcr.io/cpamp-hq/cpamp:<semver>-full` / `<semver>`. Historical published `v2.0.0-beta.1` / `beta.2` releases are `linux/amd64`-only with bundled CPA `v8.0.55` (such as `seakee/cpamp:2.0.0-beta.1-full` and `seakee/cpamp:2.0.0-beta.1`, with transitional aliases at `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1`), and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled CPA `v8.1.12`. Native packages expand in `v2.0.0-beta.6+` to 6 platforms (`linux`, `darwin`, `windows` × `amd64`/`arm64`, all bundling CPA `v8.1.29`).
 
 | Option | Best For | Image or Package | Storage |
 | --- | --- | --- | --- |
-| Option A: Embedded single container | Fresh Docker deployment (Linux, default) | `seakee/cpamp:<semver>-full` (e.g. `2.0.0-beta.1-full` with CPA `v8.0.55`; `v2.0.0-beta.3+` dual-arch with CPA `v8.1.12`) | Docker named volume |
+| Option A: Embedded single container | Fresh Docker deployment (Linux, default) | `seakee/cpamp:<semver>-full` (e.g. `2.0.0-beta.1-full` with CPA `v8.0.55`; `v2.0.0-beta.3+` dual-arch with CPA `v8.1.29`; `v2.0.0-beta.3`–`v2.0.0-beta.7` with `v8.1.12`) | Docker named volume |
 | Option B: Host bind storage | Fresh Docker deployment needing direct host directory management/backup | `seakee/cpamp:<semver>-full` or `seakee/cpamp:<semver>` | Single local Linux POSIX host directory |
 | Option C: 1.x Docker upgrade | Controlled migration from a supported `v1.14.x` Docker instance to v2 | `seakee/cpamp:<semver>-full` or `seakee/cpamp:<semver>` | Fresh named volumes or `--target-data-dir` |
 | Option D: Linux Native package | `linux/amd64` or `linux/arm64` hosts without Docker (fresh install or 1.x Native migration, `systemd`-managed; `arm64` requires `v2.0.0-beta.3+`) | `cpamp-native-v2_<tag>_linux_amd64.tar.gz` / `cpamp-native-v2_<tag>_linux_arm64.tar.gz` | `/opt/cpamp/data` host directory |
@@ -106,7 +106,7 @@ All v2 Beta OCI image tags have **no leading `v`** and Beta does **not** publish
 
 ### Option A: Fresh Embedded Single Container (`full` Recommended)
 
-Download the `docker-compose.v2-embedded.yml` release asset, start the container with the confirmed `CPAMP_PUBLIC_ORIGIN`, and run the one-shot initialization command (commands below use the published `v2.0.0-beta.1` release on `linux/amd64` with CPA `v8.0.55`; for `v2.0.0-beta.3+` dual-arch and CPA `v8.1.12`, substitute the target release tag):
+Download the `docker-compose.v2-embedded.yml` release asset, start the container with the confirmed `CPAMP_PUBLIC_ORIGIN`, and run the one-shot initialization command (commands below use the published `v2.0.0-beta.1` release on `linux/amd64` with CPA `v8.0.55`; for `v2.0.0-beta.3+` dual-arch and CPA `v8.1.29`, substitute the target release tag):
 
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
@@ -186,7 +186,7 @@ Add `--confirm-v2-removed` only if a post-handoff Compose container was already 
 
 ### Option D: Linux Native Package (linux/amd64 & linux/arm64)
 
-Current `v2` (`v2.0.0-beta.3+`) provides both `linux_amd64` and `linux_arm64` native archives (with bundled CPA `v8.1.12`), whereas historical `v2.0.0-beta.1` / `beta.2` shipped `linux_amd64` only (with bundled CPA `v8.0.55`). The example below uses the published `v2.0.0-beta.1` `linux_amd64` release; on `aarch64`/`arm64` hosts deploying `v2.0.0-beta.3+`, substitute the target `<tag>` and `linux_arm64`. Always verify SHA-256 against `checksums.txt` before extracting and installing:
+Current `v2` (`v2.0.0-beta.3+`) provides both `linux_amd64` and `linux_arm64` native archives (with bundled CPA `v8.1.29`), whereas historical `v2.0.0-beta.1` / `beta.2` shipped `linux_amd64` only (with bundled CPA `v8.0.55`). The example below uses the published `v2.0.0-beta.1` `linux_amd64` release; on `aarch64`/`arm64` hosts deploying `v2.0.0-beta.3+`, substitute the target `<tag>` and `linux_arm64`. Always verify SHA-256 against `checksums.txt` before extracting and installing:
 
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz

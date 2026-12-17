@@ -10,18 +10,18 @@ v2 Beta 不需要整仓 `git clone`，即可直接通过版本锁定的单文件
 
 | 目标场景 | 使用的脚本 / 文件 | 是否需要整仓 | 说明与详细文档 |
 | --- | --- | --- | --- |
-| 全新单容器部署（`full`，推荐） | `docker-compose.v2-embedded.yml` | 否（Release 资产） | 当前 `v2`（`v2.0.0-beta.3+`）支持 `linux/amd64` 与 `linux/arm64` 并内置固定 CPA `v8.1.12`（历史 `v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` + `v8.0.55`），见 [Docker 部署](./docker.md) |
+| 全新单容器部署（`full`，推荐） | `docker-compose.v2-embedded.yml` | 否（Release 资产） | 当前 `v2`（`v2.0.0-beta.3+`）支持 `linux/amd64` 与 `linux/arm64` 并内置固定 CPA `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` + `v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`），见 [Docker 部署](./docker.md) |
 | 宿主机单目录 Bind 存储（Linux） | `bin/cpamp-docker-storage.sh` + `docker-compose.bind.yml` | 否（2 个单文件） | 支持 `prepare` 目录预检与 `migrate` 无损卷迁移，见 [宿主机单目录存储](./host-bind-storage.md) |
 | 1.x Docker → v2 受控升级与回滚 | `bin/upgrade-cpamp-v2.sh` | 否（单文件自包含） | 自动发现 1.x、离线备份、对账与可选 `--handoff-compose`，见 [更新 CPAMP](../operations/update.md) |
 | 原生包部署（Linux / macOS / Windows） | Linux：`cpampctl` + `cpamp.service`；macOS：`cpampctl`；Windows：`cpampctl.ps1` | 否（Release 压缩包） | 6 平台发行包（`linux_amd64`/`linux_arm64` `.tar.gz`、`darwin_amd64`/`darwin_arm64` `.tar.gz`、`windows_amd64`/`windows_arm64` `.zip`，macOS/Windows 自 `v2.0.0-beta.6+` 起，均附 `checksums.txt`），见 [原生包部署](./native.md) |
 
 ::: tip 生产与安全原则
-所有脚本链接均锁定到具体发布 tag（下方示例以已发布的 `v2.0.0-beta.1` 为例；请注意 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 与内置 CPA `v8.0.55`，`linux/arm64` 多架构支持与内置 CPA `v8.1.12` 自 `v2.0.0-beta.3+` 起提供，macOS 与 Windows 原生包自 `v2.0.0-beta.6+` 起提供，部署新版时请将 tag 与镜像版本替换为实际目标版本号）。运行任何从网络下载的脚本前，请先下载到本地审阅，再执行 `bash ...`；不要直接 `curl | bash`。
+所有脚本链接均锁定到具体发布 tag（下方示例以已发布的 `v2.0.0-beta.1` 为例；请注意 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 与内置 CPA `v8.0.55`，`linux/arm64` 多架构支持与内置 CPA `v8.1.29` 自 `v2.0.0-beta.3+` 起提供（`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 `v8.1.12`），macOS 与 Windows 原生包自 `v2.0.0-beta.6+` 起提供，部署新版时请将 tag 与镜像版本替换为实际目标版本号）。运行任何从网络下载的脚本前，请先下载到本地审阅，再执行 `bash ...`；不要直接 `curl | bash`。
 :::
 
 ## 方式一：单容器快速部署（`docker-compose.v2-embedded.yml`）
 
-适合全新部署、希望一步到位启用内置固定 CPA 的环境（当前 `v2` / `v2.0.0-beta.3+` 为双架构镜像并内置 `v8.1.12`；下方 `v2.0.0-beta.1` 示例为已发布资产，`linux/amd64` 且内置 `v8.0.55`；`CPAMP_PUBLIC_ORIGIN` 替换为浏览器实际访问地址，仅本机测试可省略）：
+适合全新部署、希望一步到位启用内置固定 CPA 的环境（当前 `v2` / `v2.0.0-beta.3+` 为双架构镜像并内置 `v8.1.29`；下方 `v2.0.0-beta.1` 示例为已发布资产，`linux/amd64` 且内置 `v8.0.55`；`CPAMP_PUBLIC_ORIGIN` 替换为浏览器实际访问地址，仅本机测试可省略）：
 
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
@@ -95,7 +95,7 @@ bash upgrade-cpamp-v2.sh \
 
 ## 方式四：原生安装包（Linux / macOS / Windows）
 
-自 `v2.0.0-beta.6+` 起，原生发行包提供 6 个平台归档（均内置固定官方 CPA `v8.1.12` 并附 `checksums.txt`）：`linux_amd64` / `linux_arm64`（`.tar.gz`，`linux_arm64` 自 `v2.0.0-beta.3+` 起提供）、`darwin_amd64` / `darwin_arm64`（`.tar.gz`）与 `windows_amd64` / `windows_arm64`（`.zip`）。历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux_amd64`（内置 `v8.0.55`）。
+自 `v2.0.0-beta.6+` 起，原生发行包提供 6 个平台归档（均内置固定官方 CPA `v8.1.29` 并附 `checksums.txt`）：`linux_amd64` / `linux_arm64`（`.tar.gz`，`linux_arm64` 自 `v2.0.0-beta.3+` 起提供）、`darwin_amd64` / `darwin_arm64`（`.tar.gz`）与 `windows_amd64` / `windows_arm64`（`.zip`）。历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux_amd64`（内置 `v8.0.55`），`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 `v8.1.12`。
 
 - **Linux（`linux_amd64` / `linux_arm64`）**：使用包内 `cpampctl` + `cpamp.service`（`systemd` 托管）；下方命令以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例，`linux/arm64` 请改用 `v2.0.0-beta.3+` 的 `cpamp-native-v2_<tag>_linux_arm64.tar.gz`。
 - **macOS（`darwin_amd64` / `darwin_arm64`，`v2.0.0-beta.6+`）**：单用户非 root 运行，使用 `./cpampctl`（`start`/`stop`/`restart`/`status`/`logs`）管理或通过 `./cpampctl install` 注册可选 LaunchAgent；首次解压若遇 Gatekeeper 拦截，先执行 `xattr -dr com.apple.quarantine <extracted-dir>` 清除隔离属性。

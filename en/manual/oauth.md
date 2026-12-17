@@ -19,6 +19,8 @@ The page shows login methods based on CPA and plugin capabilities. Common entrie
 
 Some entries appear only when the runtime supports them. If an entry is missing, check CPA version, plugin status, and configuration.
 
+Plugin-provided OAuth is started from its plugin page; plugin pages share the Console origin and inherit the plugin trust model described in [Same-Origin Plugin UI & Trust Boundary](./plugins.md#same-origin-plugin-ui-trust-boundary), so enable only trusted plugins.
+
 ## Standard flow
 
 1. Click the provider login button.

@@ -10,18 +10,18 @@ You do not need a full `git clone` to deploy or upgrade CPAMP v2 Beta manually. 
 
 | Scenario | Script / File | Full Repo Needed? | Notes & Full Guide |
 | --- | --- | --- | --- |
-| Fresh single container (`full`, recommended) | `docker-compose.v2-embedded.yml` | No (release asset) | Current `v2` (`v2.0.0-beta.3+`) supports `linux/amd64` and `linux/arm64` with pinned CPA `v8.1.12` (`v2.0.0-beta.1` / `beta.2` were `linux/amd64` + `v8.0.55`); see [Docker Deployment](./docker.md) |
+| Fresh single container (`full`, recommended) | `docker-compose.v2-embedded.yml` | No (release asset) | Current `v2` (`v2.0.0-beta.3+`) supports `linux/amd64` and `linux/arm64` with pinned CPA `v8.1.29` (`v2.0.0-beta.1` / `beta.2` were `linux/amd64` + `v8.0.55`; `v2.0.0-beta.3`–`v2.0.0-beta.7` were `v8.1.12`); see [Docker Deployment](./docker.md) |
 | Host single-directory bind storage (Linux) | `bin/cpamp-docker-storage.sh` + `docker-compose.bind.yml` | No (2 standalone files) | Supports `prepare` validation and lossless `migrate`; see [Host Bind Storage](./host-bind-storage.md) |
 | Controlled 1.x Docker → v2 upgrade & rollback | `bin/upgrade-cpamp-v2.sh` | No (single self-contained script) | Discovers 1.x, backs up, reconciles, and optionally runs `--handoff-compose`; see [Upgrade CPAMP](../operations/update.md) |
 | Native package install (Linux / macOS / Windows) | Linux: `cpampctl` + `cpamp.service`; macOS: `cpampctl`; Windows: `cpampctl.ps1` | No (release archive) | 6-platform archives (`linux_amd64`/`linux_arm64` `.tar.gz`, `darwin_amd64`/`darwin_arm64` `.tar.gz`, `windows_amd64`/`windows_arm64` `.zip`; macOS/Windows from `v2.0.0-beta.6+`, all with `checksums.txt`); see [Native Packages](./native.md) |
 
 ::: tip Production & Review Practice
-All links below are pinned to an explicit release tag (examples below use the published `v2.0.0-beta.1` tag; note that `v2.0.0-beta.1` / `beta.2` shipped `linux/amd64` only with bundled CPA `v8.0.55`, `linux/arm64` support and bundled CPA `v8.1.12` arrive from `v2.0.0-beta.3+`, and macOS and Windows native packages arrive from `v2.0.0-beta.6+`—substitute the actual target release tag when deploying newer releases). Always download and review scripts locally before running `bash ...`; never pipe remote scripts straight into `curl | bash`.
+All links below are pinned to an explicit release tag (examples below use the published `v2.0.0-beta.1` tag; note that `v2.0.0-beta.1` / `beta.2` shipped `linux/amd64` only with bundled CPA `v8.0.55`, `linux/arm64` support and bundled CPA `v8.1.29` arrive from `v2.0.0-beta.3+` (`v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`), and macOS and Windows native packages arrive from `v2.0.0-beta.6+`—substitute the actual target release tag when deploying newer releases). Always download and review scripts locally before running `bash ...`; never pipe remote scripts straight into `curl | bash`.
 :::
 
 ## Option 1: Single-Container Quick Deploy (`docker-compose.v2-embedded.yml`)
 
-Best for fresh deployments that want bundled pinned CPA out of the box (current `v2` / `v2.0.0-beta.3+` ships multi-arch images with bundled `v8.1.12`; the published `v2.0.0-beta.1` example below is `linux/amd64` with bundled `v8.0.55`; set `CPAMP_PUBLIC_ORIGIN` to the URL your browser uses to reach CPAMP, omitting it only for local loopback testing):
+Best for fresh deployments that want bundled pinned CPA out of the box (current `v2` / `v2.0.0-beta.3+` ships multi-arch images with bundled `v8.1.29`; the published `v2.0.0-beta.1` example below is `linux/amd64` with bundled `v8.0.55`; set `CPAMP_PUBLIC_ORIGIN` to the URL your browser uses to reach CPAMP, omitting it only for local loopback testing):
 
 ```bash
 curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
@@ -95,7 +95,7 @@ See [Upgrade CPAMP](../operations/update.md) for all flags, guardrails, and reco
 
 ## Option 4: Native Packages (Linux / macOS / Windows)
 
-From `v2.0.0-beta.6+`, native releases ship 6 platform archives (all bundling pinned official CPA `v8.1.12` with `checksums.txt`): `linux_amd64` / `linux_arm64` (`.tar.gz`, with `linux_arm64` from `v2.0.0-beta.3+`), `darwin_amd64` / `darwin_arm64` (`.tar.gz`), and `windows_amd64` / `windows_arm64` (`.zip`). Historical `v2.0.0-beta.1` / `beta.2` shipped `linux_amd64` only (bundled CPA `v8.0.55`).
+From `v2.0.0-beta.6+`, native releases ship 6 platform archives (all bundling pinned official CPA `v8.1.29` with `checksums.txt`): `linux_amd64` / `linux_arm64` (`.tar.gz`, with `linux_arm64` from `v2.0.0-beta.3+`), `darwin_amd64` / `darwin_arm64` (`.tar.gz`), and `windows_amd64` / `windows_arm64` (`.zip`). Historical `v2.0.0-beta.1` / `beta.2` shipped `linux_amd64` only (bundled CPA `v8.0.55`); `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`.
 
 - **Linux (`linux_amd64` / `linux_arm64`)**: uses `cpampctl` + `cpamp.service` (`systemd`); the command example below uses the published `v2.0.0-beta.1` `linux_amd64` archive (on `linux/arm64`, use `cpamp-native-v2_<tag>_linux_arm64.tar.gz` from `v2.0.0-beta.3+`).
 - **macOS (`darwin_amd64` / `darwin_arm64`, `v2.0.0-beta.6+`)**: single-user non-root runtime using `./cpampctl` (`start`/`stop`/`restart`/`status`/`logs`) or optional LaunchAgent via `./cpampctl install`; if Gatekeeper blocks extracted binaries, clear quarantine first with `xattr -dr com.apple.quarantine <extracted-dir>`.

@@ -59,7 +59,7 @@ Where it is stored depends on the configuration source:
 - CPA connections saved through setup or the panel are encrypted with `data.key` and written to SQLite.
 - The one-click installer accepts `CPA_UPSTREAM_URL` and `CPA_MANAGEMENT_KEY` / `CPA_MANAGEMENT_KEY_FILE` as one-time import inputs. After a successful import, it encrypts the connection into SQLite with `data.key` and removes the temporary `secrets/cpa-management-key`. Manual deployments may still use these environment variables as a compatibility runtime mode, but that is not the installer's final state.
 
-The configuration API returns only the `managementKeyConfigured` status; it never returns a reversibly decrypted CPA Management Key. Manager Server decrypts the key only when proxying requests, so the browser and third-party iframes do not need to receive it.
+The configuration API returns only the `managementKeyConfigured` status; it never returns a reversibly decrypted CPA Management Key. Manager Server decrypts the key only when proxying requests, so the browser does not need to receive it. Enabled plugin pages share the Console origin and can read the Console's `localStorage['cli-proxy-auth']`, so enable only trusted plugins; see [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary) for the plugin trust boundary.
 
 For v2 Managed (built-in CPA) deployments, if you need the built-in CPA Management Key for disaster recovery, troubleshooting, data migration, or exiting CPAMP management, use the offline CLI command `cpamp export-cpa-management-key` while stopped; see [Export CPA Management Key](./export-cpa-management-key.md).
 
