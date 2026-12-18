@@ -13,9 +13,9 @@ Open the [Usage Analytics Demo](https://cpamp-demo.seakee.dev/v2/usage-analytics
 
 Start with time range and granularity:
 
-- Today or the last hour is best for a recent incident.
-- 7 days or 30 days is better for trend review.
-- Custom range is useful for billing periods or incident windows.
+- Visible time options are `Today`, `Yesterday`, `This Week`, `This Month`, and `Custom` (defaulting to `Today`, shared with [Request Monitoring](./monitoring.md)). `Today` or `Last 24 hours` inside `Custom` works best for recent incidents.
+- `This Week`, `This Month`, or the `Custom` quick ranges (`Last 7 days`, `Last 30 days`, `Last 6 months`) are better for trend and cost-structure review.
+- The `Custom` modal supports both those quick ranges and manual start/end timestamps for billing periods or incident windows.
 - Finer granularity helps find spikes. Coarser granularity helps read trends.
 
 Filters include model, API key, provider, status, auth file, latency, and cache state. Once filters are applied, trend charts, rankings, and preview rows all use the same request set.
