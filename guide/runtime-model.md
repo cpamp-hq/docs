@@ -12,7 +12,7 @@ v2 Beta 的完整模式不等同于 1.x 的单 Manager 部署。v2 仅支持 **C
 
 **Embedded** 的浏览器与模型流量使用配置好的公开 origin；Ingress 决定公开路由，不能把 `8317`/`9081` 控制或内部入口另外公开。新安装必须由 Host `initialize` 提供短期 Handoff，浏览器设置 Admin Key、完成策略与资格检查后才进入正常产品。向导提供的首个 Client Key 用于模型请求，Admin Key 只用于管理。进程存活、安装完成、Gateway 就绪是不同状态。
 
-**External** 安装先验证连接与 Management Key，配置界面的支持范围不等于获得宿主机写入/生命周期权限。规则写入无独占窗口时保持只读；可写标量按实际能力处理。使用量统计需要管理员显式确认，未确认不会自动改写外部 CPA。外部 CPA 仍由操作者负责升级、TLS/网络、配置/OAuth 凭证备份及可用性；客户端继续使用外部 CPA 的实际入口，不因 Manager 安装完成而自动改道。
+**External** 安装先验证连接与 Management Key，配置界面的支持范围不等于获得宿主机写入/生命周期权限。规则写入无独占窗口时保持只读；可写标量按实际能力处理。使用量统计需要管理员显式确认，未确认不会自动改写外部 CPA。外部 CPA 上既有的未纳管客户端密钥可在 **API 密钥** 工作区通过提醒与一键接管登记到本地台账（只写本地 SQLite、不改写外部 CPA，详情见 [客户端接入](../gateway/clients.md)）。外部 CPA 仍由操作者负责升级、TLS/网络、配置/OAuth 凭证备份及可用性；客户端继续使用外部 CPA 的实际入口，不因 Manager 安装完成而自动改道。
 
 外部 Management Key 轮换后，用面板重新绑定并证明当前连接；已被 CPA 拒绝的凭证不应反复重试。Manager 的 `data.key` 与加密数据库必须成套保留。公开 Fresh 安装向导的 **Adopt** 仅接纳网络中既有的 CPA v8（`network_existing`），仍拒绝 `legacy_managed` 来源（编译期内部资格不代表在公开 Fresh 入口开放该类别；1.x 托管 CPA 只能走离线 [升级 `cpa-import`](../operations/update.md)）。Adopt 的资格拒绝或未完成迁移不是 External 自动降级许可；按向导报告处理，不以更换环境变量或手改记录代替证明。
 
