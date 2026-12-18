@@ -30,6 +30,7 @@ description: 在统一 Accounts 工作区管理 CPA 凭证、账号健康、配�
 - 通过凭据名称旁的内联按钮钉住需要关注的凭证。钉住的凭证按钉住先后排在最前，可跨 Provider 和套餐，但仍受筛选条件约束；钉住状态只保存在当前浏览器，选择模式下隐藏。
 - 批量修改优先级或启用状态，并为选中的 Codex 凭证切换 WebSockets。
 - 查看账号概览、配置、支持模型、配额历史和诊断证据；当启用了扩展 Manifest（`CPA >= v8.1.29`）的第三方插件拥有该账号所属的外部 Provider 时，还会同步呈现插件提供的品牌名称与图标（含暗色 `logoDark`）及按需懒加载的 `account-detail` 扩展标签页（严格隔离于内置提供商，且不向插件暴露敏感凭证或管理密钥，详见 [第三方插件开发与开放接入](../reference/plugin-development.md)）。
+- 在凭证详情的**配置**（模型区域）中查看、添加、编辑或清空单凭证**模型别名**（`model_aliases`，兼容读取旧键 `model-aliases` 及 `models` 中的别名项并按 CPA 优先级合并）：支持配置原始模型 `name`、别名 `alias`（同一凭证内不重复且不能与原模型相同）、可选显示名称 `display-name`、`fork`（在 `/v1/models` 中保留原模型）与 `force-mapping`（将响应 `model` 字段改写为别名）。所有变更严格通过 CPA v8 `/v8/management/credentials` 写回并在保存后立即刷新 `Attributes["model_aliases"]` 与 `/v1/models`，同时保留非别名 `models` 条目与含自定义属性的 Vertex `openapi` 规则，编辑其他凭证字段时也不会清空已有 `model_aliases`。
 - 在健康工作区运行本地或服务端 Codex/xAI 巡检。
 
 不确定账号是否还要使用时，优先禁用，不要直接删除。禁用会保留历史关联；删除会降低后续巡检、配额和账号动作的可追踪性。
@@ -72,6 +73,8 @@ xAI OAuth 配额刷新成功后，会在后台通过 CPA 查询 `/user?include=s
 启用配额冷却后，受支持账号出现明确耗尽信号时，CPAMP 可以临时禁用对应凭证，并在恢复时间后重新启用。自动恢复只处理由同一冷却记录禁用的账号，不会覆盖手动禁用、巡检禁用或认证故障禁用。
 
 配额冷却适合处理明确的额度耗尽，不适合登录失效、上游封禁或配置错误。后几类问题应通过 [账号处理队列](./account-actions.md) 或 [OAuth 登录](./oauth.md) 处理。
+
+当 CPA 报告非 Codex 凭证处于活跃的本地路由冷却时，可在凭证详情抽屉或**配额**标签页的**代理冷却**卡片中执行**清除代理冷却**。该操作先通过 CPA v8 `GET /v8/management/credentials` 进行实时凭证与身份核验，再调用 `POST /v8/management/routing/cooldown/reset`，仅清除 CLIProxyAPI 本地路由冷却状态，不会重置上游 Provider 限额，也不会消耗任何服务商重置额度，并与上游重置限额入口严格分离。Codex 凭证继续使用其统一冷却卡片，不重复展示代理冷却清除入口；已禁用、`runtime_only` 及认证、策略或计费故障（如 `auth_failure`、`invalid_grant`、`unauthorized`、`forbidden`、`payment_required` 或 `401`/`402`/`403`）账号会被排除且绝不会自动重新启用；若后端 CPA 版本不支持该 v8 接口，页面会直接提示升级 CPA 而不会回退到旧接口。
 
 ## 排障顺序
 
