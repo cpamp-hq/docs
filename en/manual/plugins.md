@@ -1,6 +1,6 @@
 ---
 title: CPA plugin management and store
-description: Install, select versions, enable, configure, and troubleshoot CPA plugins with GitHub Releases, prereleases, manual tags, same-origin CPAMC-compatible plugin pages, CPA v8.1.29 plugin management routes, and theme synchronization.
+description: Install, select versions, enable, configure, and troubleshoot CPA plugins with GitHub Releases, prereleases, manual tags, same-origin CPAMC compatibility scope in Panel Lite and Full Web, CPA v8.1.29 plugin management routes with automatic declared-route forwarding, and theme synchronization.
 ---
 
 # CPA plugin management and store
@@ -59,7 +59,21 @@ Before installing or upgrading:
 If the UI says a restart is required, restart CPA or Manager Server for the deployment mode; a browser refresh is not enough.
 ## Same-Origin Plugin UI & Trust Boundary
 
-Plugin pages open inside the Console as a **same-origin iframe**, matching the official CPAMC (`router-for-me/Cli-Proxy-API-Management-Center`) runtime. The Manager no longer serves an opaque-origin iframe sandbox for plugin resources and no longer sends a wildcard `Access-Control-Allow-Origin: *` on plugin resources. Existing CPAMC plugins (such as WorkBuddy, CommandCode, Candy, and Sub2API Balance) therefore work out of the box.
+Plugin pages open inside the Console as a **same-origin iframe**, matching the official CPAMC (`router-for-me/Cli-Proxy-API-Management-Center`) runtime. The Manager no longer serves an opaque-origin iframe sandbox for plugin resources and no longer sends a wildcard `Access-Control-Allow-Origin: *` on plugin resources. Compatibility for existing CPAMC plugins (such as WorkBuddy, CommandCode, Candy, and Sub2API Balance) depends on the deployment mode:
+
+- **Panel Lite (CPA `:8317` serves `management.html` directly):** the panel shares CPA's origin, and root `/v0/management/*` is CPA's own management surface, so existing CPAMC plugin pages can call management endpoints without modification.
+- **Full Web (`:18317` managed Console behind an isolated control prefix):** plugin pages still load same-origin and sync themes automatically; for plugin-owned `/v0/management/<subpath>` routes declared by the plugin in `management_routes`, when the connected CPA exposes scoped plugin route capability (that is, `CPA >= v8.1.29`), the host **automatically forwards them through Plugin Host Bridge v1** to `/v8/management/plugin-routes/<id>/*`: same-origin paths inside the plugin page stay unchanged, the host adds `X-CPA-Plugin-Generation` and optional `X-CPA-Plugin-SHA256` (when an artifact digest is reported) on the mediated request, and the Manager forwards it using the saved CPA management key on the server without exposing management keys to the plugin.
+
+Three measured boundaries apply in Full Web:
+
+1. **Plugins with their own built-in login/key form**: plugins that check plugin-private storage (for example, their own login state) before sending requests still require triggering submission (any non-empty placeholder triggers the bridged route request) unless they are updated to Tier 2 `Host Bridge v1`. CPAMP never writes or fabricates plugin-private credentials.
+2. **Calls to built-in CPA management endpoints**: calls to built-in CPA `/v0/management/*` endpoints outside the plugin's declared `management_routes` (such as provider configuration reads or `/v0/management/auth-files`) are **not** transparently forwarded in Full Web. Also note CPA's official schedule: **CLIProxyAPI plans to retire built-in `/v0/management/*` endpoints on January 1, 2027 at 00:00 UTC** (migrate to `/v8/management/*`), while plugin-defined management endpoints and plugin resource paths remain unaffected.
+3. **Streaming, binary, and connections without scoped capability**: `Host Bridge v1` (`request` and L1 declared-route `fetch()` forwarding) transports **UTF-8 text/JSON payloads only**; it rejects binary or streaming responses (`text/event-stream`, `image/*`, `application/octet-stream`, `application/pdf`, `application/zip`, and non-UTF-8 bodies) fail-closed (`unsupported_response_content_type` / `invalid_response_encoding`) rather than passing them through to root `/v0/management/*` or silently mangling bytes. Streaming (`EventSource` / WebSocket) and binary transfers (such as multipart uploads/downloads or file downloads) therefore do not run over `Host Bridge v1`. When one of these boundaries applies (built-in `/v0/management/*` endpoints, a built-in login/key form, binary/streaming responses, or a connection that does not expose scoped plugin route capability), fallback depends on the deployment mode:
+
+- **Embedded CPA**: does not expose an external `:8317/management.html`, so there is no Panel Lite or native external CPA panel fallback. Prefer installing CPAMP-adapted versions from the plugin store (for example community-adapted plugins listed in [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) such as `cpamp-workbuddy`), or ask the plugin author to adopt `Plugin Host Bridge v1`.
+- **External CPA**: can also use CPAMP-adapted plugin versions, and additionally retains the option to use external CPA's native `/management.html` (or Panel Lite, served directly by the external CPA on `:8317`).
+
+Plugin pages show a dismissible notice banner on demand: normal and adapted plugins see no banner; only when an unmodified plugin hits an undeclared management route (`404`), receives an unsupported binary/SSE response, or connects to a CPA without scoped plugin route capability does CPAMP display the banner with a link to the Plugin Management page.
 
 The previous opaque iframe sandbox was removed because CPA plugin binaries already execute with CPA host privilege: that previous sandbox did not reduce the plugin binary's authority; it only prevented official CPAMC plugins from reading Console storage or calling same-origin endpoints. Treat a plugin page as **trusted third-party code running in the Console origin**.
 
@@ -76,7 +90,7 @@ The non-sandbox defenses remain intact:
 - **Response header hardening**: only an allowlist of representation headers is kept (`Content-Type`, `Content-Length`, `Content-Encoding`, `Content-Language`, `Content-Disposition`, `ETag`, `Last-Modified`, `Cache-Control`, `Expires`, `Vary`, `Accept-Ranges`, `Content-Range`, and a validated `Location`); `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer` are always attached; `Set-Cookie`, `Clear-Site-Data`, `NEL`, `Report-To`, `Reporting-Endpoints`, `Strict-Transport-Security`, `Alt-Svc`, `Service-Worker-Allowed`, `Content-Security-Policy`, and `Access-Control-*` are stripped. `Cookie` and `Cookie2` are always stripped before forwarding upstream, and `Referer` is additionally stripped on plugin resource requests.
 - **Method confinement**: `OPTIONS /v0/resource/plugins/*` returns `405` without any CORS headers.
 - **Cross-site protection**: plugin resource requests validate Fetch Metadata (`Sec-Fetch-Site` / `Sec-Fetch-Dest`), and `RejectCrossSiteAdmin` rejects cross-site requests to management endpoints.
-- **Existing invariants**: the `v1.11.11` unauthenticated saved-key guard (the saved CPA management key is never attached to unauthenticated requests), the Console nonce CSP, the Fresh / Upgrade single-writer fences, and the public Ingress `404` denial for `/v8/management/*` all remain in force.
+- **Existing invariants**: the `v1.11.11` unauthenticated saved-key guard (the saved CPA management key is never attached to unauthenticated requests), the Console nonce CSP, and the Fresh / Upgrade single-writer fences all remain in force; when Fresh / Full Web routing is active, the public Ingress returns `404` consistently for unprefixed root `/v0/management/*` and `/v8/management/*` in both Embedded and External Full Web modes (no longer `503` on External).
 
 The plugin resource namespace is read-only in CPA: a `pluginapi.ResourceRoute` is the plugin's own page ("the management UI menu label for this GET resource"), and CPA's plugin host serves it only for GET. A plugin that needs to accept input registers a Management route instead — the official Codex Invite plugin serves its page from `/v0/resource/plugins/codex-invite/invite` over GET and posts the send action to `/v0/management/codex-invite/invite`.
 
@@ -101,7 +115,9 @@ Starting with CPA `v8.1.29`, plugins can declare their management routes in `man
 - Reads `management_routes` from the saved CPA connection (cached per connection fingerprint with TTL and singleflight, invalidated immediately on plugin or connection changes).
 - Proxies `/v8/management/plugin-routes/<plugin id>/<subpath>` to verified admins using the saved CPA management key; incomplete or non-canonical paths targeting `/v8/management/plugin-routes` (such as a missing `<subpath>`, a trailing `/`, or dot/encoded segments) and unexposed `/v8/management/*` subtrees (including the discovery-only `GET /v8/management/plugins`) return `404`. The Go proxy strips `Set-Cookie`/`Set-Cookie2` headers and chunked trailers on all `/v8/management/plugin-routes/*` responses, prevents `2xx` plugin responses from resetting `callerAuthGuard` or plugin `401`/`403` responses from locking out External saved credentials, and enforces `Accept-Encoding: identity`, a 3-second timeout, and a 64 KiB cap on `GET /v8/management/plugin-routes/<plugin id>/cpamp-ext/<plugin id>/manifest`.
 - Admits plugin routes registered at `/v0/management/<plugin-route>` after checking `cpaBuiltinManagementPathHeads` built-in slug reservation: plugin routes can never shadow built-in CPA management paths or bypass the `api-keys`, `config.yaml`, `config`, or External credential gates.
-- On CPA `< v8.1.29`, route discovery degrades gracefully (treated as unsupported) without breaking core features; the public Ingress still returns `404` for `/v8/management/*`. See [Third-party plugin development](../reference/plugin-development.md) for the full extension manifest, native visual kit, and development contract.
+- **Automatic route forwarding**: in Full Web, a static early-boot route shim automatically forwards `/v0/management/<subpath>` routes declared in `management_routes` through Plugin Host Bridge v1 (`target: "route"`), and the host mediates them to `/v8/management/plugin-routes/<id>/*`; it applies only when `bridge.mode === 'full-web'` and `bridge.pluginRouteBase !== null`, while `panel-lite` or connections without scoped plugin route capability pass through unchanged.
+- On CPA `< v8.1.29`, route discovery degrades gracefully (treated as unsupported) without breaking core features; when Fresh / Full Web routing is active, the public Ingress still returns `404` for `/v8/management/*`. See [Third-party plugin development](../reference/plugin-development.md) for the full extension manifest, native visual kit, and development contract.
+- **CPA built-in `/v0/management/*` retirement schedule**: CLIProxyAPI plans to retire built-in `/v0/management/*` management endpoints on **2027-01-01 00:00 UTC** (migrate to `/v8/management/*`); plugin-defined `/v0/management/<subpath>` management endpoints and `/v0/resource/plugins/*` plugin resource paths are unaffected.
 
 ## Theme sync and host styles
 
@@ -140,7 +156,7 @@ window.addEventListener('message', (event) => {
 
 ## Plugin pages and reverse proxies
 
-Plugin pages use `/v0/resource/plugins/*`, in the site's root namespace rather than below `/api/v2/cpamp`. A custom reverse proxy must route that path to CPAMP or the page may be blank. CPA `v8.1.29` plugin management routes under `/v8/management/plugin-routes/*` are proxied only internally by the Manager; the public Ingress still denies the whole `/v8/management/*` namespace.
+Plugin pages use `/v0/resource/plugins/*`, in the site's root namespace rather than below `/api/v2/cpamp`. A custom reverse proxy must route that path to CPAMP or the page may be blank. CPA `v8.1.29` plugin management routes under `/v8/management/plugin-routes/*` are proxied only internally by the Manager; when Fresh / Full Web routing is active, the public Ingress returns `404` for unprefixed root `/v0/management/*` and `/v8/management/*` in both Embedded and External Full Web modes (no longer `503` on External).
 
 Common causes:
 
@@ -160,7 +176,7 @@ CPAMP v2 supports CPA v8 only (the bundled managed runtime is pinned to official
 2. **Management path ownership** — `cpaBuiltinManagementPathHeads` must match CPA's current built-in routes. If the "not built-in means plugin" test drifts, plugin endpoints are classified wrongly in either direction.
 3. **`pluginabi` version** — `pluginabi.SchemaVersion` (7 in v8.0.44) and the store plugins' compatibility. A mismatch installs successfully but never loads.
 4. **Resource prefix** — `/v0/resource/plugins/<id>/` has not changed from `v8.0.13` through `v8.1.29`; re-verify that plugin pages open and that theme synchronization still works.
-5. **Management route discovery** — on CPA `v8.1.29`, verify `management_routes` discovery, `/v8/management/plugin-routes/<id>/*subpath` proxying, built-in slug reservation, and graceful degradation on `< v8.1.29`.
+5. **Management route discovery** — on CPA `v8.1.29`, verify `management_routes` discovery, `/v8/management/plugin-routes/<id>/*subpath` proxying, built-in slug reservation, automatic declared-route forwarding in Full Web, and graceful degradation on `< v8.1.29`.
 
 ## Security boundaries
 

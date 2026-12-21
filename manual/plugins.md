@@ -1,6 +1,6 @@
 ---
 title: CPA 插件管理与插件商店
-description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA 插件，包括 GitHub Release、prerelease、手动 tag、同源 CPAMC 兼容插件页面、CPA v8.1.29 插件管理路由与主题同步。
+description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA 插件，包括 GitHub Release、prerelease、手动 tag、Panel Lite 与 Full Web 下的同源 CPAMC 兼容范围、CPA v8.1.29 插件管理路由与自动声明路由转发，以及主题同步。
 ---
 
 # CPA 插件管理与插件商店
@@ -60,7 +60,21 @@ GitHub Release 列表可能受到仓库权限、网络、代理或 API rate limi
 
 ## 同源插件页面与信任边界
 
-插件页面在 Console 中以**同源 iframe** 打开，与官方 CPAMC（`router-for-me/Cli-Proxy-API-Management-Center`）保持一致的运行方式。Manager 不再为插件资源下发 opaque-origin iframe 沙箱，也不再对插件资源发送通配 `Access-Control-Allow-Origin: *`。这样现有的 CPAMC 插件（例如 WorkBuddy、CommandCode、Candy、Sub2API Balance 等）无需改造即可直接使用。
+插件页面在 Console 中以**同源 iframe** 打开，与官方 CPAMC（`router-for-me/Cli-Proxy-API-Management-Center`）保持一致的运行方式。Manager 不再为插件资源下发 opaque-origin iframe 沙箱，也不再对插件资源发送通配 `Access-Control-Allow-Origin: *`。现有 CPAMC 插件（例如 WorkBuddy、CommandCode、Candy、Sub2API Balance 等）的兼容范围取决于部署形态：
+
+- **Panel Lite（由 CPA `:8317` 直接托管 `management.html`）**：面板与 CPA 同源，根路径 `/v0/management/*` 就是 CPA 自己的管理面，既有 CPAMC 插件页面无需改造即可直接调用管理接口。
+- **Full Web（`:18317` 受管控制台，位于隔离的控制前缀之后）**：插件页面同样同源加载、自动同步主题；对于插件通过 `management_routes` 声明、归属自身的 `/v0/management/<subpath>` 路由，当连接的 CPA 暴露 scoped 插件路由能力（即 `CPA >= v8.1.29`）时，宿主会将其**自动经 Plugin Host Bridge v1 转发**到 `/v8/management/plugin-routes/<id>/*`：插件页内的同源路径保持原样，宿主在代发时补齐 `X-CPA-Plugin-Generation` 与可选 `X-CPA-Plugin-SHA256`（仅在产物摘要已上报时附带），请求由 Manager 使用服务端保存的 CPA 管理密钥转发，管理密钥不会暴露给插件。
+
+Full Web 下已测得 3 条边界：
+
+1. **带自带登录/密钥表单的插件**：在向宿主或接口发送请求之前先检查插件私有存储（例如自建的登录状态）的插件，仍需要先触发一次提交（任意非空占位值即可触发经桥接的路由请求），除非已按 Tier 2 接入 `Host Bridge v1`。CPAMP 不会写入或伪造插件私有凭证。
+2. **调用内置 CPA 管理端点**：对不属于插件声明 `management_routes` 的内置 CPA `/v0/management/*` 端点（例如 provider 配置读取或 `/v0/management/auth-files`）的调用，在 Full Web 下**不会**被自动转发。另请注意 CPA 的官方时间表：**CLIProxyAPI 计划于 2027-01-01 00:00 UTC 退役内置 `/v0/management/*` 端点**（请迁移到 `/v8/management/*`），插件自定义的管理端点与插件资源路径不受影响。
+3. **流式、二进制与缺少 scoped 能力的连接**：`Host Bridge v1`（`request` 与 L1 声明路由的 `fetch()` 转发）只承载 **UTF-8 文本/JSON 载荷**；对二进制或流式响应（`text/event-stream`、`image/*`、`application/octet-stream`、`application/pdf`、`application/zip` 以及非 UTF-8 响应体），它会按 fail-closed 拒绝并返回 `unsupported_response_content_type` / `invalid_response_encoding`，不会将其透传到根路径 `/v0/management/*`，也不会静默破坏字节。因此流式（`EventSource` / WebSocket）与二进制传输（如 multipart 上传/下载、文件下载）不适用于 `Host Bridge v1`。命中上述边界（内置 `/v0/management/*` 端点、自带登录/密钥表单、二进制/流式响应或未暴露 scoped 插件路由能力的连接）时，回退方式取决于部署形态：
+
+- **内置 CPA（Embedded CPA）**：不对外暴露 `:8317/management.html`，不存在 Panel Lite 或外部 CPA 原生面板回退。请优先从插件商店安装 CPAMP 适配版本（例如 [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) 收录的社区适配插件 `cpamp-workbuddy`），或请插件作者接入 `Plugin Host Bridge v1`。
+- **外部 CPA（External CPA）**：同样可以使用 CPAMP 适配版本；此外仍可选择使用外部 CPA 原生的 `/management.html`（或 Panel Lite，由外部 CPA `:8317` 直接托管）。
+
+插件页顶部会按需显示可关闭的提示横幅：正常插件与已适配插件不会看到横幅；只有当未改造插件触发未声明的管理路由（返回 `404`）、收到不支持的二进制/流式响应，或连接的 CPA 未暴露 scoped 插件路由能力时，CPAMP 才会显示提示横幅，并提供前往插件管理页面的入口。
 
 之所以移除旧的隔离沙箱，是因为 CPA 插件二进制本身已经以 CPA 宿主权限运行：旧的隔离沙箱并没有降低插件二进制的权限，只是让官方 CPAMC 插件无法读取 Console 存储或调用同源接口。插件页面因此应当被视为**在 Console 源中运行的受信任第三方代码**。
 
@@ -77,7 +91,7 @@ GitHub Release 列表可能受到仓库权限、网络、代理或 API rate limi
 - **响应头加固**：只保留表示型响应头白名单（`Content-Type`、`Content-Length`、`Content-Encoding`、`Content-Language`、`Content-Disposition`、`ETag`、`Last-Modified`、`Cache-Control`、`Expires`、`Vary`、`Accept-Ranges`、`Content-Range` 以及经过校验的 `Location`）；强制附带 `X-Frame-Options: SAMEORIGIN`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`；剥离 `Set-Cookie`、`Clear-Site-Data`、`NEL`、`Report-To`、`Reporting-Endpoints`、`Strict-Transport-Security`、`Alt-Svc`、`Service-Worker-Allowed`、`Content-Security-Policy` 与 `Access-Control-*`。转发给上游前会始终剥离 `Cookie` 与 `Cookie2`，并对插件资源请求额外剥离 `Referer`。
 - **方法限制**：`OPTIONS /v0/resource/plugins/*` 返回 `405`，且不附带任何 CORS 头。
 - **跨站防护**：插件资源请求校验 Fetch Metadata（`Sec-Fetch-Site` / `Sec-Fetch-Dest`），管理端点由 `RejectCrossSiteAdmin` 拒绝跨站请求。
-- **既有不变量**：`v1.11.11` 的未认证保存密钥守卫（保存的 CPA 管理密钥永远不会附加到未认证请求）、Console 的 nonce CSP、Fresh / Upgrade 单写者围栏，以及公开 Ingress 对 `/v8/management/*` 的 `404` 拒绝均保持不变。
+- **既有不变量**：`v1.11.11` 的未认证保存密钥守卫（保存的 CPA 管理密钥永远不会附加到未认证请求）、Console 的 nonce CSP、Fresh / Upgrade 单写者围栏均保持不变；当 Fresh / Full Web 路由生效时，公开 Ingress 在 Embedded 与 External 两种 Full Web 模式下，对无前缀根路径 `/v0/management/*` 与 `/v8/management/*` 一律返回 `404`（External 模式下不再返回 `503`）。
 
 插件资源命名空间在 CPA 侧是只读的：`pluginapi.ResourceRoute` 就是插件自己的页面（“the management UI menu label for this GET resource”），CPA 的插件宿主只对 GET 提供服务。需要接收输入的插件应注册 Management 路由——官方 Codex Invite 插件用 GET 从 `/v0/resource/plugins/codex-invite/invite` 提供页面，把发送动作 POST 到 `/v0/management/codex-invite/invite`。
 
@@ -102,7 +116,9 @@ CPA `v8.1.29` 起，插件可以在 `GET /v8/management/plugins` 的 `management
 - 从已保存 CPA 连接读取 `management_routes`（按连接指纹缓存、TTL 与 singleflight，插件或连接变更后立即失效）。
 - 将 `/v8/management/plugin-routes/<插件 id>/<子路径>` 代理给已认证管理员，使用服务端保存的 CPA 管理密钥；指向 `/v8/management/plugin-routes` 的不完整或非规范路径（如缺少 `<subpath>`、末尾带 `/`、点段/编码段）以及未暴露的 `/v8/management/*` 子树（含仅供内部发现的 `GET /v8/management/plugins`）均返回 `404`。Go 代理对所有 `/v8/management/plugin-routes/*` 响应剥离 `Set-Cookie`/`Set-Cookie2`（含 chunked trailers），不会因插件 `2xx` 重置 `callerAuthGuard` 或因插件 `401`/`403` 锁死 External 保存凭证；针对 `GET /v8/management/plugin-routes/<插件 id>/cpamp-ext/<插件 id>/manifest` 额外强制 `Accept-Encoding: identity`、3 秒超时与 64 KiB 响应上限。
 - 对注册在 `/v0/management/<插件路由>` 的插件路由做准入：先校验 `cpaBuiltinManagementPathHeads` 内置 slug 保留，插件路由永远不会遮蔽内置 CPA 管理路径，也不能绕过 `api-keys`、`config.yaml`、`config` 或 External 凭证门禁。
-- 在 CPA `< v8.1.29` 上，路由发现会优雅降级（视为不支持），不影响核心功能；公开 Ingress 仍对 `/v8/management/*` 返回 `404`。扩展清单协议、原生 UI 套件与开发规范见 [第三方插件开发与开放接入](../reference/plugin-development.md)。
+- **自动声明路由转发**：在 Full Web 模式下，插件页面通过静态早启动路由 shim 将插件声明在 `management_routes` 中的 `/v0/management/<subpath>` 路由自动经 Plugin Host Bridge v1（`target: "route"`）转发，由宿主代发到 `/v8/management/plugin-routes/<id>/*`；仅在 `bridge.mode === 'full-web'` 且 `bridge.pluginRouteBase !== null` 时生效，`panel-lite` 或未暴露 scoped 插件路由能力时原样直通。
+- 在 CPA `< v8.1.29` 上，路由发现会优雅降级（视为不支持），不影响核心功能；当 Fresh / Full Web 路由生效时，公开 Ingress 仍对 `/v8/management/*` 返回 `404`。扩展清单协议、原生 UI 套件与开发规范见 [第三方插件开发与开放接入](../reference/plugin-development.md)。
+- **CPA 内置 `/v0/management/*` 退役时间表**：CLIProxyAPI 计划于 **2027-01-01 00:00 UTC** 退役内置 `/v0/management/*` 管理端点（迁移到 `/v8/management/*`）；插件自定义的 `/v0/management/<subpath>` 管理端点与 `/v0/resource/plugins/*` 插件资源路径不受影响。
 
 ## 主题同步与宿主样式
 
@@ -141,7 +157,7 @@ window.addEventListener('message', (event) => {
 
 ## 插件页面和反向代理
 
-插件页面资源通过 `/v0/resource/plugins/*` 访问，位置在站点根命名空间，而不是 `/api/v2/cpamp` 之下。自定义反向代理必须把该路径交给 CPAMP，否则页面可能空白。CPA `v8.1.29` 的插件管理路由 `/v8/management/plugin-routes/*` 仅在 CPAMP 内部由 Manager 代理，公开 Ingress 仍拒绝整个 `/v8/management/*`。
+插件页面资源通过 `/v0/resource/plugins/*` 访问，位置在站点根命名空间，而不是 `/api/v2/cpamp` 之下。自定义反向代理必须把该路径交给 CPAMP，否则页面可能空白。CPA `v8.1.29` 的插件管理路由 `/v8/management/plugin-routes/*` 仅在 CPAMP 内部由 Manager 代理；当 Fresh / Full Web 路由生效时，无论 Embedded 还是 External Full Web 模式，公开 Ingress 都对无前缀根路径 `/v0/management/*` 与 `/v8/management/*` 一律返回 `404`（External 模式下不再返回 `503`）。
 
 常见问题：
 
@@ -161,7 +177,7 @@ CPAMP v2 仅支持 CPA v8（当前 `v2` 内置受管运行时固定为官方 `v8
 2. **管理路径归属**：`cpaBuiltinManagementPathHeads` 必须与 CPA 当前内置路由一致。"非内置即插件"的判断一旦错位，插件接口会被误判为内置或反之。
 3. **`pluginabi` 版本**：`pluginabi.SchemaVersion`（v8.0.44 为 7）与插件商店中插件的兼容性；版本不一致会导致安装成功但无法加载。
 4. **资源前缀**：`/v0/resource/plugins/<id>/` 前缀自 `v8.0.13` 至 `v8.1.29` 未变，升级后重新验证一次插件页面打开与主题同步。
-5. **管理路由发现**：在 CPA `v8.1.29` 上验证 `management_routes` 发现、`/v8/management/plugin-routes/<id>/*subpath` 代理、内置 slug 保留与 `< v8.1.29` 的优雅降级。
+5. **管理路由发现**：在 CPA `v8.1.29` 上验证 `management_routes` 发现、`/v8/management/plugin-routes/<id>/*subpath` 代理、内置 slug 保留、Full Web 下插件声明路由的自动转发与 `< v8.1.29` 的优雅降级。
 
 ## 安全边界
 
