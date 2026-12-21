@@ -13,6 +13,7 @@ description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA �
 
 - **已安装插件**：版本、作者、状态、配置、OAuth、菜单和资源页面。
 - **插件商店**：从 `plugins.store-sources` 获取可安装插件。
+- **CPAMP 插件商店源**：除 CPA 内置官方源外，可将 [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) 聚合源 `https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json`（或单独的 `official.json` / `community.json`）加入 `plugins.store-sources`。插件上架与「CPAMP 已适配 / 原生适配」认证流程见 [第三方插件开发与开放接入](../reference/plugin-development.md#上架-cpamp-插件商店与申请「cpamp-已适配」标签)。
 
 如果 `plugins.enabled` 关闭，单个插件即使标记为启用也不会运行。
 

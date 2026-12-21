@@ -13,6 +13,7 @@ Open the [Plugin Management Demo](https://cpamp-demo.seakee.dev/v2/plugins) to i
 
 - **Installed Plugins** shows versions, authors, state, configuration, OAuth, menus, and page resources.
 - **Plugin Store** loads installable plugins from `plugins.store-sources`.
+- **CPAMP Plugins Store**: Alongside CPA's built-in official registry, you can add the aggregated [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) source `https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json` (or `official.json` / `community.json` individually) to `plugins.store-sources`. See [Third-party plugin development and open access](../reference/plugin-development.md#publishing-to-cpamp-plugins-store-and-requesting-the-cpamp-adapted-badge) for listing and adaptation-badge instructions.
 
 When `plugins.enabled` is off, an individually enabled plugin still cannot run.
 

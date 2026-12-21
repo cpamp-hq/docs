@@ -701,6 +701,24 @@ const client = createPluginManagementClient('model-router', {
   4. **密钥配置卫生**：凡名称匹配 `secret`、`token`、`password`、`api_key`、`access_key`、`private_key`、`cookie`、`jwt`、`bearer`、`credential`、`dsn` 等模式的 `string` 类型配置字段，CPAMP 配置抽屉会自动按密码框（`type="password"` 与 `autoComplete="new-password"`）遮蔽并提供显式显示开关；若字段仅为 URL、Header 名或 ID 标识，建议以 `_url`、`_header`、`_id` 结尾以免误遮蔽，并避免在插件前端页面向 `localStorage` 写入长期明文密钥。
   5. **零越权探测与桥接合规**：不要尝试调用 `/v8/management/config/management`、提取宿主保存的 CPA 管理密钥或读取 `localStorage['cli-proxy-auth']`；不要向 `host.request()` 传入 `Authorization`、`Cookie` 或 `X-CPA-Plugin-*` 请求头，也不要伪造 `X-CPA-Plugin-SHA256`。
 
+## 上架 CPAMP 插件商店与申请「CPAMP 已适配」标签
+
+CPAMP 维护独立的轻量插件索引与适配认证仓库 [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store)（仅保存 JSON 索引，二进制产物与 `checksums.txt` 仍保留在插件作者自己的 GitHub Releases）：
+
+| 索引文件 | 订阅 URL | 用途 |
+| --- | --- | --- |
+| `registry.json`（聚合源） | `https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json` | 由 CI 合并 `official.json` + `community.json` 生成的 CPA `schema_version: 2` 标准插件源（官方条目永远置顶） |
+| `official.json` | `https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/official.json` | 仅限 `cpamp-hq` 组织维护的官方插件 |
+| `community.json` | `https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/community.json` | 社区提交的未上架上游官方商店的插件 |
+| `adapted.json` | `https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/adapted.json` | 跨源 **「CPAMP 原生适配 / 已适配」** 认证清单（`schema_version: 1`），按 `(id, repository)` 锚定 |
+
+- **已在 `router-for-me/CLIProxyAPI-Plugins-Store` 上架的插件**：**请勿**在 `community.json` 中重复提交相同 `id`（避免 CPA 默认源与自定义源出现双卡片及更新源锁死），只需提交 PR 更新 `adapted.json` 即可申请适配认证。
+- **未上架上游官方源的社区插件**：Fork 仓库并在 `community.json` 添加条目（不要手工编辑 `registry.json`，请运行 `go run ./scripts/generate.go && go test -v ./...` 校验），若已完成 CPAMP 适配可同步提交 `adapted.json`。
+- **`adapted.json` 认证档位**：
+  - `tier: "native"`：至少实现 `manifest-v1`、`host-bridge-v1` 或 `native-kit` 之一，PR 需附源码实现位置与在 CPAMP `v2.0.0-rc.1+` / CPA `v8.1.29+` 上的实测截图或 Manifest 输出；
+  - `tier: "compatible"`：已完成 Tier 1 同源 Full Web 兼容验证（`capabilities: ["same-origin-verified"]`）。
+- **人工审查与供应链边界**：所有 PR 均需通过自动化 CI 校验与维护者人工审查；收录与适配认证仅代表入库时形式合规与适配验证，不构成对第三方插件后续自行发布版本的持续安全担保。
+
 ## 相关文档
 
 - [CPA 插件管理与插件商店](../manual/plugins.md)
