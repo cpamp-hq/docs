@@ -13,7 +13,7 @@ description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA �
 
 - **已安装插件**：版本、作者、状态、配置、OAuth、菜单和资源页面。
 - **插件商店**：从 `plugins.store-sources` 获取可安装插件。
-- **CPAMP 插件商店源**：除 CPA 内置官方源外，可将 [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) 聚合源 `https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json`（或单独的 `official.json` / `community.json`）加入 `plugins.store-sources`。插件上架与「CPAMP 已适配 / 原生适配」认证流程见 [第三方插件开发与开放接入](../reference/plugin-development.md#上架-cpamp-插件商店与申请「cpamp-已适配」标签)。
+- **CPAMP 插件商店与适配徽章**：托管模式下默认开启 [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) 聚合源（`https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json`），可在商店顶部开关中随时停用；外部 CPA 连接不自动改写外部配置，仅在管理员显式确认开关后更新 `plugins.store-sources`。插件上架与「CPAMP 原生适配 / 已适配」认证流程见 [第三方插件开发与开放接入](../reference/plugin-development.md#上架-cpamp-插件商店与申请「cpamp-已适配」标签)。
 
 如果 `plugins.enabled` 关闭，单个插件即使标记为启用也不会运行。
 
@@ -29,6 +29,21 @@ description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA �
 - 页面分别显示已保存值与运行值。CPA 异步重载配置，保存成功只表示配置已持久化。运行值显示为“未知，直到 CPA 重载”；本版本不观测 CPA 的重载，因此重载后也不会更新该读数。
 - 如果上次写入结果未知，页面显示“读回结果”：它只读取 CPA 当前文档并记录结论，不会重发写入。
 - 插件目录（`plugins.dir`）由 Runtime Supervisor 发布，页面不能修改它。
+
+## CPAMP 插件商店源、货架与适配徽章
+
+插件商店页在标准 CPA `plugins.store-sources` 之上提供 CPAMP 生态索引投影与来源控制（Full Web 规范接口：`GET` / `PUT /api/v2/plugins/store-source`）：
+
+- **分模式开关行为**：
+  - **托管模式（Fresh / Adopt / Upgrade Managed）**：`cpamp_plugin_source_enabled` 偏好默认开启，商店读取前自动与受管 CPA 的 `plugins.store-sources` 对账；关闭后移除 CPAMP 源并保留其他自定义源。
+  - **外部 CPA 模式（External）**：不静默修改外部 CPA 配置；`GET` 只读检查当前是否已配置该源及 CPA v8 写入能力，管理员切换开关并显式确认后才更新外部 `plugins.store-sources`。
+  - **私有 H1 Profile**：仅展示只读不可编辑提示，服务端对写请求返回 `409`。
+  - **Panel Lite 直连模式**：不请求 Manager 控制面接口，仅展示目标 CPA 返回的商店来源。
+- **货架排序与筛选**：商店按 **CPAMP 官方 → CPA 官方 → CPAMP 社区精选 → 自定义源** 排序后再分页，并提供按来源（全部 / CPAMP 商店 / CPA 官方 / 自定义源）与按适配档位（全部 / CPAMP 已适配 / CPAMP 原生适配）筛选。
+- **安装确认分级**：仅 CPAMP 官方源下的 `cpamp-hq/*` 与 CPA 官方源下的 `router-for-me/*` 走轻确认；CPAMP 社区精选、CPA 官方源第三方仓库及其他自定义源均需通过风险确认弹窗并输入插件标识。
+- **双层适配徽章**：
+  - **插件商店（安装前）**：由 Manager 缓存并校验 `adapted.json`（短 TTL、有界响应、离线或异常自动降级），仅按 `(id, repository)` 精确匹配展示 **「CPAMP 原生适配」**（Tier 2 能力标签）或 **「CPAMP 已适配」**（Tier 1 兼容），不采信任意源 `tags` 自声明。
+  - **已安装插件（安装后）**：直接依据运行态拉取并校验通过的 `cpamp-ext/<id>/manifest`（`schemaVersion: 1`）实时展示 **「CPAMP 原生适配」** 与激活能力（Native UI、抽屉扩展、OAuth），离线环境同样有效。
 
 ## 安装版本
 
