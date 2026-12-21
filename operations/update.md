@@ -216,7 +216,7 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 在单容器 Docker（`slim` / `full`）及以 root 运行的 Linux Native（`systemd`）部署中，v2 由 `cpamp-launcher` 在应用内完成控制面自更新，无需挂载 `/var/run/docker.sock` 或额外部署伴生容器（**在线签名槽位自更新仅支持 Linux**；macOS 与 Windows Native 不开放 `slotsEnabled`，也不接受 `cpamp-slot` 上传）：
 
 1. **离线 Ed25519 验签与只读槽位暂存**：在「系统管理 → 系统更新」中可按 `host_platform` 在线自动匹配拉取或离线上传同架构的 `cpamp-slot_<tag>_linux_amd64.tar.gz` / `cpamp-slot_<tag>_linux_arm64.tar.gz` 槽位包（`linux_arm64` 槽位自 `v2.0.0-beta.3+` 起随版签发）。`cpamp-launcher` 先使用编译期内置的离线根公钥（`cpamp-root-2026-01`）验证 `slot-manifest.json.sig`、校验 `min_base_epoch` 与全量成员 SHA-256，再将静态二进制与运行时种子写入 `/data/runtime/cpamp/slots/<ver>/`（属主 `0:0`、二进制 `0555`，Manager `10002`、Supervisor `10001` 与 Ingress `10003` 均无写权限）。
-2. **在线快照、写围栏与原地换代**：点击激活后，Manager 先通过 `VACUUM INTO` 在 `<dataDir>/backups/` 生成停机前在线 SQLite 快照并开启试运行写围栏（暂停外部与后台写入，保持只读查询可用）；`cpamp-launcher` 有序排空子进程后调用 `unix.Exec` 原地替换 `PID 1` 进程镜像（容器不退出），并启动 60 秒 Trial 看门狗与 5 秒零重启稳定期检查（验证 `/health` 返回 `200` 且子进程稳定存活）。
+2. **异步激活、在线快照、写围栏与原地换代**：自 `v2.0.0-rc.2` 起，点击激活后服务端立即以 `202 Accepted` 返回激活任务并持久化阶段进度（`accepted → quiescing → snapshotting → activating`），即使经过默认 60 秒超时的反向代理（如 Nginx / 1Panel）也不会因大库 `VACUUM INTO` 快照触发 `504`，中途刷新页面也可恢复追踪同一 `attempt_id`（首次从 `v2.0.0-rc.1` 等更早版本升至 `v2.0.0-rc.2` 时仍由旧版执行同步激活，大库场景建议先按反代手册放宽 `proxy_read_timeout` 或直连本地端口）。后台完成 `<dataDir>/backups/` 在线 SQLite 快照并开启试运行写围栏后，`cpamp-launcher` 有序排空子进程并调用 `unix.Exec` 原地替换 `PID 1` 进程镜像（容器不退出），同时启动 60 秒 Trial 看门狗与 5 秒零重启稳定期检查（验证 `/health` 返回 `200` 且子进程稳定存活）。
 3. **提交前自动回滚与同代际一键回退**：若新槽位在开放业务写入前未通过健康检查或稳定期，看门狗会自动还原停机前快照并切回上一可用槽位或底座版本；已提交且 SQLite `schema_generation` 未跨代变化的槽位，可在系统更新页一键回退。控制台顶栏、系统更新页与 `/health` 会同时展示当前运行版本（`version`）与底座镜像/原生包版本（`base_version`）。
 
 - **统一离线槽位包（仅限 Linux `:slim`、`:full` 与 Linux Native 共用）与控制面边界**：`:slim`、`:full` 与 Linux Native 三种形态共用完全相同的、按宿主机架构匹配的 `cpamp-slot_<tag>_linux_<arch>.tar.gz`（`linux/amd64` 对应 `cpamp-slot_<tag>_linux_amd64.tar.gz`，`linux/arm64` 对应 `cpamp-slot_<tag>_linux_arm64.tar.gz`）——**不存在**单独的 `slim` 或 `full` 槽位包，也不存在 macOS/Windows 槽位包，离线上传时亦**不要**上传 `cpamp-native-v2_*` 底座包。更新面板的离线上传视图会直接展示当前架构匹配的槽位包文件名以及 GitHub 官方与镜像加速直链；上传并激活槽位包**仅升级 CPAMP 控制面**，不会改变 CPA 网关二进制（如需升级托管 CPA，请通过下方「CPA 引擎」的 CPA 运行时更新单独处理）。
@@ -226,8 +226,8 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 
 跨越 `base_epoch` 基础运行库代际，或按常规运维习惯手动更新底座镜像/原生包时，系统更新页同样会生成匹配当前变体（无 `v` 前缀的 `<semver>` 对应 `slim`、`<semver>-full` 对应 `full`）且绑定 `@sha256:<digest>` 的升级命令：
 
-- **Docker 单镜像**：按页面给出的固定摘要引用更新现有部署的镜像并重建容器。命名卷部署更新 `docker-compose.yml`；绑定目录部署更新 `CPAMP_IMAGE`，沿用原 Compose 参数、`CPAMP_DATA_DIR` 与 `CPAMP_STORAGE_ID`（如有）。冷启动时 `cpamp-launcher` 自动仲裁 `BaseVersion >= SlotVersion`：只要底座镜像版本不低于槽位版本，新镜像即自动优先接管并清理已被超越的旧槽位。
-- **Linux 原生包（`linux/amd64` 与 `linux/arm64`）**：将同架构的新版本 `cpamp-native-v2_<tag>_linux_amd64.tar.gz` 或 `cpamp-native-v2_<tag>_linux_arm64.tar.gz` 解压到现有安装目录**之外**的独立目录，进入解压目录执行原子升级命令（拒绝直接对 1.x 原生目录执行原地覆盖，自动保留自定义 `Environment=` / `EnvironmentFile=` / `ReadWritePaths=` 与 `150s` 停机排空预算，并在启动后健康检查失败时自动回滚二进制与 `systemd` 单元）：
+- **Docker 单镜像**：按页面给出的固定摘要引用更新现有部署的镜像并重建容器。命名卷部署更新 `docker-compose.yml`；绑定目录部署更新 `CPAMP_IMAGE`，沿用原 Compose 参数、`CPAMP_DATA_DIR` 与 `CPAMP_STORAGE_ID`（如有）。冷启动时 `cpamp-launcher` 自动仲裁 `BaseVersion >= SlotVersion`：当槽位处于已提交（`committed`）态且底座镜像版本不低于槽位版本时，新镜像自动接管并清理旧槽位；若检测到未完成的 `trial` 或 `recovery_required` 事务，则故障关闭并保留现场与快照，避免静默清空未收口状态。
+- **Linux 原生包（`linux/amd64` 与 `linux/arm64`）**：将同架构的新版本 `cpamp-native-v2_<tag>_linux_amd64.tar.gz` 或 `cpamp-native-v2_<tag>_linux_arm64.tar.gz` 解压到现有安装目录**之外**的独立目录，进入解压目录执行原子升级命令（拒绝直接对 1.x 原生目录执行原地覆盖；精确保留既有 `systemd` 启用状态 `enabled`/`disabled`/`masked`、自定义 drop-in 配置、`Environment=` / `EnvironmentFile=` / `ReadWritePaths=` 与运行意图——原停止实例升级后不会意外自启，也支持 `--no-restart`；遇未完成 `trial`/`recovery_required` 槽位事务时拒绝覆盖，启动后健康检查失败时自动回滚二进制、`systemd` 单元与原启用状态）：
 
 ```bash
 sudo ./cpampctl upgrade --home /opt/cpamp

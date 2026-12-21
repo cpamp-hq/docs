@@ -64,7 +64,7 @@ The gateway page edits CPA's own `config.yaml` and always saves one group at a t
 - A lost connection or a 5xx is an unknown result. An unknown result is resolved by reading the original operation back; the write is never resent automatically.
 - Saved and effective are reported separately. CPA reloads asynchronously, so effectiveness needs a read-back confirmation.
 
-The proxy URL refuses a URL that embeds credentials. Every other bound stays CPA's business; the page checks types and its own product rules only.
+The proxy URL accepts standard `http`, `https`, `socks5`, and `socks5h` URLs, including inline credentials (such as `http://user:pass@host:port`), while redacting embedded credentials in read-only summaries and logs. Every other bound stays CPA's business; the page checks types and its own product rules only.
 
 The read-only ownership area lists configuration owned by the API key, provider, account, log and system workspaces. Do not re-edit those fields here. Manage Client API Keys, gateway activation verification, recovery, and verified protocol endpoints in the **API Keys** workspace (see [Client Configuration](../gateway/clients.md)); committed Control and Managed Inference access prefixes persist across ordinary updates and have no generic editor here or environment-variable override.
 
