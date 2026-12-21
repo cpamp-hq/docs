@@ -1,17 +1,17 @@
 ---
 title: 第三方插件开发与开放接入
-description: 基于 CPA v8.1.29 与 CPAMP v2 的第三方插件双层开放接入规范：同源 CPAMC 零改造兼容、Extension Manifest v1、Plugin Host Bridge v1（window.parent.__CPAMP_PLUGIN_HOST__ 与 host.request()）、原生视觉套件、account-detail 抽屉扩展标签、统一 OAuth 登录网格与安全检查清单。
+description: 基于 CPA v8.1.29 与 CPAMP v2 的第三方插件双层开放接入规范：同源 CPAMC 零改造兼容（Panel Lite 直接同源；Full Web 自动声明路由转发）、Extension Manifest v1、Plugin Host Bridge v1（window.parent.__CPAMP_PLUGIN_HOST__ 的 getBridgeContext() / request() / refreshBridge()）、原生视觉套件、account-detail 抽屉扩展标签、统一 OAuth 登录网格与作者检查清单。
 ---
 
 # 第三方插件开发与开放接入
 
-CPAMP v2 为 CPA 第三方插件提供**双层开放接入模型**：既让遵循官方 CPAMC（`router-for-me/Cli-Proxy-API-Management-Center`）约定的既有页面、静态资源与基础 OAuth 入口开箱即用，也为需要接入 Full Web 管理接口与深度融入 CPAMP 视觉、账号工作区的插件提供声明式增强协议与 Plugin Host Bridge v1。
+CPAMP v2 为 CPA 第三方插件提供**双层开放接入模型**：既让遵循官方 CPAMC（`router-for-me/Cli-Proxy-API-Management-Center`）约定的既有页面、静态资源与基础 OAuth 入口开箱即用（Panel Lite 下直接同源访问 CPA `/v0/management/*`；Full Web 下 `management_routes` 声明的插件自有 `/v0/management/<subpath>` 路由由静态早启动路由 shim 自动经 Plugin Host Bridge v1 转发），也为需要接入 Full Web 管理接口与深度融入 CPAMP 视觉、账号工作区的插件提供声明式增强协议与 Plugin Host Bridge v1。
 
 > **开发前置基线**：扩展 Manifest 与管理路由发现要求运行在 **CPA `>= v8.1.29`** 与 **`pluginabi` `schema_version >= 6`**（该版本起插件管理 JSON 响应保留原始文本而非强制 HTML 转义；多提供商 OAuth 标识符与条目标签需 `schema_version >= 10`）。
 
 ## 双层开放接入模型
 
-| 能力维度 | Tier 1：零改造 CPAMC 兼容 | Tier 2：CPAMP 原生开放接入扩展（Manifest v1） |
+| 能力维度 | Tier 1：同源 CPAMC 兼容（含 L1 自动声明路由转发） | Tier 2：CPAMP 原生开放接入扩展（Manifest v1） |
 | --- | --- | --- |
 | 运行载体 | 站点根路径 `/v0/resource/plugins/<pluginId>/*` 同源 iframe | 同源 iframe + 可选 `GET /v0/management/cpamp-ext/<pluginId>/manifest` |
 | 默认画布背景 | 实心不透明 `--app-surface-strong`（浅色 `#ffffff` / 深色 `#1b1f2a`） | 可选透明 iframe + 匹配 `color-scheme`，透出宿主 `.app-background` 渐变 |
@@ -20,7 +20,7 @@ CPAMP v2 为 CPA 第三方插件提供**双层开放接入模型**：既让遵�
 | 全局品牌与图标 | 使用插件 metadata 名称、图标及默认 OAuth 条目 | 支持多语言名称/描述与暗色图标 `logoDark`（图标与名称同步至账号过滤标签、列表行、抽屉头与 OAuth 卡片；监控中心消费本地化名称） |
 | OAuth 网格集成 | 自动接入统一 OAuth 与设备码网格（默认浏览器流程） | 声明 `flow`（`browser` / `device`）、`supportsCallback`、`region`、多语言提示与占位符 |
 | 账号详情抽屉扩展 | 仅展示内置概览、配额、模型、配置、诊断标签 | 支持按插件自有 Provider 挂载最多 3 个 `account-detail` 懒加载扩展标签与受控 IPC 动作 |
-| 管理接口与鉴权接入 | 宿主提供 `window.parent.__CPAMP_PLUGIN_HOST__`（`config` 目标 + 宿主代发 `request()`，以及 `cpamp:plugin-request` / `cpamp:plugin-refresh-bridge`）；Full Web 默认 `rememberPassword = false`，不再将管理密钥写入 `localStorage['cli-proxy-auth']` | 在 `CPA >= v8.1.29` 上解锁 `plugin-routes` 能力，按声明的 `managementRoutes` 白名单代理 `/v8/management/plugin-routes/*`（`2 MiB` JSON 请求体上限 + `X-CPA-Plugin-Generation`/`SHA256` 绑定） |
+| 管理接口与鉴权接入 | **自动声明路由转发**：Full Web 下静态早启动路由 shim 对 `management_routes` 声明的 `/v0/management/<subpath>` 同源路径自动经 Plugin Host Bridge v1（`target: "route"` -> `/v8/management/plugin-routes/<id>/*`）转发，宿主代发并补齐 `X-CPA-Plugin-Generation` 与可选 `X-CPA-Plugin-SHA256`（仅在产物摘要已上报时附带），管理密钥不暴露给插件；`panel-lite` 直接同源访问 CPA `/v0/management/*`；Full Web 默认 `rememberPassword = false`，不将管理密钥写入 `localStorage['cli-proxy-auth']` | **显式 `Host Bridge v1`**：`target: "config"` 配合 `ETag`/`If-Match` 条件配置、无插件登录表单、`refreshBridge`、`nativeKit`、抽屉标签与统一 OAuth 网格；按声明的 `managementRoutes` 白名单使用 `target: "route"` 代理 `/v8/management/plugin-routes/*`（`2 MiB` JSON 请求体上限 + `X-CPA-Plugin-Generation` 与可选 `X-CPA-Plugin-SHA256` 绑定） |
 
 ## 前置条件与 Manifest 发现契约
 
@@ -43,7 +43,7 @@ Console 通过 `/v8/management/plugin-routes/<pluginId>/cpamp-ext/<pluginId>/man
 
 | 环节 | 约束与防线 |
 | --- | --- |
-| 请求头与缓存 | 携带 `Accept: application/json`、`X-CPA-Plugin-Generation: <runtime_generation>` 与可选 64 位小写/大写十六进制 `X-CPA-Plugin-SHA256`；禁止重定向（`redirect: "error"`），`cache: "no-store"`；Console 按 `(pluginId, runtimeGeneration, artifactSha256)` 缓存已验证结果 |
+| 请求头与缓存 | 携带 `Accept: application/json`、`X-CPA-Plugin-Generation: <runtime_generation>`，以及（当产物摘要已上报时）可选的 64 位小写/大写十六进制 `X-CPA-Plugin-SHA256`；禁止重定向（`redirect: "error"`），`cache: "no-store"`；Console 按 `(pluginId, runtimeGeneration, artifactSha256)` 缓存已验证结果 |
 | 超时与大小上限 | 前后端均强制 **3 秒（3000 ms）超时** 与 **64 KiB（65536 字节）硬上限**；Go Manager 代理向上游发送 `Accept-Encoding: identity`，若上游返回 `gzip`/`br` 等非 `identity` 压缩编码直接 `502` 失败关闭 |
 | 响应类型与 JSON 边界 | 响应必须为严格 `application/json`（禁止 `text/html`、`application/octet-stream` 或缺失）；前端解析器强制深度 `<= 12`、总键数 `<= 512`、总节点数 `<= 2048`，并剥离 `__proto__`、`constructor`、`prototype` 等原型污染键 |
 | `409` 代际错配重试 | 当上游返回 `409` 且 JSON `error`/`code` 为 `plugin_generation_mismatch` 或 `plugin_artifact_mismatch` 时，Console 自动清除缓存并刷新目录重试 **1 次** |
@@ -294,19 +294,45 @@ Console 通过 `/v8/management/plugin-routes/<pluginId>/cpamp-ext/<pluginId>/man
 
 ## Plugin Host Bridge 与管理接口接入（Full Web & 直连 CPA 兼容）
 
-> **可用性基线声明**：**Plugin Host Bridge v1** 与 `/v8/management/plugin-routes/*` 的 **`2 MiB`** JSON 请求体上限合入于 CPAMP **`dev`** 分支（面向即将发布的 **`v2.0.0-rc.1`**，此前 `v2.0.0-beta.1`–`beta.7` 不含此能力）。直接硬编码请求根路径 `/v8/management/*`、`/v0/management/*` 或读取 `localStorage['cli-proxy-auth']` 的既有 CPAMC 插件，必须按本节显式接入兼容适配器后才能在 Full Web 模式下正常访问管理接口。
+> **可用性基线声明**：**Plugin Host Bridge v1**（`window.parent.__CPAMP_PLUGIN_HOST__`、`getBridgeContext()`、`request()`）与 `/v8/management/plugin-routes/*` 的 **`2 MiB`** JSON 请求体上限已在 **`v2.0.0-rc.1`** 发布（此前的 `v2.0.0-beta.1`–`beta.7` 不含此能力）；而 **L1 自动声明路由转发（静态早启动路由 shim）、`host.refreshBridge()` 以及 Fresh 生效时的 `404` 统一** 目前位于 CPAMP **`dev`** 分支，面向即将发布的 **`v2.0.0-rc.2`**。既有 CPAMC 插件可直接使用 Panel Lite（由 CPA `:8317` 直接托管）；在 Full Web 模式下，插件声明在 `management_routes` 中的插件自有 `/v0/management/<subpath>` 路由会由静态早启动路由 shim 自动经 Plugin Host Bridge v1 转发，其余管理调用（内置 `/v0/management/*` 端点、`target: "config"`、条件配置、抽屉与原生套件等）按本节显式接入。
 
-### 为什么 Full Web 必须通过 Host Bridge 发起管理调用
+### 为什么 Full Web 通过 Host Bridge 发起管理调用
 
-- **公开入口拒绝直调 `/v8/management/*`**：CPAMP Full Web 的公开 Ingress 对根路径 `/v8/management/*` 与 `/v0/management/*` 始终 fail-closed 返回 **`404`**（即便在共用前缀模式下也不对外放行）。已认证管理调用全部收敛在 `/<control-prefix>/api/v2/cpamp/v8/management/*`。
+- **公开入口拒绝直调 `/v8/management/*`**：当 **Fresh / Full Web 路由生效时**，CPAMP Full Web 的公开 Ingress 在 **Embedded 与 External 两种模式下**对无前缀根路径 `/v8/management/*` 与 `/v0/management/*` 一律 fail-closed 返回 **`404`**（不再在 External 模式下返回 `503`，即便在共用前缀模式下也不对外放行）。已认证管理调用全部收敛在 `/<control-prefix>/api/v2/cpamp/v8/management/*`。
 - **默认无持久化明文密钥且纯 Bearer 鉴权**：Full Web 默认 **`rememberPassword = false`**，管理员密钥仅驻留宿主内存而**不会**持久化写入 `localStorage['cli-proxy-auth']`（即使勾选记住密码，`cli-proxy-auth` 中保存的也是混淆后的 Console 存储而非原始 CPA Management Key）；同时 Go Manager 服务端仅认 `Authorization: Bearer <adminKey>` 请求头，不依赖浏览器 Cookie 鉴权（除非运维显式开启同源前置认证 Cookie）。
 - **宿主代发零密钥泄漏**：插件调用 `window.parent.__CPAMP_PLUGIN_HOST__.request(window, req)` 或 `postMessage` `cpamp:plugin-request` 后，由宿主在父窗口内存完成严格校验的原生 `fetch()` 并注入 `Authorization` 头，插件页无需也无法接触管理员密钥或 CPA 管理密钥。
+
+### Tier 1 自动声明路由转发（L1）与实测边界
+
+在 Full Web 模式下，Manager 为同源插件 HTML 文档注入静态早启动脚本 `<script data-cpamp-plugin-route-shim="1">`：该 shim 仅在 `bridge.mode === 'full-web'` 且 `bridge.pluginRouteBase !== null` 时生效，对 `window.fetch` 与 `XMLHttpRequest` 中命中 `bridge.managementRoutes`（与 CPA `GET /v8/management/plugins` 的 `management_routes` 完全匹配）的同源 `/v0/management/<subpath>` 请求，自动改为经 Plugin Host Bridge v1（`target: "route"`）转发到 `/v8/management/plugin-routes/<id>/*`；其头白名单与 `Host Bridge` 一致，`Authorization`、`Cookie` 与 `X-CPA-Plugin-*` 不会被插件侧透传，`GET`/`HEAD` 遇到 `409 plugin_generation_mismatch` 时经 `refreshBridge` 一次性刷新并在 `status === "updated"` 时重试一次（写请求不重试）。`panel-lite` 或未暴露 scoped 插件路由能力（`pluginRouteBase === null`）时 shim 原样直通。
+
+实测边界（3 条）：
+
+1. **自带登录/密钥表单的插件**：若插件在发送请求前先读取插件私有存储（如自建登录状态），仍需要触发一次提交（任意非空占位值即可触发经桥接的路由请求），除非更新到 Tier 2 `Host Bridge v1`；CPAMP 不会写入或伪造插件私有凭证。
+2. **内置 CPA `/v0/management/*` 端点**：不属于插件声明 `management_routes` 的内置 CPA 端点（例如 provider 配置读取或 `/v0/management/auth-files`）在 Full Web 下**不会**被自动转发。另需注意 CPA 的官方时间表：**CLIProxyAPI 计划于 2027-01-01 00:00 UTC 退役内置 `/v0/management/*` 端点**（迁移到 `/v8/management/*`），插件自定义管理端点与插件资源路径不受影响。
+3. **流式、二进制与能力缺失**：`Host Bridge v1`（`request` 与 L1 声明路由的 `fetch()` 转发）只承载 **UTF-8 文本/JSON 载荷**；对二进制或流式响应（`text/event-stream`、`image/*`、`application/octet-stream`、`application/pdf`、`application/zip` 以及非 UTF-8 响应体），它会按 fail-closed 拒绝并返回 `unsupported_response_content_type` / `invalid_response_encoding`，不会将其透传到根路径 `/v0/management/*`，也不会静默破坏字节。因此流式（`EventSource` / WebSocket）与二进制传输（如 multipart 上传/下载、文件下载）不适用于 `Host Bridge v1`；这类场景以及未暴露 scoped 插件路由能力的连接需要按部署形态选择回退方式。
+
+> **Embedded CPA 说明**：内置 CPA 部署不对外暴露 `:8317/management.html`，因此不存在 Panel Lite 或外部 CPA 原生面板回退；对内置 CPA 的 Full Web 用户，接入 `Plugin Host Bridge v1` 并向 [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) 提交适配条目是主路径（例如社区适配插件 `cpamp-workbuddy`）。仅在外部 CPA 部署下，才可回退到外部 CPA 原生的 `/management.html`（或 Panel Lite）。
+
+当未声明的管理路由返回 `404`、二进制/SSE 响应被拒绝，或连接未暴露 scoped 插件路由能力时，CPAMP 会在插件页内按需显示可关闭的提示横幅；正常与已适配插件不显示该横幅。
 
 ### 同步门面 `window.parent.__CPAMP_PLUGIN_HOST__`（`version: 1`）
 
 宿主在挂载插件 `<iframe>` 前即通过不可写、不可枚举的冻结全局对象安装 `window.__CPAMP_PLUGIN_HOST__`（`version: 1`），插件在内联 `<script>` 启动期（`window.onload` 触发前 **`0 ms`**）即可直接同步探测并调用：
 
 - **`getBridgeContext(window)`**：返回深冻结的 `PluginHostBridgeContext`（`headers` 使用无原型冻结对象）。若调用方窗口未注册、已卸载、跨域、属于多层嵌套子孙窗口（`callerWindow.parent !== window`）、文档路径漂移出 `/v0/resource/plugins/<pluginId>/...`，或宿主已登出 / 目录吊销 / 插件被禁用或熔断，立即 fail-closed 返回 `null`。
+- **`refreshBridge(window, options?): Promise<{ status, retryAfterMs?, bridge }>`**：按需触发一次合并目录刷新（`usePluginCatalogStore.refreshCatalogCoalesced()`）并返回刷新后的桥接上下文。调用方经 `resolveLiveRegisteredCaller(callerWindow)` 校验：未授权/未注册返回冻结的 `{ status: 'unavailable', bridge: null }`，已吊销返回 `{ status: 'revoked', bridge: null }`；每个 iframe 施加 **`3000 ms`** 冷却窗口，冷却期内返回 `{ status: 'throttled', retryAfterMs }` 且不重打上游目录接口；刷新后重新解析 `getLivePluginHostBridgeContextForWindow(callerWin)` 并校验同一文档 / 同一注册代际 / 未被取代；当桥接语义键变化，或 `typeof observedGeneration === 'number' && nextBridge && nextBridge.runtimeGeneration !== observedGeneration` 时返回 `status: 'updated'`。
+
+`refreshBridge` 返回结构与状态：
+
+| `refreshBridge` 返回字段 / 状态 | 类型 | 说明 |
+| --- | --- | --- |
+| `status` | `'updated'` \| `'unchanged'` \| `'throttled'` \| `'revoked'` \| `'unavailable'` \| `'failed'` \| `'superseded'` | 刷新终态；`throttled` 附带 `retryAfterMs`，`revoked` / `unavailable` 返回 `bridge: null`（`superseded` 在由 iframe 导航 / 注册代际变化 / 文档替换引起时 `bridge` 也为 `null`） |
+| `retryAfterMs` | `number`（可选） | 命中每 iframe `3000 ms` 冷却窗口时距可再次刷新的剩余毫秒数 |
+| `bridge` | `PluginHostBridgeContext` \| `null` | 刷新后重新解析的实时桥接上下文；`revoked`、`unavailable` 恒为 `null`，当 `superseded` 由 iframe 导航 / 注册代际变化 / 文档替换引起时同样为 `null` |
+| `options.observedGeneration` | `number`（可选） | 调用方已知的 `runtimeGeneration`；与刷新后的 `nextBridge.runtimeGeneration` 不一致时视为 `'updated'` |
+
+`PluginHostBridgeContext` 字段如下：
 
 | `PluginHostBridgeContext` 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -318,7 +344,7 @@ Console 通过 `/v8/management/plugin-routes/<pluginId>/cpamp-ext/<pluginId>/man
 | `pluginRouteBase` | `string` \| `null` | 存在正整数 `runtimeGeneration` 时为 `${managementBase}/plugin-routes/${encodeURIComponent(pluginId)}`，否则 `null` |
 | `runtimeGeneration` | `number` \| `null` | 正安全整数运行时世代号（CPA `< v8.1.29` 或缺失时为 `null`） |
 | `artifactSha256` | `string` \| `null` | 64 位小写十六进制构建产物摘要，缺失或非法时为 `null` |
-| `headers` | `Readonly<Record<string, string>>` | 包含 `X-CPA-Plugin-Generation` 与可选 `X-CPA-Plugin-SHA256`（`runtimeGeneration === null` 时为空对象）；**绝不含** `Authorization`、管理密钥、Token 或 Cookie |
+| `headers` | `Readonly<Record<string, string>>` | 包含 `X-CPA-Plugin-Generation` 与可选 `X-CPA-Plugin-SHA256`（仅在产物摘要已上报时附带；`runtimeGeneration === null` 时为空对象）；**绝不含** `Authorization`、管理密钥、Token 或 Cookie |
 | `managementRoutes` | `ReadonlyArray<{ method: string; path: string }>` | 规范化后的插件声明路由白名单（大写 HTTP 方法 + `/v0/management/<subpath>`） |
 | `credentials` | `"same-origin"` \| `"omit"` | 默认 `"omit"`；仅当显式启用同源 Edge Auth Cookie 开关时为 `"same-origin"` |
 | `capabilities` | `readonly ("config" \| "plugin-routes" \| "host-request")[]` | 具备正整数 `runtimeGeneration` 时包含 `"plugin-routes"`，否则仅包含 `["config", "host-request"]` |
@@ -329,8 +355,8 @@ Console 通过 `/v8/management/plugin-routes/<pluginId>/cpamp-ext/<pluginId>/man
 | 请求类别 / 约束面 | 契约详情 |
 | --- | --- |
 | `target: "config"` | `method` 允许 `"GET"` \| `"PUT"` \| `"PATCH"` \| `"DELETE"`（默认 `"GET"`，不开放 `HEAD`）；目标锁定 `bridge.pluginConfigUrl` |
-| `target: "route"` | `method` 允许 `"GET"` \| `"HEAD"` \| `"POST"` \| `"PUT"` \| `"PATCH"` \| `"DELETE"`（默认 `"GET"`）；`path` 规范化为 `/v0/management/<subpath>` 并校验 `(method, fullPath)` 存在于 `bridge.managementRoutes`；支持内联 `?query` 与结构化 `query`（`string` 或 `Record<string, string \| readonly string[]>`，数组生成重复查询参数）；要求 `pluginRouteBase !== null`（否则抛 `plugin_routes_unavailable`）并自动注入 `X-CPA-Plugin-Generation` 与可选 `X-CPA-Plugin-SHA256` |
-| 调用方校验与白名单请求头 | `req`、`req.headers` 与对象形式 `req.query` 必须为纯对象（拒绝 `Headers` / `URLSearchParams` / `Map` / `Set` / 自定义原型）；允许的请求头严格限于 **`Accept`**、**`Content-Type`**、**`If-Match`**、**`If-None-Match`**（拒绝 `Authorization`、`Cookie`、`X-CPA-Plugin-*`、CRLF 与重复大小写键）；`body` 必须为 `string`（`GET`/`HEAD` 禁带 `body`），UTF-8 字节长度 **`<= 2 MiB`**（`2,097,152` 字节） |
+| `target: "route"` | `method` 允许 `"GET"` \| `"HEAD"` \| `"POST"` \| `"PUT"` \| `"PATCH"` \| `"DELETE"`（默认 `"GET"`）；`path` 规范化为 `/v0/management/<subpath>` 并校验 `(method, fullPath)` 存在于 `bridge.managementRoutes`；支持内联 `?query` 与结构化 `query`（`string` 或 `Record<string, string \| readonly string[]>`，数组生成重复查询参数）；要求 `pluginRouteBase !== null`（否则抛 `plugin_routes_unavailable`）并自动注入 `X-CPA-Plugin-Generation` 与可选 `X-CPA-Plugin-SHA256`（仅在产物摘要已上报时附带） |
+| 调用方校验与白名单请求头 | `req`、`req.headers` 与对象形式 `req.query` 必须为纯对象（拒绝 `Headers` / `URLSearchParams` / `Map` / `Set` / 自定义原型）；允许的请求头严格限于 **`Accept`**、**`Content-Type`**、**`If-Match`**、**`If-None-Match`**（拒绝 `Authorization`、`Cookie`、`X-CPA-Plugin-*`、CRLF 与重复大小写键）；`body` 必须为 `string`（`GET`/`HEAD` 禁带 `body`），且仅承载 UTF-8 文本/JSON 载荷，UTF-8 字节长度 **`<= 2 MiB`**（`2,097,152` 字节） |
 | 传输上限与安全响应头 | 响应体硬上限 **`4 MiB`**（`4,194,304` 字节，前置 `Content-Length` 检查 + 流式截断并立即取消 stream）；有限超时默认 **`30,000 ms`**（可配 `100`–`60,000 ms`，覆盖响应头与流式读取全过程）；禁止重定向（`redirect: "error"`，`redirect_blocked`），但允许非重定向 **`304 Not Modified`**（空 `body`）；安全响应头白名单仅透出 **`etag`**、**`content-type`**、**`cache-control`**、**`retry-after`**、**`x-cpa-version`** |
 | 冻结响应结构 | 返回冻结对象 `{ ok, status, statusText, etag, contentType, headers, body, errorCode }`；非 `2xx` JSON 响应会按 `code` → 字符串 `error` → `error.code` 提取 `errorCode`（其余返回 `null`） |
 | 启动期与中止生命周期 | 在同一文档首次触发 iframe `load` 之前发起的启动期请求**会跨过首次 `load` 正常完成**；若后续发生真实文档替换/重载、`pagehide`、登出或作用域变更、插件禁用/熔断/吊销、调用方 `signal` 中止，或 `target: "route"` 在途期间 `(runtimeGeneration, artifactSha256)` 变更（`runtime_changed`）/ 声明路由移除（`route_revoked`），宿主立即中止底层 `fetch()` 并清理所有监听器 |
@@ -363,20 +389,20 @@ Console 通过 `/v8/management/plugin-routes/<pluginId>/cpamp-ext/<pluginId>/man
 | `/v8/management/plugin-routes/*`（Scoped 插件路由） | JSON 请求体上限 **`2 MiB`**（`2,097,152` 字节，含分块与已知长度流，超限 **`413`**；不支持的 `Content-Encoding` 返回 **`415`**；对 `<= 2 MiB` 的 JSON 执行 `management_origin` 重写）；剥离 `Set-Cookie`/`Set-Cookie2` 与 trailers，隔离 `401`/`403` 防止 External 凭证误锁 |
 | `/v0/management/*`（传统插件管理路由） | 请求体上限保持 **`256 KiB`**（`262,144` 字节） |
 | `GET /v8/management/plugin-routes/<id>/cpamp-ext/<id>/manifest` | 响应上限 **`64 KiB`**（`65,536` 字节）、超时 **`3s`**、强制上游 `Accept-Encoding: identity` |
-| 公开 Ingress `/v8/management/*` 与 `/v0/management/*` | 始终 fail-closed 返回 **`404`**（绝不在公开入口放行） |
+| 公开 Ingress `/v8/management/*` 与 `/v0/management/*` | 当 Fresh / Full Web 路由生效时，Embedded 与 External 模式均 fail-closed 返回 **`404`**（External 模式下不再返回 `503`；绝不在公开入口放行） |
 
 ### 状态码处置矩阵（`400` / `404` / `409`）与条件配置（`ETag` / `If-Match`）
 
 对照 CPA `v8.1.29`（`plugins.go` 与 `config_v8.go`）及 Manager External 网关行为，插件应按 HTTP 状态码与 `response.errorCode` 分流处理：
 
-- **`400 Bad Request`（请求头校验失败）**：`missing_plugin_generation`、`invalid_plugin_generation`、`invalid_plugin_sha256` 均属于 `400`（而非 `409`）。遇到时应发送 `cpamp:plugin-refresh-bridge` 由宿主补齐合法的 `X-CPA-Plugin-Generation` 与 `X-CPA-Plugin-SHA256`（若 `pluginRouteBase === null` 则视为不可用）；**切勿**在插件侧伪造请求头。
+- **`400 Bad Request`（请求头校验失败）**：`missing_plugin_generation`、`invalid_plugin_generation`、`invalid_plugin_sha256` 均属于 `400`（而非 `409`）。遇到时应发送 `cpamp:plugin-refresh-bridge` 由宿主补齐合法的 `X-CPA-Plugin-Generation`，以及（当产物摘要已上报时）可选的 `X-CPA-Plugin-SHA256`（若 `pluginRouteBase === null` 则视为不可用）；**切勿**在插件侧伪造请求头。
 - **`404 Not Found`（插件停用或路由未注册）**：在 CPA `v8.1.29` 中，插件被禁用、缺少运行实例或命中未声明路由路径/方法时统一返回 **`404`（`plugin_route_not_found`）**，不存在 `plugin_disabled` 或 `plugin_not_ready` 错误码；请立即停止重试并呈现不可用状态。
 
 **`409 Conflict` 7 类处置表**：
 
 | 分类 | 典型 `errorCode` | 推荐处置 |
 | --- | --- | --- |
-| 1. 代际错配 | `plugin_generation_mismatch` | 发送 `cpamp:plugin-refresh-bridge`（携带当前 `runtimeGeneration`）；仅当结果 `status === "updated"` 时**重试 1 次**原请求 |
+| 1. 代际错配 | `plugin_generation_mismatch` | 发送 `cpamp:plugin-refresh-bridge`（或调用 `host.refreshBridge(window, { observedGeneration })`）后，仅当结果 `status === "updated"` 时**重试 1 次**原请求；L1 自动转发 shim 对 `GET`/`HEAD` 已自动执行此一次性刷新重试，写请求不重试 |
 | 2. 产物错配 | `plugin_artifact_mismatch` | 触发 `cpamp:plugin-refresh-bridge`；若产物摘要已变化，应重同步状态或重载界面，切勿用旧前提盲目重试 |
 | 3. 路由归属错配 | `plugin_route_owner_mismatch` | 请求路径归属与调用方插件身份不匹配；核对插件自身 `pluginId` 与桥接上下文，**不要**重试 |
 | 4. 插件已熔断 | `plugin_fused` | 立即停止重试并向用户展示插件已熔断 / 停用提示 |
@@ -682,14 +708,14 @@ const client = createPluginManagementClient('model-router', {
 
 | 部署形态与 CPA 版本 | 插件兼容级别 | `/v8/management/plugin-routes/*` 与 Host Bridge 行为 |
 | --- | --- | --- |
-| **Full Web 托管运行时**（`CPA >= v8.1.29`） | **完整 Tier 1 + Tier 2** | 经 Manager 安全代理完整支持 Manifest 发现、`account-detail` 抽屉、品牌覆盖、统一 OAuth 与 `/v8/management/plugin-routes/*`（`2 MiB` JSON 请求体上限）；`window.parent.__CPAMP_PLUGIN_HOST__`（`mode: "full-web"`）在 `rememberPassword = false` 下完整开放 `config` + `plugin-routes` + `host-request` |
-| **Full Web External 模式**（`CPA >= v8.1.29`） | **完整 Tier 1 + Tier 2** | 支持完整扩展与 Host Bridge（`mode: "full-web"`）；Go 代理隔离插件 `401`/`403` 与 External 凭证锁死状态，已在途前被拒绝的 External 连接本地直接返回 `409 external_management_key_rejected` |
-| **Full Web 模式**（`CPA < v8.1.29`） | **仅 Tier 1** | 不发起 manifest 请求；Host Bridge 将 `pluginRouteBase` / `runtimeGeneration` 置为 `null`（`capabilities: ["config", "host-request"]`），`target: "config"` 仍可代发，`target: "route"` 抛出 `plugin_routes_unavailable` |
-| **过渡轻量面板 `management.html`**（直连 `CPA >= v8.1.29`） | **Tier 1 + Tier 2（仅直连同源 CPA）** | 同源直连 CPA 时 Host Bridge 以 `mode: "panel-lite"`（`managementBase: "/v8/management"`）开放，`managementTarget` 放行 `/v8/management/plugin-routes/<id>/cpamp-ext/<id>/manifest`；跨源 `apiBase` fail-closed（`getBridgeContext` 返回 `null`）；置于公开 CPAMP Ingress 之后时 `/v8/management/*` 返回 `404` 并优雅降级为 Tier 1 |
+| **Full Web 托管运行时**（`CPA >= v8.1.29`） | **完整 Tier 1（含 L1 自动声明路由转发）+ Tier 2** | 经 Manager 安全代理完整支持 Manifest 发现、`account-detail` 抽屉、品牌覆盖、统一 OAuth 与 `/v8/management/plugin-routes/*`（`2 MiB` JSON 请求体上限）；插件声明的 `management_routes` 经静态早启动路由 shim 自动转发；`window.parent.__CPAMP_PLUGIN_HOST__`（`mode: "full-web"`）在 `rememberPassword = false` 下完整开放 `config` + `plugin-routes` + `host-request` |
+| **Full Web External 模式**（`CPA >= v8.1.29`） | **完整 Tier 1（含 L1 自动声明路由转发）+ Tier 2** | 支持完整扩展与 Host Bridge（`mode: "full-web"`）；Go 代理隔离插件 `401`/`403` 与 External 凭证锁死状态，已在途前被拒绝的 External 连接本地直接返回 `409 external_management_key_rejected`；Fresh / Full Web 路由生效时，公开 Ingress 对无前缀根路径 `/v0/management/*` 与 `/v8/management/*` 返回 `404`（不再返回 `503`） |
+| **Full Web 模式**（`CPA < v8.1.29`） | **仅 Tier 1（无自动路由转发）** | 不发起 manifest 请求；Host Bridge 将 `pluginRouteBase` / `runtimeGeneration` 置为 `null`（`capabilities: ["config", "host-request"]`），`target: "config"` 仍可代发，`target: "route"` 抛出 `plugin_routes_unavailable`；静态早启动 shim 因 `pluginRouteBase === null` 原样直通，插件声明的 `/v0/management/<subpath>` 不会被自动转发 |
+| **过渡轻量面板 `management.html`**（直连 `CPA >= v8.1.29`） | **Tier 1 + Tier 2（仅直连同源 CPA）** | 同源直连 CPA 时 Host Bridge 以 `mode: "panel-lite"`（`managementBase: "/v8/management"`）开放，`managementTarget` 放行 `/v8/management/plugin-routes/<id>/cpamp-ext/<id>/manifest`；`panel-lite` 直接同源访问 CPA `/v0/management/*`；跨源 `apiBase` fail-closed（`getBridgeContext` 返回 `null`）；置于公开 CPAMP Ingress 之后时 `/v8/management/*` 返回 `404` 并优雅降级为 Tier 1 |
 
 ## Scheme 1 信任边界与插件作者安全清单
 
-- **同源运行模型与凭据隔离**：与官方 CPAMC 一致，已启用插件页面运行在 Console 同源下（无 `sandbox` 属性），因此管理员只应启用受信任来源的插件；但在 CPAMP Full Web 中默认启用 **`rememberPassword = false`**（管理员密钥仅存于宿主内存，**不会**写入 `localStorage['cli-proxy-auth']`），且公开 Ingress 对根路径 `/v8/management/*` 返回 `404`。插件**必须**通过 `window.parent.__CPAMP_PLUGIN_HOST__.request()` 或 `cpamp:plugin-request` 发起受控管理调用，不得尝试读取 `localStorage['cli-proxy-auth']` 或直接探测根路径 `/v8/management/*`。
+- **同源运行模型与凭据隔离**：与官方 CPAMC 一致，已启用插件页面运行在 Console 同源下（无 `sandbox` 属性），因此管理员只应启用受信任来源的插件；但在 CPAMP Full Web 中默认启用 **`rememberPassword = false`**（管理员密钥仅存于宿主内存，**不会**写入 `localStorage['cli-proxy-auth']`）；当 Fresh / Full Web 路由生效时，公开 Ingress 对无前缀根路径 `/v0/management/*` 与 `/v8/management/*` 返回 `404`。插件声明的 `management_routes` 在 Full Web 下由静态早启动路由 shim 自动经 `Host Bridge` 代发；`window.parent.__CPAMP_PLUGIN_HOST__.request()` 与 `cpamp:plugin-request` 仅中介 `target: "config"` 及插件已声明的 `target: "route"` 调用，不属于 `management_routes` 的内置 CPA 端点不会被 `Host Bridge v1` 转发（请改用 Panel Lite，由 CPA `:8317` 直接托管，或外部 CPA 原生的 `/management.html`），也不得尝试读取 `localStorage['cli-proxy-auth']` 或直接探测根路径 `/v8/management/*`。
 - **Gate A 非沙箱防线仍然生效**：
   - 静态资源响应保留白名单响应头并强制附带 `X-Frame-Options: SAMEORIGIN`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`；
   - 剥离 `Set-Cookie`、`Set-Cookie2`、`Content-Security-Policy`、`Service-Worker-Allowed`、`Access-Control-*` 与上游 `Cookie`/`Referer`；
@@ -699,7 +725,7 @@ const client = createPluginManagementClient('model-router', {
   2. **图片资源合规**：`logo` 与 `logoDark` 只能使用所属插件路径下的位图/SVG，或不超过 `64 KiB` 的 `data:image/png|jpeg|webp;base64,...`；**切勿**使用 `data:image/svg+xml` 或外部 CDN 链接。
   3. **纯文本元数据**：Manifest 与 `plugin.register` 返回的 `name`、`description`、`label`、`region`、提示文本均应为纯文本；宿主会通过单遍解码与控制符/BiDi 字符清洗渲染，不要依赖 HTML 标签或嵌套实体。
   4. **密钥配置卫生**：凡名称匹配 `secret`、`token`、`password`、`api_key`、`access_key`、`private_key`、`cookie`、`jwt`、`bearer`、`credential`、`dsn` 等模式的 `string` 类型配置字段，CPAMP 配置抽屉会自动按密码框（`type="password"` 与 `autoComplete="new-password"`）遮蔽并提供显式显示开关；若字段仅为 URL、Header 名或 ID 标识，建议以 `_url`、`_header`、`_id` 结尾以免误遮蔽，并避免在插件前端页面向 `localStorage` 写入长期明文密钥。
-  5. **零越权探测与桥接合规**：不要尝试调用 `/v8/management/config/management`、提取宿主保存的 CPA 管理密钥或读取 `localStorage['cli-proxy-auth']`；不要向 `host.request()` 传入 `Authorization`、`Cookie` 或 `X-CPA-Plugin-*` 请求头，也不要伪造 `X-CPA-Plugin-SHA256`。
+  5. **零越权探测与桥接合规**：不要尝试调用 `/v8/management/config/management`、提取宿主保存的 CPA 管理密钥或读取 `localStorage['cli-proxy-auth']`；不要向 `host.request()` 传入 `Authorization`、`Cookie` 或 `X-CPA-Plugin-*` 请求头，也不要伪造 `X-CPA-Plugin-SHA256`（该头仅在产物摘要已上报时由宿主可选附带）。
 
 ## 上架 CPAMP 插件商店与申请「CPAMP 已适配」标签
 
