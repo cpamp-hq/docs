@@ -13,7 +13,7 @@ Open the [Plugin Management Demo](https://cpamp-demo.seakee.dev/v2/plugins) to i
 
 - **Installed Plugins** shows versions, authors, state, configuration, OAuth, menus, and page resources.
 - **Plugin Store** loads installable plugins from `plugins.store-sources`.
-- **CPAMP Plugins Store**: Alongside CPA's built-in official registry, you can add the aggregated [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) source `https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json` (or `official.json` / `community.json` individually) to `plugins.store-sources`. See [Third-party plugin development and open access](../reference/plugin-development.md#publishing-to-cpamp-plugins-store-and-requesting-the-cpamp-adapted-badge) for listing and adaptation-badge instructions.
+- **CPAMP Plugins Store & adaptation badges**: Managed installations enable the aggregated [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) source (`https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json`) by default with a toolbar toggle to opt out at any time; External CPA installations never modify external config automatically and update `plugins.store-sources` only after explicit confirmation. See [Third-party plugin development and open access](../reference/plugin-development.md#publishing-to-cpamp-plugins-store-and-requesting-the-cpamp-adapted-badge) for listing and adaptation-badge instructions.
 
 When `plugins.enabled` is off, an individually enabled plugin still cannot run.
 
@@ -29,6 +29,21 @@ In a default managed installation the Runtime Supervisor writes `plugins.enabled
 - The page shows the persisted value and the running value separately. CPA reloads configuration asynchronously, so a successful save only means the value is persisted. The running readout reports that it is unknown until CPA reloads; this release does not observe CPA's reload, so it does not update that readout afterwards either.
 - If the result of the last write is unknown, the page offers "Read back result": it reads CPA's current document and records what it proves, and never sends the write again.
 - The plugin directory (`plugins.dir`) is published by the Runtime Supervisor and cannot be changed here.
+
+## CPAMP Plugins Store source, shelves, and adaptation badges
+
+The Plugin Store page layers CPAMP ecosystem projection and source controls on top of standard CPA `plugins.store-sources` (Full Web canonical API: `GET` / `PUT /api/v2/plugins/store-source`):
+
+- **Mode-specific toggle behavior**:
+  - **Managed mode (Fresh / Adopt / Upgrade Managed)**: `cpamp_plugin_source_enabled` defaults to enabled and reconciles managed CPA `plugins.store-sources` before store reads; disabling removes the CPAMP source while preserving all other custom sources.
+  - **External CPA mode (External)**: Never writes to external CPA config silently; `GET` only inspects current `plugins.store-sources` and CPA v8 write readiness, and updates occur only after the operator toggles the switch and confirms.
+  - **Private H1 profile**: Displays a read-only unavailable notice and rejects write requests with `409`.
+  - **Panel Lite direct mode**: Makes no Manager control-plane requests and renders only the sources returned by the target CPA.
+- **Shelf ordering and filters**: Entries are sorted across **CPAMP Official → CPA Official → CPAMP Community → Custom Sources** before pagination, with source filters (All / CPAMP Store / CPA Official / Custom Sources) and adaptation filters (All / CPAMP Adapted / CPAMP Native).
+- **Tiered installation confirmation**: Only `cpamp-hq/*` repositories from the CPAMP store and `router-for-me/*` repositories from CPA's official store use light confirmation; CPAMP Community, third-party repositories in CPA's official store, and custom sources require the full confirmation modal with typed plugin ID.
+- **Two-layer adaptation badges**:
+  - **Plugin Store (before install)**: Manager caches and validates `adapted.json` (short TTL, bounded response, graceful fallback when offline) and displays **CPAMP Native** (with Tier 2 capability pills) or **CPAMP Adapted** (Tier 1 verified) strictly on exact `(id, repository)` match rather than untrusted source `tags`.
+  - **Installed Plugins (after install)**: Displays live **CPAMP Native** and active capability pills (Native UI, Drawer Tabs, OAuth) directly from the runtime-validated `cpamp-ext/<id>/manifest` (`schemaVersion: 1`), working fully offline.
 
 ## Install versions
 

@@ -715,6 +715,7 @@ CPAMP maintains a lightweight registry and adaptation-verification repository at
 - **Adaptation tiers in `adapted.json`**:
   - `tier: "native"`: requires at least one Tier 2 capability (`manifest-v1`, `host-bridge-v1`, or `native-kit`) plus source paths and runtime evidence (screenshot or manifest output on CPAMP `v2.0.0-rc.1+` and CPA `v8.1.29+`).
   - `tier: "compatible"`: Tier 1 same-origin CPAMP Full Web compatibility verified (`capabilities: ["same-origin-verified"]`).
+- **Console rendering behavior**: Manager matches `adapted.json` strictly by `(id, repository)` (never trusting arbitrary `tags`) to display CPAMP Native / Adapted badges and filters in the Plugin Store; once installed and enabled, the Installed Plugins view also shows live native adaptation and capability pills directly from the validated `cpamp-ext/<id>/manifest` (`schemaVersion: 1`).
 - **Review and supply-chain boundary**: Every PR requires passing CI plus maintainer review. Listing or adaptation verification covers submission-time checks only and is not a continuous security guarantee for future third-party releases.
 
 ## Related documentation
