@@ -3,11 +3,11 @@
 先确认你打开的是 CPAMP 完整模式：
 
 ```text
-v2 Beta:      https://<cpamp-host>/<control-prefix>   （安装或升级时提交；旧 /console 实例保持不变）
-1.x Stable:   http://<cpamp-host>:18317/management.html
+v2:           https://<cpamp-host>/<control-prefix>   （安装或升级时提交；旧 /console 实例保持不变）
+1.x Legacy:   http://<cpamp-host>:18317/management.html
 ```
 
-v2 Beta 的入口是安装或升级时提交的控制入口前缀（新安装不再固定默认 `/console`；此前已提交 `/console` 的旧实例保持不变；前端 API 也位于该路径下）。v2 Beta 不提供 `/management.html`，访问返回 404，它不是 v2 入口。
+v2 的入口是安装或升级时提交的控制入口前缀（新安装不再固定默认 `/console`；此前已提交 `/console` 的旧实例保持不变；前端 API 也位于该路径下）。v2 不提供 `/management.html`，访问返回 404，它不是 v2 入口。
 
 CPA `:8317/management.html` 上的轻量面板不保存请求历史，因此看不到请求监控属于正常现象。
 

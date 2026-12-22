@@ -3,10 +3,10 @@
 ## v2: single-image installation
 
 ::: warning Choose the correct channel
-This section covers v2 single-image deployment. The existing 1.x single-service and separate CPA examples below remain **1.x Stable** instructions; `bin/install-cpamp.sh` also still installs 1.x by default. Do not mount an existing 1.x volume directly into v2: the default 1.x upgrade runs `bin/upgrade-cpamp-v2.sh` from the same v2 version and completes the wizard in the browser; see [Upgrade and Rollback](../operations/update.md).
+This section covers v2 single-image deployment. The existing 1.x single-service and separate CPA examples below remain **1.x Legacy (`maint/1.14`)** instructions; `bin/install-cpamp.sh` is also for 1.x only. Do not mount an existing 1.x volume directly into v2: the default 1.x upgrade runs `bin/upgrade-cpamp-v2.sh` from the same v2 version and completes the wizard in the browser; see [Upgrade and Rollback](../operations/update.md).
 :::
 
-Use `seakee/cpamp` or `ghcr.io/cpamp-hq/cpamp`. Current `v2` (`v2.0.0-beta.3+`) publishes multi-arch OCI Image Index images for **`linux/amd64` and `linux/arm64`** (historical `v2.0.0-beta.1` / `beta.2` were `linux/amd64`-only). Pin the digest of a published image for production. Transitional Beta aliases on the old Docker Hub repository do not replace 1.x `:latest`; see [Releases and image channels](../reference/releases.md).
+Use `seakee/cpamp` or `ghcr.io/cpamp-hq/cpamp` (primary tags `:latest` / `:slim` / `:full` / `:2` / `:2.0`). Current `v2` (`v2.0.0-beta.3+`) publishes multi-arch OCI Image Index images for **`linux/amd64` and `linux/arm64`** (historical `v2.0.0-beta.1` / `beta.2` were `linux/amd64`-only). Pin the digest of a published image for production. Legacy 1.x maintenance uses `:1` / `:1.14`; see [Releases and image channels](../reference/releases.md).
 
 ### Build targets: `full` vs `slim`
 
@@ -112,7 +112,7 @@ Docker is the simplest path for a new deployment. The CPAMP image contains Manag
 
 If you want the script to check the environment and generate Compose files for you, start with [One-Click Installer](./installer.md). The rest of this page is for manual Compose maintenance or merging CPAMP into an existing deployment.
 
-For new 1.x Stable deployments, use the Manager Server-hosted panel (v2 Beta uses the control prefix committed during setup or upgrade; existing `/console` deployments keep `/console`):
+For 1.x Legacy deployments, use the Manager Server-hosted panel (v2 uses the control prefix committed during setup or upgrade; existing `/console` deployments keep `/console`):
 
 ```text
 http://<host>:18317/management.html

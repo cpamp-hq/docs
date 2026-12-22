@@ -1,10 +1,10 @@
 # Script Deployment and Upgrade
 
 ::: warning `bin/install-cpamp.sh` is for 1.x Stable only
-The legacy `bin/install-cpamp.sh` one-click installer targets **1.x Stable** (`:18317/management.html`) only. It does **not** install v2 Beta and cannot migrate 1.x data to v2. If you are maintaining a 1.x production deployment, jump to [1.x (Before Upgrading)](#_1-x-before-upgrading) below.
+The legacy `bin/install-cpamp.sh` one-click installer targets **1.x Legacy** (`:18317/management.html`) only. It does **not** install v2 and cannot migrate 1.x data to v2. If you are maintaining a 1.x deployment, jump to [1.x Legacy (Before Upgrading)](#_1-x-legacy-before-upgrading) below.
 :::
 
-You do not need a full `git clone` to deploy or upgrade CPAMP v2 Beta manually. Each workflow below uses tag-pinned standalone files or official release archives. If you want an AI agent (Claude Code, Codex, OpenClaw, or Cursor) to run these steps for you safely, see the [AI Agent Deployment and Upgrade Playbook](./agent-playbook.md).
+You do not need a full `git clone` to deploy or upgrade CPAMP v2 manually. Each workflow below uses tag-pinned standalone files or official release archives. If you want an AI agent (Claude Code, Codex, OpenClaw, or Cursor) to run these steps for you safely, see the [AI Agent Deployment and Upgrade Playbook](./agent-playbook.md).
 
 ## v2 Scripts and Entry Points at a Glance
 
@@ -119,6 +119,6 @@ sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 
 See [Native Packages](./native.md) for full Linux options as well as complete macOS / Windows non-Linux installation, 1.x migration, and upgrade instructions.
 
-## 1.x (Before Upgrading)
+## 1.x Legacy (Before Upgrading)
 
-If you are maintaining a **1.x Stable** deployment or updating an older 1.x instance to a supported `v1.14.x` baseline before upgrading to v2, `bin/install-cpamp.sh` continues to apply to 1.x Stable. See the 1.x Stable documentation: [One-Click Installer (1.x Stable)](https://cpamp-docs.seakee.dev/en/deployment/installer.html).
+If you are maintaining a **1.x (`maint/1.14`)** deployment or updating an older 1.x instance to a supported `v1.14.x` baseline before upgrading to v2, `bin/install-cpamp.sh` continues to apply to 1.x. See the archived 1.x docs: [One-Click Installer (1.x Legacy)](https://cpamp-docs.seakee.dev/v1/en/deployment/installer.html).

@@ -9,11 +9,11 @@ description: 使用 CPAMP 按账号、调用方 API Key、Provider、模型、Tr
 
 账号处理已经拆到 [账号处理队列](./account-actions.md)。这里先专注于请求事件本身。
 
-打开[请求监控演示](https://cpamp-demo.seakee.dev/v2/monitoring)可以浏览虚构的账号概览、API Key 汇总和实时请求。
+打开[请求监控演示](https://cpamp-demo.seakee.dev/monitoring)可以浏览虚构的账号概览、API Key 汇总和实时请求。
 
 ## 可用条件
 
-请求监控只在 Manager Server 托管的面板或控制台中可用，并且需要开启 CPA 用量发布。CPAMP 轻量面板不连接 Manager Server，也不读取它的 SQLite；需要监控时请打开完整模式入口：v2 Beta 是安装或升级时提交的控制入口前缀（先前已提交 `/console` 的旧实例保持不变），1.x Stable 是 `http://<cpamp-host>:18317/management.html`。
+请求监控只在 Manager Server 托管的面板或控制台中可用，并且需要开启 CPA 用量发布。CPAMP 轻量面板不连接 Manager Server，也不读取它的 SQLite；需要监控时请打开完整模式入口：v2 是安装或升级时提交的控制入口前缀（先前已提交 `/console` 的旧实例保持不变），1.x 历史版本是 `http://<cpamp-host>:18317/management.html`。
 
 如果页面提示请求监控未启用，请先到 [配置中心](./configuration.md) 的 Manager Server 配置里启用请求监控。
 

@@ -1,8 +1,8 @@
 # 原生包后台运行控制
 
-本页同时列出 **v2 Beta**（六平台原生包控制入口概览）与 **1.x Stable**（`cpa-manager-plusctl` / `cpa-manager-plusctl.ps1`）的后台运行控制说明。v2 完整安装、首次认领、迁移与升级步骤见 [v2 原生包部署](./native.md)。
+本页同时列出 **v2**（六平台原生包控制入口概览）与 **1.x 历史版本**（`cpa-manager-plusctl` / `cpa-manager-plusctl.ps1`）的后台运行控制说明。v2 完整安装、首次认领、迁移与升级步骤见 [v2 原生包部署](./native.md)。
 
-## v2 Beta 原生控制概览
+## v2 原生控制概览
 
 自 `v2.0.0-beta.6+` 起，v2 原生包覆盖 Linux、macOS 与 Windows 共 6 个平台（历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64`，`v2.0.0-beta.3`–`beta.5` 提供 `linux/amd64` 与 `linux/arm64`）。各平台控制方式如下：
 

@@ -37,7 +37,7 @@ If CPAMP v2 runs behind Cloudflare Access or another same-origin authenticating 
 
 ## Admin Key (1.x Stable startup env vars)
 
-The `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` startup variables and one-time log-generated key flow below apply to **1.x Stable**; **v2 Beta** uses the host `cpamp initialize` Handoff URL to set the Admin Key in the browser wizard (see [v2 Docker deployment](../deployment/docker.md)).
+The `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` startup variables and one-time log-generated key flow below apply to **1.x Legacy**; **v2** uses the host `cpamp initialize` Handoff URL to set the Admin Key in the browser wizard (see [v2 Docker deployment](../deployment/docker.md)).
 
 1.x Stable Full Docker and native Manager Server modes use a `cpamp_...` admin key for login.
 
@@ -54,7 +54,7 @@ If it is not configured, the first startup generates a random admin key and prin
 
 CPAMP uses the CPA Management Key to access the CPA management API.
 
-The `install-cpamp.sh` one-time `CPA_UPSTREAM_URL` / `CPA_MANAGEMENT_KEY` import flow and manual env-var compatibility behavior below apply to **1.x Stable**; **v2 Beta** configures New Managed, Adopt, or External CPA connections through the `cpamp initialize` browser Handoff wizard (for 1.x-to-v2 upgrades, see [Upgrade and Rollback](./update.md)).
+The `install-cpamp.sh` one-time `CPA_UPSTREAM_URL` / `CPA_MANAGEMENT_KEY` import flow and manual env-var compatibility behavior below apply to **1.x Legacy**; **v2** configures New Managed, Adopt, or External CPA connections through the `cpamp initialize` browser Handoff wizard (for 1.x-to-v2 upgrades, see [Upgrade and Rollback](./update.md)).
 
 Where it is stored depends on the configuration source:
 

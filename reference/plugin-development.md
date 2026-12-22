@@ -294,7 +294,7 @@ Console 通过 `/v8/management/plugin-routes/<pluginId>/cpamp-ext/<pluginId>/man
 
 ## Plugin Host Bridge 与管理接口接入（Full Web & 直连 CPA 兼容）
 
-> **可用性基线声明**：**Plugin Host Bridge v1**（`window.parent.__CPAMP_PLUGIN_HOST__`、`getBridgeContext()`、`request()`）与 `/v8/management/plugin-routes/*` 的 **`2 MiB`** JSON 请求体上限已在 **`v2.0.0-rc.1`** 发布（此前的 `v2.0.0-beta.1`–`beta.7` 不含此能力）；而 **L1 自动声明路由转发（静态早启动路由 shim）、`host.refreshBridge()` 以及 Fresh 生效时的 `404` 统一** 目前位于 CPAMP **`dev`** 分支，面向即将发布的 **`v2.0.0-rc.2`**。既有 CPAMC 插件可直接使用 Panel Lite（由 CPA `:8317` 直接托管）；在 Full Web 模式下，插件声明在 `management_routes` 中的插件自有 `/v0/management/<subpath>` 路由会由静态早启动路由 shim 自动经 Plugin Host Bridge v1 转发，其余管理调用（内置 `/v0/management/*` 端点、`target: "config"`、条件配置、抽屉与原生套件等）按本节显式接入。
+> **可用性基线声明**：**Plugin Host Bridge v1**（`window.parent.__CPAMP_PLUGIN_HOST__`、`getBridgeContext()`、`request()`）与 `/v8/management/plugin-routes/*` 的 **`2 MiB`** JSON 请求体上限已在 **`v2.0.0-rc.1`** 发布（此前的 `v2.0.0-beta.1`–`beta.7` 不含此能力）；**L1 自动声明路由转发（静态早启动路由 shim）、`host.refreshBridge()` 以及 Fresh 生效时的 `404` 统一** 已在 **`v2.0.0-rc.2` / `v2.0.0` GA** 基线中合入。既有 CPAMC 插件可直接使用 Panel Lite（由 CPA `:8317` 直接托管）；在 Full Web 模式下，插件声明在 `management_routes` 中的插件自有 `/v0/management/<subpath>` 路由会由静态早启动路由 shim 自动经 Plugin Host Bridge v1 转发，其余管理调用（内置 `/v0/management/*` 端点、`target: "config"`、条件配置、抽屉与原生套件等）按本节显式接入。
 
 ### 为什么 Full Web 通过 Host Bridge 发起管理调用
 

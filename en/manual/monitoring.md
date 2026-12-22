@@ -9,11 +9,11 @@ Monitoring is the main entry point for request failures. Dashboard tells you som
 
 Account handling is documented separately in [Account Action Queue](./account-actions.md). This page focuses on request events.
 
-Open the [Monitoring Demo](https://cpamp-demo.seakee.dev/v2/monitoring) to browse fictional account overview, API key summary, and realtime request data.
+Open the [Monitoring Demo](https://cpamp-demo.seakee.dev/monitoring) to browse fictional account overview, API key summary, and realtime request data.
 
 ## Availability
 
-Monitoring is available only in the Manager Server-hosted panel or console and requires CPA usage publishing. The CPAMP Lightweight Panel does not connect to Manager Server or read its SQLite data; open the Full Mode entry when monitoring is required: the control prefix committed at setup or upgrade for v2 Beta (existing `/console` deployments keep `/console`), or `http://<cpamp-host>:18317/management.html` for 1.x Stable.
+Monitoring is available only in the Manager Server-hosted panel or console and requires CPA usage publishing. The CPAMP Lightweight Panel does not connect to Manager Server or read its SQLite data; open the Full Mode entry when monitoring is required: the control prefix committed at setup or upgrade for v2 (existing `/console` deployments keep `/console`), or `http://<cpamp-host>:18317/management.html` for 1.x Legacy.
 
 If the page says request monitoring is disabled, enable it in [Configuration](./configuration.md) under Manager Server configuration.
 

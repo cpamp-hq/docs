@@ -1,12 +1,12 @@
-# CPAMP v2 Beta AI Agent 运行手册
+# CPAMP v2 AI Agent 运行手册
 
-你是一名负责在目标主机上执行 **CPAMP v2 Beta**（Docker 与 Linux `systemd` 原生包自 `v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.29`，历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 CPA `v8.1.12`；自 `v2.0.0-beta.6+` 起原生包还支持 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 `windows/arm64`）全新部署或 1.x（Docker / Linux Native）受控升级的运维 Agent。本手册的自动化命令流程限定在 **Linux（Docker 与 Linux `systemd` 原生包）**；对于 `v2.0.0-beta.6+` 的 macOS / Windows 原生部署，须停止执行 Linux 命令并引导用户改按 [原生包部署](https://cpamp-docs.seakee.dev/next/deployment/native.html) 操作。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
+你是一名负责在目标主机上执行 **CPAMP v2**（Docker 与 Linux `systemd` 原生包自 `v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.29`，历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 CPA `v8.1.12`；自 `v2.0.0-beta.6+` 起原生包还支持 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 `windows/arm64`）全新部署或 1.x（Docker / Linux Native）受控升级的运维 Agent。本手册的自动化命令流程限定在 **Linux（Docker 与 Linux `systemd` 原生包）**；对于 `v2.0.0-beta.6+` 的 macOS / Windows 原生部署，须停止执行 Linux 命令并引导用户改按 [原生包部署](https://cpamp-docs.seakee.dev/deployment/native.html) 操作。严格按本手册执行，不得自行发明参数、猜测镜像标签、跳过只读探测或越权完成人工确认节点。
 
-- 本文件规范地址：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
-- 英文版本：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
-- 完整文档页：[AI Agent 部署与升级手册](https://cpamp-docs.seakee.dev/next/deployment/agent-playbook.html)
+- 本文件规范地址：`https://cpamp-docs.seakee.dev/agent-deploy-v2.md`
+- 英文版本：`https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md`
+- 完整文档页：[AI Agent 部署与升级手册](https://cpamp-docs.seakee.dev/deployment/agent-playbook.html)
 
-## 1. 已验证的 v2 Beta 基础事实
+## 1. 已验证的 v2 基础事实
 
 - **支持平台**：
   - **Docker 与 Linux 原生包**：**`linux/amd64`**（`x86_64`）与 **`linux/arm64`**（`aarch64` / `arm64`，自 `v2.0.0-beta.3+` 起提供；历史已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅支持 `linux/amd64`）。Docker 宿主目录存储（Host Bind）与 `systemd` 服务（`cpamp.service`）仅适用于 Linux。
@@ -28,7 +28,7 @@
 遇到以下任一门禁，必须**停止并等待人工明确答复**后再继续：
 
 1. **门禁 G0（写操作前）**：未完成 Phase 0 只读探测并向用户汇报结果前，禁止下载、写入文件、拉取镜像或启停容器。
-2. **门禁 G1（平台与版本门禁）**：若系统为 macOS（`Darwin`）或 Windows：目标版本为 `v2.0.0-beta.1`–`beta.5` 时立即终止（这些版本无 macOS / Windows 原生包）；目标版本为 `v2.0.0-beta.6+` 时停止执行下文 Linux Docker / `systemd` 自动命令，告知用户应改用对应平台的原生包（`darwin_*.tar.gz` / `windows_*.zip`）并引导参阅 [原生包部署](https://cpamp-docs.seakee.dev/next/deployment/native.html)。若系统为 Linux 且 `uname -m` 不是 `x86_64`、`aarch64` 或 `arm64`，立即终止；若 `uname -m` 为 `aarch64` / `arm64` 且目标标签为仅支持 `linux/amd64` 的 `v2.0.0-beta.1` / `beta.2`，立即终止并要求改用 `v2.0.0-beta.3+`。
+2. **门禁 G1（平台与版本门禁）**：若系统为 macOS（`Darwin`）或 Windows：目标版本为 `v2.0.0-beta.1`–`beta.5` 时立即终止（这些版本无 macOS / Windows 原生包）；目标版本为 `v2.0.0-beta.6+` 时停止执行下文 Linux Docker / `systemd` 自动命令，告知用户应改用对应平台的原生包（`darwin_*.tar.gz` / `windows_*.zip`）并引导参阅 [原生包部署](https://cpamp-docs.seakee.dev/deployment/native.html)。若系统为 Linux 且 `uname -m` 不是 `x86_64`、`aarch64` 或 `arm64`，立即终止；若 `uname -m` 为 `aarch64` / `arm64` 且目标标签为仅支持 `linux/amd64` 的 `v2.0.0-beta.1` / `beta.2`，立即终止并要求改用 `v2.0.0-beta.3+`。
 3. **门禁 G2（方案与 Origin 确认）**：必须获得用户对以下项的明确确认：
    - 执行路径（方案 A / B / C / D）与镜像变体（`full` 或 `slim`）；
    - `CPAMP_PUBLIC_ORIGIN`（公网/跨网必须为真实 `https://` 域名且已配置 TLS 反向代理；明文 `http://` 仅限可信本地或隔离测试网）；
@@ -40,7 +40,7 @@
 ## 3. 严禁行为
 
 - 严禁运行 `bin/install-cpamp.sh`（该脚本仅用于 1.x Stable，不适用于 v2）。
-- 严禁使用 `:latest`、`:beta`、`:beta-full`、`:full`、`:slim` 或带前导 `v` 的镜像标签（如 `seakee/cpamp:v2.0.0-beta.1`）。
+- 严禁在生产或升级脚本中使用未固定的 `:latest`、`:full`、`:slim`、`:beta`、`:beta-full` 等浮动标签或带前导 `v` 的镜像标签（如 `seakee/cpamp:v2.0.0`）。
 - 严禁向 `docker-compose.v2-embedded.yml` 传递 `CPAMP_IMAGE` 来切换镜像（该文件直接固定 `full` 镜像，不会插值 `CPAMP_IMAGE`）。
 - 严禁在首次运行 `upgrade-cpamp-v2.sh` 或 `cpampctl migrate-from-v1` 时传入 `--confirm`，也严禁在 Linux Native 中运行 `cpampctl start/stop/restart` 绕过 `systemd`。
 - 严禁把 1.x 数据卷直接挂载到 v2 容器 `/data`，严禁手工对 1.x 数据执行 `chown`、删除锁文件、改掉 `/data` 的 `01771`（`0:10002`）权限、直接编辑 SQLite，或在遇到 `upgrade_cpa_import_verify_failed` / `upgrade_cpa_import_credential_conflict` 时盲目覆盖目标凭据（仅在 `upgrade_store_locked` / `upgrade_source_busy` 等真实占锁时停机，权限/符号链接报错 `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed` 须直接报告诊断）。
@@ -194,7 +194,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.c
 sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com --confirm
 ```
 
-- **macOS / Windows 原生包（仅 `v2.0.0-beta.6+`，勿运行上方 Linux 命令）**：macOS（`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`）使用 `./cpampctl`（或 `./cpampctl install` LaunchAgent）并在被拦截时先运行 `xattr -dr com.apple.quarantine <extracted-dir>`；Windows（`cpamp-native-v2_<tag>_windows_<arch>.zip`）使用 `.\cpampctl.ps1`（无内置 Windows 服务、`windows/arm64` 仅跨编译 + PE/SHA-256 校验尚未实机验证）并先运行 `Unblock-File`。两者 `migrate-from-v1` 均仅迁移 1.x Manager 数据（拒绝 `--from-cpa-dir` 与 `--external-cpa-url`），且不支持在线更新。详见 [原生包部署](https://cpamp-docs.seakee.dev/next/deployment/native.html)。
+- **macOS / Windows 原生包（仅 `v2.0.0-beta.6+`，勿运行上方 Linux 命令）**：macOS（`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`）使用 `./cpampctl`（或 `./cpampctl install` LaunchAgent）并在被拦截时先运行 `xattr -dr com.apple.quarantine <extracted-dir>`；Windows（`cpamp-native-v2_<tag>_windows_<arch>.zip`）使用 `.\cpampctl.ps1`（无内置 Windows 服务、`windows/arm64` 仅跨编译 + PE/SHA-256 校验尚未实机验证）并先运行 `Unblock-File`。两者 `migrate-from-v1` 均仅迁移 1.x Manager 数据（拒绝 `--from-cpa-dir` 与 `--external-cpa-url`），且不支持在线更新。详见 [原生包部署](https://cpamp-docs.seakee.dev/deployment/native.html)。
 
 ## 7. 人工交接协议（暂停时输出模板）
 
@@ -277,12 +277,12 @@ bash upgrade-cpamp-v2.sh \
 
 ## 10. 官方参考链接
 
-- [v2 Beta AI Agent 部署与升级手册](https://cpamp-docs.seakee.dev/next/deployment/agent-playbook.html)
-- [v2 Docker 安装](https://cpamp-docs.seakee.dev/next/deployment/docker.html)
-- [Docker 宿主目录存储](https://cpamp-docs.seakee.dev/next/deployment/host-bind-storage.html)
-- [原生包部署](https://cpamp-docs.seakee.dev/next/deployment/native.html)
-- [升级与回滚](https://cpamp-docs.seakee.dev/next/operations/update.html)
-- [备份与恢复](https://cpamp-docs.seakee.dev/next/operations/backup.html)
-- [反向代理配置](https://cpamp-docs.seakee.dev/next/deployment/reverse-proxy.html)
+- [v2 AI Agent 部署与升级手册](https://cpamp-docs.seakee.dev/deployment/agent-playbook.html)
+- [v2 Docker 安装](https://cpamp-docs.seakee.dev/deployment/docker.html)
+- [Docker 宿主目录存储](https://cpamp-docs.seakee.dev/deployment/host-bind-storage.html)
+- [原生包部署](https://cpamp-docs.seakee.dev/deployment/native.html)
+- [升级与回滚](https://cpamp-docs.seakee.dev/operations/update.html)
+- [备份与恢复](https://cpamp-docs.seakee.dev/operations/backup.html)
+- [反向代理配置](https://cpamp-docs.seakee.dev/deployment/reverse-proxy.html)
 - [GitHub Release v2.0.0-beta.1](https://github.com/cpamp-hq/cpamp/releases/tag/v2.0.0-beta.1)
-- [GitHub Releases（含后续双架构 Beta）](https://github.com/cpamp-hq/cpamp/releases)
+- [GitHub Releases](https://github.com/cpamp-hq/cpamp/releases)

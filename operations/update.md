@@ -1,12 +1,12 @@
 # 更新 CPAMP
 
-## v2 Beta：从 1.x 升级，不是原地换镜像
+## v2：从 1.x 升级，不是原地换镜像
 
 ::: warning 支持的来源、停止条件与验证范围
 - **支持已证明的 v1.14.x 来源**：预检同时核对 1.x 的物理 schema 与语义 profile（历史、定价、覆盖、身份等）后才放行。不是要求精确 `v1.14.10`，也不代表任意 1.x 都能直升；更早的 1.x 先在原部署内升级到受支持的 v1.14.x 并验证。来源补丁未知时保持未知，`--source-version` 只是如实声明，不会把不兼容格式变成兼容。
 - **CPA 只支持 v8 主版本**（`8.0.0` 起、含 8.x；拒绝 7.x 与 9+，也不承诺未来主版本）。当前 `v2`（`v2.0.0-beta.3+`）`full` 镜像内置官方固定 `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）；Managed 导入要求原 1.x 托管 CPA 已是 CPA v8（`>= v8.0.55`，低于 v8 必须先在 1.x 栈内升级并验证再停机）；External 要求外部 CPA 已是 CPA v8 并提供 v8 配置文档。
 - **结构上不支持或无法安全归类的来源、配置与加密路径在停机前拒绝**：例如使用外部 `CPA_MANAGER_CONFIG`、外部 data-key secret 或 `config.json` 挂载的旧 Manager，无法安全归类的数据路径，嵌套来源挂载，多个不同发布端口，或 `host`/`none` 网络；拒绝时不会停止旧服务。来源数据本身的 schema/profile 由停机后的离线预检判定，不兼容时不会写入目标，原数据不变，修正后按同一 `--state-dir` 恢复或显式回滚。
-- 本页的 Docker 升级流程面向 **v2 Beta 预发布通道**，升级前仍请先做好完整离线备份，且不要在未验证回滚方案的情况下直接操作关键生产实例。如需交给 AI Agent 执行升级，请配合 [AI Agent 部署与升级指南](../deployment/agent-playbook.md) 的安全护栏操作。
+- 升级前请先做好完整离线备份，且不要在未验证回滚方案的情况下直接操作关键生产实例。如需交给 AI Agent 执行升级，请配合 [AI Agent 部署与升级指南](../deployment/agent-playbook.md) 的安全护栏操作。
 :::
 
 默认 Docker 升级不再要求人工拼接一次性 CLI。运行与所选 v2 源码同版的 `bin/upgrade-cpamp-v2.sh`，由它完成来源发现、备份、copy-in、对账与独立目标创建，再在浏览器完成 CPA 与访问入口决策。旧的多命令 `run`/`cpa-import`/`verify`/属主修正循环只是 CLI 高级路径（见下方 CLI 引擎），不是常规 Docker 流程。镜像的 `full`/`slim` 能力见 [v2 Docker 安装](../deployment/docker.md)；Linux（`linux/amd64` 与 `linux/arm64`）原生包 1.x → v2 迁移请使用内置引导命令，见下方 [Linux Native 1.x → v2 引导迁移](#linux-native-1x-v2-guided-migration)。
@@ -274,6 +274,6 @@ sudo ./bin/cpamp cleanup-derived --db-path "$PWD/data/usage.sqlite"
 
 在 macOS 与 Windows Native 上同样先停止完整服务（`./cpampctl stop` 或 `.\cpampctl.ps1 stop`），再显式指定 `--db-path` 调用 `./bin/cpamp cleanup-derived --db-path ./data/usage.sqlite`（或 `.\bin\cpamp.exe cleanup-derived --db-path .\data\usage.sqlite`）。
 
-## 1.x（升级前）
+## 1.x 历史版本（升级前）
 
-早于受支持 family 的 1.x，或任何未经预检证明的 1.x 来源，都必须先按原 1.x 部署方式升级到受支持的 **v1.14.x** 并验证运行正常，再执行本页的 v2 升级；不要只修改 `--source-version` 来冒充。继续留在 1.x Stable 分支内的日常更新步骤，请参阅 1.x 稳定版文档：[更新 CPAMP（1.x Stable）](https://cpamp-docs.seakee.dev/operations/update.html)。
+早于受支持 family 的 1.x，或任何未经预检证明的 1.x 来源，都必须先按原 1.x 部署方式升级到受支持的 **v1.14.x** 并验证运行正常，再执行本页的 v2 升级；不要只修改 `--source-version` 来冒充。继续留在 1.x（`maint/1.14`）分支内的日常更新步骤，请参阅 1.x 历史版本文档：[更新 CPAMP（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/operations/update.html)。

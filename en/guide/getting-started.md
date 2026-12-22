@@ -26,7 +26,7 @@ Log in with the CPA Management Key. See [Install Lightweight Panel](../deploymen
 
 ## Path 2: Install Full Mode
 
-v2 Beta Full Mode runs as a unified stack (`cpamp-launcher` supervises Runtime Supervisor, Manager, Ingress, and optional managed CPA internally, exposing only port `18317` and a single `/data` volume). Most deployments should use [v2 Docker deployment](../deployment/docker.md) (supporting `linux/amd64` and `linux/arm64`); on hosts without Docker, use [Native Packages](../deployment/native.md), which cover Linux (`amd64`/`arm64`, with `linux/arm64` from `v2.0.0-beta.3+`) as well as macOS and Windows (`amd64`/`arm64`, from `v2.0.0-beta.6+`). Upgrading an existing 1.x deployment is an offline migration rather than an in-place image swap; see [Upgrade CPAMP](../operations/update.md).
+v2 Full Mode runs as a unified stack (`cpamp-launcher` supervises Runtime Supervisor, Manager, Ingress, and optional managed CPA internally, exposing only port `18317` and a single `/data` volume). Most deployments should use [v2 Docker deployment](../deployment/docker.md) (supporting `linux/amd64` and `linux/arm64`); on hosts without Docker, use [Native Packages](../deployment/native.md), which cover Linux (`amd64`/`arm64`, with `linux/arm64` from `v2.0.0-beta.3+`) as well as macOS and Windows (`amd64`/`arm64`, from `v2.0.0-beta.6+`). Upgrading an existing 1.x deployment is an offline migration rather than an in-place image swap; see [Upgrade CPAMP](../operations/update.md).
 
 Shortest Docker single-container setup (current `v2` / `v2.0.0-beta.3+` multi-arch images support `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.29` (historical `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`); the command below uses the published `v2.0.0-beta.1` Compose file, which was `linux/amd64`-only with bundled CPA `v8.0.55`—substitute the target release tag when deploying newer releases; for `slim` images or single-directory host bind storage, see [Script Deployment and Upgrade](../deployment/installer.md) and [Docker Deployment](../deployment/docker.md)):
 
@@ -92,6 +92,6 @@ If Full Mode opens but has no request data, see [Monitoring Has No Data](../trou
 - Upgrade and back up: [Upgrade CPAMP](../operations/update.md) and [Backup and Restore](../operations/backup.md)
 - Review full deployment options: [Docker Deployment](../deployment/docker.md) or [Native Packages](../deployment/native.md)
 
-## 1.x (before upgrading)
+## 1.x Legacy (before upgrading)
 
-`bin/install-cpamp.sh` installs or maintains **1.x Stable** only (with the panel at `http://<host>:18317/management.html`); it never installs v2 Beta and cannot migrate 1.x data to v2. If you are still operating 1.x Stable or preparing a 1.x instance before upgrading, see [One-Click Installer (1.x Stable)](https://cpamp-docs.seakee.dev/en/deployment/installer.html), [Quick Start (1.x Stable)](https://cpamp-docs.seakee.dev/en/guide/getting-started.html), and [Upgrade CPAMP](../operations/update.md).
+`bin/install-cpamp.sh` installs or maintains **1.x (`maint/1.14`)** only (with the panel at `http://<host>:18317/management.html`); it never installs v2 and cannot migrate 1.x data to v2. If you are still operating 1.x or preparing a 1.x instance before upgrading, see [One-Click Installer (1.x Legacy)](https://cpamp-docs.seakee.dev/v1/en/deployment/installer.html), [Quick Start (1.x Legacy)](https://cpamp-docs.seakee.dev/v1/en/guide/getting-started.html), and [Upgrade CPAMP](../operations/update.md).

@@ -156,6 +156,6 @@ sudo ./bin/cpamp restore-pre-migrate --latest \
 
 If the reverted upgrade had crossed a SQLite `schema_generation` boundary, switch the container image or native installation back to the matching earlier release before starting the service again; otherwise starting the newer binary will re-apply forward migrations. Like `manager-data-snapshot`, this command covers SQLite and `data.key` only and does not replace a full offline volume backup.
 
-## 1.X (before upgrading)
+## 1.x Legacy (before upgrading)
 
-Before running an offline upgrade from `v1.14.10` to v2, stop the 1.x service and back up the full 1.x data volume/directory (`usage.sqlite`, WAL/SHM, `data.key`, `usage-archives/` when present, configuration, and `secrets/`). For ongoing 1.x Stable backup, restore, and offline `store-cpa-connection` procedures, see the 1.x Stable documentation at [Backup and Restore (1.x Stable)](https://cpamp-docs.seakee.dev/en/operations/backup.html).
+Before running an offline upgrade from `v1.14.10` to v2, stop the 1.x service and back up the full 1.x data volume/directory (`usage.sqlite`, WAL/SHM, `data.key`, `usage-archives/` when present, configuration, and `secrets/`). For ongoing 1.x (`maint/1.14`) backup, restore, and offline `store-cpa-connection` procedures, see the archived 1.x docs at [Backup and Restore (1.x Legacy)](https://cpamp-docs.seakee.dev/v1/en/operations/backup.html).

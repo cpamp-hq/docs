@@ -1,13 +1,13 @@
 ---
-title: AI Agent Deployment & Upgrade Playbook (v2 Beta)
-description: Operational playbook and hard-stop guardrails for delegating CPAMP v2 Beta fresh deployment or controlled 1.x-to-v2 upgrades to AI agents such as Claude Code, Codex, OpenClaw, or Cursor.
+title: AI Agent Deployment & Upgrade Playbook (v2)
+description: Operational playbook and hard-stop guardrails for delegating CPAMP v2 fresh deployment or controlled 1.x-to-v2 upgrades to AI agents such as Claude Code, Codex, OpenClaw, or Cursor.
 ---
 
-# AI Agent Deployment & Upgrade Playbook (v2 Beta)
+# AI Agent Deployment & Upgrade Playbook (v2)
 
-This page is for operators delegating **CPAMP v2 Beta** fresh deployment or controlled 1.x-to-v2 upgrades to an AI coding or operations agent (such as Claude Code, Codex, OpenClaw, or Cursor). Docker images and Linux `systemd` native packages support `linux/amd64` and `linux/arm64` from `v2.0.0-beta.3+` with bundled CPA `v8.1.29` (historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55`, and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`); from `v2.0.0-beta.6+`, native archives also ship for `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64` (likewise bundling CPA `v8.1.29`). Automated commands in this playbook remain scoped to **Linux (Docker and Linux `systemd` Native)**; on `v2.0.0-beta.6+` macOS or Windows native hosts, the agent should stop running Linux commands and direct the operator to the matching sections in [Native Packages](./native.md). This page defines what the agent may run automatically, which approval gates must stop execution, and which browser steps remain strictly human-only.
+This page is for operators delegating **CPAMP v2** fresh deployment or controlled 1.x-to-v2 upgrades to an AI coding or operations agent (such as Claude Code, Codex, OpenClaw, or Cursor). Docker images and Linux `systemd` native packages support `linux/amd64` and `linux/arm64` from `v2.0.0-beta.3+` with bundled CPA `v8.1.29` (historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55`, and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`); from `v2.0.0-beta.6+`, native archives also ship for `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64` (likewise bundling CPA `v8.1.29`). Automated commands in this playbook remain scoped to **Linux (Docker and Linux `systemd` Native)**; on `v2.0.0-beta.6+` macOS or Windows native hosts, the agent should stop running Linux commands and direct the operator to the matching sections in [Native Packages](./native.md). This page defines what the agent may run automatically, which approval gates must stop execution, and which browser steps remain strictly human-only.
 
-Standalone pure-Markdown runbooks built for direct agent fetching (no web chrome, absolute links only): [中文纯 Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md) | [English pure Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md).
+Standalone pure-Markdown runbooks built for direct agent fetching (no web chrome, absolute links only): [中文纯 Markdown](https://cpamp-docs.seakee.dev/agent-deploy-v2.md) | [English pure Markdown](https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md).
 
 ::: tip Recommended workflow
 Give your agent one of the copy-paste prompts below together with the pure-Markdown runbook URL. Require read-only discovery first and explicit confirmation before any write, download, or stop action—never let an agent guess image tags, skip offline backups, or attempt to automate browser wizard completion.
@@ -15,29 +15,29 @@ Give your agent one of the copy-paste prompts below together with the pure-Markd
 
 ## Ready-to-Use Prompts for Your Agent
 
-### Scenario 1: Fresh CPAMP v2 Beta Deployment
+### Scenario 1: Fresh CPAMP v2 Deployment
 
 ```text
-First read the CPAMP v2 Beta Agent Runbook:
-- 中文: https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md
-- English: https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md
+First read the CPAMP v2 Agent Runbook:
+- 中文: https://cpamp-docs.seakee.dev/agent-deploy-v2.md
+- English: https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md
 
-Task: Perform a fresh deployment of CPAMP v2 Beta on this host (target version: <v2-tag, e.g. v2.0.0-beta.3 or published v2.0.0-beta.1>).
+Task: Perform a fresh deployment of CPAMP v2 on this host (target version: <v2-tag, e.g. v2.0.0>).
 Execution rules:
 1. Run only Phase 0 read-only discovery first (host OS/architecture, Docker/Compose, port :18317 usage, existing containers, and filesystem type), then report findings and recommend a deployment option (note: v2.0.0-beta.1 / beta.2 support linux/amd64 only; linux/arm64 requires v2.0.0-beta.3+; macOS / Windows native packages ship from v2.0.0-beta.6+ only and do not use the automated Linux Docker / systemd commands in this playbook).
 2. Do not download, modify, or start any service until I explicitly confirm the deployment option (Embedded named volume / Host bind / Native) and CPAMP_PUBLIC_ORIGIN.
-3. Never run the 1.x install-cpamp.sh script, never use :latest or v-prefixed OCI image tags, and never pass CPAMP_IMAGE to docker-compose.v2-embedded.yml.
+3. Never run the 1.x install-cpamp.sh script, avoid unpinned floating tags such as :latest or v-prefixed OCI image tags in production, and never pass CPAMP_IMAGE to docker-compose.v2-embedded.yml.
 4. After starting the service, run cpamp initialize and hand me the full /.well-known/cpamp-bootstrap/ui URL including #handoff= so I can finish setup in the browser; then assist with read-only verification.
 ```
 
-### Scenario 2: Controlled 1.x Docker to v2 Beta Upgrade
+### Scenario 2: Controlled 1.x Docker to v2 Upgrade
 
 ```text
-First read the CPAMP v2 Beta Agent Runbook:
-- 中文: https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md
-- English: https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md
+First read the CPAMP v2 Agent Runbook:
+- 中文: https://cpamp-docs.seakee.dev/agent-deploy-v2.md
+- English: https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md
 
-Task: Perform a controlled upgrade of this host's 1.x Docker deployment to CPAMP v2 Beta (target version: <v2-tag>).
+Task: Perform a controlled upgrade of this host's 1.x Docker deployment to CPAMP v2 (target version: <v2-tag>).
 Execution rules:
 1. Run only Phase 0 read-only discovery first to verify whether 1.x is on a supported v1.14.x release (v1.14.10 recommended), whether CPA is v8 (>= v8.0.55), and how data volumes and networks are configured.
 2. Do not stop the 1.x service until I explicitly confirm an offline full backup (data.key, usage.sqlite plus -wal/-shm, and usage-archives/) is complete and verify CPAMP_PUBLIC_ORIGIN.
@@ -57,8 +57,8 @@ Every step involving service downtime, data migration, browser credential handof
 | Platform & version gate | Running this playbook's Linux Docker / `systemd` commands on macOS / Windows hosts; attempting `v2.0.0-beta.1`–`beta.5` native on macOS / Windows; or running `linux/amd64`-only `v2.0.0-beta.1` / `beta.2` on `arm64`/`aarch64` Linux | Automated workflows in this playbook target **Linux** (`x86_64` = `linux/amd64`; `aarch64`/`arm64` = `linux/arm64`, requiring `v2.0.0-beta.3+`). On macOS (`darwin/amd64`, `darwin/arm64`) or Windows (`windows/amd64`, `windows/arm64`): stop if targeting `v2.0.0-beta.1`–`beta.5` (no native packages exist); for `v2.0.0-beta.6+` native packages, stop Linux playbook automation and follow the macOS / Windows sections in [Native Packages](./native.md) |
 | Mandatory offline backup before stopping 1.x | Stopping or upgrading a 1.x instance before backup confirmation | Require human confirmation that `data.key`, the entire data directory (`usage.sqlite`, `-wal`, `-shm`), and `usage-archives/` are backed up offline |
 | Never pass `--confirm` on first run | Passing `--confirm` to `upgrade-cpamp-v2.sh` or `cpampctl migrate-from-v1` before human plan review | Omit `--confirm` on the first run so the script prints the full stop and migration plan for human review |
-| Never run 1.x `install-cpamp.sh` for v2 | Executing `bin/install-cpamp.sh` to install or upgrade v2 Beta | `bin/install-cpamp.sh` targets 1.x Stable only; always use a controlled v2 workflow (the Linux workflows below or the non-Linux native guide) |
-| OCI image tag discipline | Using `:latest`, mutable aliases, or leading-`v` tags (such as `:v2.0.0-beta.1`) | OCI image tags have no leading `v`: use `seakee/cpamp:2.0.0-beta.1-full` or `seakee/cpamp:2.0.0-beta.1` (Beta does not publish `:latest`) |
+| Never run 1.x `install-cpamp.sh` for v2 | Executing `bin/install-cpamp.sh` to install or upgrade v2 | `bin/install-cpamp.sh` targets 1.x (`maint/1.14`) only; always use a controlled v2 workflow (the Linux workflows below or the non-Linux native guide) |
+| OCI image tag discipline | Using unpinned floating aliases such as `:latest` or leading-`v` tags (such as `:v2.0.0`) | OCI image tags have no leading `v`; pin an exact version or `@sha256` digest for production and upgrade scripts (such as `seakee/cpamp:2.0.0-full` or `seakee/cpamp:2.0.0`) |
 | Embedded Compose ignores `CPAMP_IMAGE` | Passing `CPAMP_IMAGE` to `docker-compose.v2-embedded.yml` expecting `slim` | `docker-compose.v2-embedded.yml` pins the `full` image directly; for `slim`, use `docker run`, edit `image:` in `docker-compose.yml`, or use Option B |
 | Human-only browser handoff | Automating the browser wizard, acknowledging history gaps on the user's behalf, or fabricating completion | Pause after `cpamp initialize` or upgrade Step 1 and hand the `/.well-known/cpamp-bootstrap/ui` URL to the human operator |
 | Never edit SQLite, permissions, or diverged credentials directly | Editing `usage.sqlite`, deleting lock files, stripping `01771` (`0:10002`) on `/data`, running `chown` on 1.x data, blindly overwriting diverged credentials on `upgrade_cpa_import_verify_failed`, or mounting a 1.x volume at `/data` | Let official scripts and v2 processes handle writes and target ownership (`root` mutating upgrade CLI subcommands restore `10002:10002` on exit); distinguish genuine contention (`upgrade_store_locked`) from `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed`; recover failed Beta.1/Beta.2 upgrades via explicit rollback, and keep source data untouched on mis-mounted 1.x volumes |
@@ -94,7 +94,7 @@ After presenting the discovery report, the agent must confirm the following item
 
 ## Execution Workflows
 
-All v2 Beta OCI image tags have **no leading `v`** and Beta does **not** publish `:latest`. Current `v2` (`v2.0.0-beta.3+`) publishes dual-arch OCI Image Index images for **`linux/amd64` and `linux/arm64`**: primary images are `seakee/cpamp:<semver>-full` (bundled official CPA `v8.1.29`) and `seakee/cpamp:<semver>` (`slim`, for external CPA `>= v8.0.55` or wizard-fetched CPA `v8.1.29`), mirrored at `ghcr.io/cpamp-hq/cpamp:<semver>-full` / `<semver>`. Historical published `v2.0.0-beta.1` / `beta.2` releases are `linux/amd64`-only with bundled CPA `v8.0.55` (such as `seakee/cpamp:2.0.0-beta.1-full` and `seakee/cpamp:2.0.0-beta.1`, with transitional aliases at `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1`), and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled CPA `v8.1.12`. Native packages expand in `v2.0.0-beta.6+` to 6 platforms (`linux`, `darwin`, `windows` × `amd64`/`arm64`, all bundling CPA `v8.1.29`).
+All v2 OCI image tags have **no leading `v`** (primary tags are `:latest` / `:slim` / `:full` / `:2` / `:2.0`, though production and upgrade scripts should pin an exact version and digest). Current `v2` (`v2.0.0-beta.3+`) publishes dual-arch OCI Image Index images for **`linux/amd64` and `linux/arm64`**: primary images are `seakee/cpamp:<semver>-full` (bundled official CPA `v8.1.29`) and `seakee/cpamp:<semver>` (`slim`, for external CPA `>= v8.0.55` or wizard-fetched CPA `v8.1.29`), mirrored at `ghcr.io/cpamp-hq/cpamp:<semver>-full` / `<semver>`. Historical published `v2.0.0-beta.1` / `beta.2` releases are `linux/amd64`-only with bundled CPA `v8.0.55` (such as `seakee/cpamp:2.0.0-beta.1-full` and `seakee/cpamp:2.0.0-beta.1`, with transitional aliases at `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1`), and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled CPA `v8.1.12`. Native packages expand in `v2.0.0-beta.6+` to 6 platforms (`linux`, `darwin`, `windows` × `amd64`/`arm64`, all bundling CPA `v8.1.29`).
 
 | Option | Best For | Image or Package | Storage |
 | --- | --- | --- | --- |

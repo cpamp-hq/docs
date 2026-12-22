@@ -3,11 +3,11 @@
 First confirm that you opened CPAMP Full Mode:
 
 ```text
-v2 Beta:      https://<cpamp-host>/<control-prefix>   (committed at setup/upgrade; existing /console kept)
-1.x Stable:   http://<cpamp-host>:18317/management.html
+v2:           https://<cpamp-host>/<control-prefix>   (committed at setup/upgrade; existing /console kept)
+1.x Legacy:   http://<cpamp-host>:18317/management.html
 ```
 
-The v2 Beta entry is the control prefix committed at setup or upgrade (new installations no longer default to a fixed `/console`; existing `/console` deployments keep `/console`; the frontend API lives under the same prefix). v2 Beta does not serve `/management.html`; it returns 404 and is not the v2 entry.
+The v2 entry is the control prefix committed at setup or upgrade (new installations no longer default to a fixed `/console`; existing `/console` deployments keep `/console`; the frontend API lives under the same prefix). v2 does not serve `/management.html`; it returns 404 and is not the v2 entry.
 
 The Lightweight Panel on CPA `:8317/management.html` does not store request history, so Monitoring is unavailable there by design.
 

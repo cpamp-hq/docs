@@ -26,7 +26,7 @@ http://<cpa-host>:8317/management.html
 
 ## 路线二：安装完整模式
 
-v2 Beta 完整模式使用单一集成栈（`cpamp-launcher` 在内部统一监管 Runtime Supervisor、Manager、Ingress 与可选托管 CPA，对外只暴露 `18317` 端口与单一 `/data` 数据卷）。大多数环境建议使用 [v2 单镜像 Docker 部署](../deployment/docker.md)（支持 `linux/amd64` 与 `linux/arm64`）；不使用 Docker 时可使用 [原生包部署](../deployment/native.md)，覆盖 Linux（`amd64`/`arm64`，`linux/arm64` 自 `v2.0.0-beta.3+` 起支持）以及 macOS 与 Windows（`amd64`/`arm64`，自 `v2.0.0-beta.6+` 起支持）。从既有 1.x 升级不属于原地覆盖，请按[更新与升级](../operations/update.md)执行离线迁移。
+v2 完整模式使用单一集成栈（`cpamp-launcher` 在内部统一监管 Runtime Supervisor、Manager、Ingress 与可选托管 CPA，对外只暴露 `18317` 端口与单一 `/data` 数据卷）。大多数环境建议使用 [v2 单镜像 Docker 部署](../deployment/docker.md)（支持 `linux/amd64` 与 `linux/arm64`）；不使用 Docker 时可使用 [原生包部署](../deployment/native.md)，覆盖 Linux（`amd64`/`arm64`，`linux/arm64` 自 `v2.0.0-beta.3+` 起支持）以及 macOS 与 Windows（`amd64`/`arm64`，自 `v2.0.0-beta.6+` 起支持）。从既有 1.x 升级不属于原地覆盖，请按[更新与升级](../operations/update.md)执行离线迁移。
 
 Docker 单容器最短安装流程（当前 `v2` / `v2.0.0-beta.3+` 多架构镜像支持 `linux/amd64` 与 `linux/arm64` 并内置固定 CPA `v8.1.29`（历史 `v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）；下方命令以已发布的 `v2.0.0-beta.1` Compose 文件为例，该历史版本仅支持 `linux/amd64` 且内置 CPA `v8.0.55`，部署新版时请改用对应版本的 `docker-compose.v2-embedded.yml`；如需 `slim` 镜像或宿主机单目录存储，见[脚本手动部署与升级](../deployment/installer.md)与[Docker 部署](../deployment/docker.md)）：
 
@@ -92,6 +92,6 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 - 更新和备份：[更新 CPAMP](../operations/update.md)和[备份与恢复](../operations/backup.md)
 - 查看完整部署参数：[Docker 部署](../deployment/docker.md)或[原生包部署](../deployment/native.md)
 
-## 1.x（升级前）
+## 1.x 历史版本（升级前）
 
-`bin/install-cpamp.sh` 始终只安装或维护 **1.x Stable**（面板入口为 `http://<host>:18317/management.html`），不会安装 v2 Beta，也不能把 1.x 数据迁移到 v2。如果你仍在维护 1.x Stable 或准备先整理 1.x 基线再升级，请参阅 [一键安装器（1.x Stable）](https://cpamp-docs.seakee.dev/deployment/installer.html)、[快速开始（1.x Stable）](https://cpamp-docs.seakee.dev/guide/getting-started.html) 与 [v2 升级指南](../operations/update.md)。
+`bin/install-cpamp.sh` 始终只安装或维护 **1.x（`maint/1.14`）**（面板入口为 `http://<host>:18317/management.html`），不会安装 v2，也不能把 1.x 数据迁移到 v2。如果你仍在维护 1.x 部署或准备先整理 1.x 基线再升级，请参阅 [一键安装器（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/deployment/installer.html)、[快速开始（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/guide/getting-started.html) 与 [v2 升级指南](../operations/update.md)。

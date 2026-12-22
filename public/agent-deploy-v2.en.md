@@ -1,12 +1,12 @@
-# CPAMP v2 Beta AI Agent Runbook
+# CPAMP v2 AI Agent Runbook
 
-You are an operations agent deploying **CPAMP v2 Beta** (Docker and Linux `systemd` native packages support `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.29` from `v2.0.0-beta.3+`, while historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55` and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`; from `v2.0.0-beta.6+`, native archives also ship for `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`) or running a controlled 1.x Docker or Linux Native upgrade on the target host. Automated workflows in this runbook apply to **Linux (Docker and Linux `systemd` Native)**; on `v2.0.0-beta.6+` macOS or Windows native hosts, stop running Linux commands and direct the operator to [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html). Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
+You are an operations agent deploying **CPAMP v2** (Docker and Linux `systemd` native packages support `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.29` from `v2.0.0-beta.3+`, while historical `v2.0.0-beta.1` / `beta.2` supported `linux/amd64` only with bundled CPA `v8.0.55` and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`; from `v2.0.0-beta.6+`, native archives also ship for `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`) or running a controlled 1.x Docker or Linux Native upgrade on the target host. Automated workflows in this runbook apply to **Linux (Docker and Linux `systemd` Native)**; on `v2.0.0-beta.6+` macOS or Windows native hosts, stop running Linux commands and direct the operator to [Native Packages](https://cpamp-docs.seakee.dev/en/deployment/native.html). Follow the approval gates, prohibitions, and commands below verbatim. Never invent flags, guess image tags, skip read-only discovery, or bypass human checkpoints.
 
-- Canonical English URL: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`
-- Chinese version: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`
-- Full documentation page: [AI Agent Deployment & Upgrade Playbook](https://cpamp-docs.seakee.dev/next/en/deployment/agent-playbook.html)
+- Canonical English URL: `https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md`
+- Chinese version: `https://cpamp-docs.seakee.dev/agent-deploy-v2.md`
+- Full documentation page: [AI Agent Deployment & Upgrade Playbook](https://cpamp-docs.seakee.dev/en/deployment/agent-playbook.html)
 
-## 1. Verified v2 Beta Release Facts
+## 1. Verified v2 Release Facts
 
 - **Supported platforms**:
   - **Docker & Linux Native**: **`linux/amd64`** (`x86_64`) and **`linux/arm64`** (`aarch64` / `arm64`, supported from `v2.0.0-beta.3+`; historical published `v2.0.0-beta.1` and `v2.0.0-beta.2` shipped `linux/amd64` only). Docker Host Bind storage and `systemd` (`cpamp.service`) apply to Linux only.
@@ -28,7 +28,7 @@ You are an operations agent deploying **CPAMP v2 Beta** (Docker and Linux `syste
 Stop execution and wait for explicit human confirmation at every gate below:
 
 1. **Gate G0 (before any mutation)**: Never download files, write configs, pull images, or start/stop containers before running Phase 0 read-only discovery and reporting results.
-2. **Gate G1 (platform & version gate)**: If the host OS is macOS (`Darwin`) or Windows: stop immediately if targeting `v2.0.0-beta.1`–`beta.5` (no macOS / Windows native packages exist); if targeting `v2.0.0-beta.6+`, stop Linux automation instead of running Linux Docker / `systemd` commands below, tell the user to use the matching native archive (`darwin_*.tar.gz` / `windows_*.zip`), and point them to [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html). On Linux, if `uname -m` is not one of `x86_64`, `aarch64`, or `arm64`, stop immediately; if `uname -m` is `aarch64` / `arm64` and the requested target tag is `linux/amd64`-only `v2.0.0-beta.1` / `beta.2`, stop and require `v2.0.0-beta.3+`.
+2. **Gate G1 (platform & version gate)**: If the host OS is macOS (`Darwin`) or Windows: stop immediately if targeting `v2.0.0-beta.1`–`beta.5` (no macOS / Windows native packages exist); if targeting `v2.0.0-beta.6+`, stop Linux automation instead of running Linux Docker / `systemd` commands below, tell the user to use the matching native archive (`darwin_*.tar.gz` / `windows_*.zip`), and point them to [Native Packages](https://cpamp-docs.seakee.dev/en/deployment/native.html). On Linux, if `uname -m` is not one of `x86_64`, `aarch64`, or `arm64`, stop immediately; if `uname -m` is `aarch64` / `arm64` and the requested target tag is `linux/amd64`-only `v2.0.0-beta.1` / `beta.2`, stop and require `v2.0.0-beta.3+`.
 3. **Gate G2 (workflow and origin approval)**: Obtain explicit human confirmation of:
    - Execution workflow (Option A / B / C / D) and image variant (`full` or `slim`);
    - `CPAMP_PUBLIC_ORIGIN` (real `https://` origin behind a TLS reverse proxy for production/remote access; plain `http://` only on trusted local or isolated test networks);
@@ -40,7 +40,7 @@ Stop execution and wait for explicit human confirmation at every gate below:
 ## 3. Forbidden Actions
 
 - NEVER run `bin/install-cpamp.sh` (it is 1.x Stable only and must never be used for v2).
-- NEVER use `:latest`, `:beta`, `:beta-full`, `:full`, `:slim`, or a leading-`v` OCI tag (such as `seakee/cpamp:v2.0.0-beta.1`).
+- NEVER use unpinned floating tags such as `:latest`, `:full`, `:slim`, `:beta`, `:beta-full`, or a leading-`v` OCI tag (such as `seakee/cpamp:v2.0.0`) in production or upgrade scripts.
 - NEVER pass `CPAMP_IMAGE` to `docker-compose.v2-embedded.yml` (it pins the `full` image directly and does not interpolate `CPAMP_IMAGE`).
 - NEVER pass `--confirm` on the first run of `upgrade-cpamp-v2.sh` or `cpampctl migrate-from-v1`, and NEVER run `cpampctl start/stop/restart` to bypass `systemd` on Linux Native.
 - NEVER mount a 1.x data volume directly into v2 `/data`, run `chown` on 1.x data, delete lock files, strip `01771` (`0:10002`) permissions on `/data`, edit SQLite directly, or blindly overwrite diverged destination credentials on `upgrade_cpa_import_verify_failed` / `upgrade_cpa_import_credential_conflict` (stop Manager only on genuine contention such as `upgrade_store_locked` / `upgrade_source_busy`; report permission/symlink diagnostics `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed` directly).
@@ -194,7 +194,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.c
 sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com --confirm
 ```
 
-- **macOS / Windows Native (`v2.0.0-beta.6+` only; do NOT run Linux commands above)**: macOS (`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`) uses `./cpampctl` (or `./cpampctl install` LaunchAgent) with `xattr -dr com.apple.quarantine <extracted-dir>` if blocked; Windows (`cpamp-native-v2_<tag>_windows_<arch>.zip`) uses `.\cpampctl.ps1` (no built-in Windows service; `windows/arm64` cross-compiled + PE/SHA-256 verified without native ARM64 hardware verification yet) with `Unblock-File` if blocked. Both restrict `migrate-from-v1` to 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` rejected) and disable online slot/CPA updates. See [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html).
+- **macOS / Windows Native (`v2.0.0-beta.6+` only; do NOT run Linux commands above)**: macOS (`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`) uses `./cpampctl` (or `./cpampctl install` LaunchAgent) with `xattr -dr com.apple.quarantine <extracted-dir>` if blocked; Windows (`cpamp-native-v2_<tag>_windows_<arch>.zip`) uses `.\cpampctl.ps1` (no built-in Windows service; `windows/arm64` cross-compiled + PE/SHA-256 verified without native ARM64 hardware verification yet) with `Unblock-File` if blocked. Both restrict `migrate-from-v1` to 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` rejected) and disable online slot/CPA updates. See [Native Packages](https://cpamp-docs.seakee.dev/en/deployment/native.html).
 
 ## 7. Human Handoff Protocol (Required Output Templates)
 
@@ -277,12 +277,12 @@ bash upgrade-cpamp-v2.sh \
 
 ## 10. Official Reference Links
 
-- [AI Agent Deployment & Upgrade Playbook (v2 Beta)](https://cpamp-docs.seakee.dev/next/en/deployment/agent-playbook.html)
-- [v2 Docker Installation](https://cpamp-docs.seakee.dev/next/en/deployment/docker.html)
-- [Host Bind Storage for Docker](https://cpamp-docs.seakee.dev/next/en/deployment/host-bind-storage.html)
-- [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html)
-- [Upgrade and Rollback](https://cpamp-docs.seakee.dev/next/en/operations/update.html)
-- [Backup and Restore](https://cpamp-docs.seakee.dev/next/en/operations/backup.html)
-- [Reverse Proxy](https://cpamp-docs.seakee.dev/next/en/deployment/reverse-proxy.html)
+- [AI Agent Deployment & Upgrade Playbook (v2)](https://cpamp-docs.seakee.dev/en/deployment/agent-playbook.html)
+- [v2 Docker Installation](https://cpamp-docs.seakee.dev/en/deployment/docker.html)
+- [Host Bind Storage for Docker](https://cpamp-docs.seakee.dev/en/deployment/host-bind-storage.html)
+- [Native Packages](https://cpamp-docs.seakee.dev/en/deployment/native.html)
+- [Upgrade and Rollback](https://cpamp-docs.seakee.dev/en/operations/update.html)
+- [Backup and Restore](https://cpamp-docs.seakee.dev/en/operations/backup.html)
+- [Reverse Proxy](https://cpamp-docs.seakee.dev/en/deployment/reverse-proxy.html)
 - [GitHub Release v2.0.0-beta.1](https://github.com/cpamp-hq/cpamp/releases/tag/v2.0.0-beta.1)
-- [GitHub Releases (including newer dual-arch Beta releases)](https://github.com/cpamp-hq/cpamp/releases)
+- [GitHub Releases](https://github.com/cpamp-hq/cpamp/releases)

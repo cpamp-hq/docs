@@ -4,12 +4,12 @@ CPAMP provides full monitoring and analytics through Manager Server. It does not
 
 The CPAMP analytics browser entry depends on the version:
 
-- **v2 Beta**: the **Control Base Path** committed at installation or upgrade, such as `https://<host>/<your-control-prefix>` (new installations pre-fill a 16-character CSPRNG prefix instead of a fixed `/console` default; existing `/console` deployments keep `/console`). v2 does not serve `/management.html`, which returns 404.
-- **1.x Stable**: the Manager Server-hosted panel, for example `http://<host>:18317/management.html`.
+- **v2**: the **Control Base Path** committed at installation or upgrade, such as `https://<host>/<your-control-prefix>` (new installations pre-fill a 16-character CSPRNG prefix instead of a fixed `/console` default; existing `/console` deployments keep `/console`). v2 does not serve `/management.html`, which returns 404.
+- **1.x Legacy**: the Manager Server-hosted panel, for example `http://<host>:18317/management.html`.
 
 ```text
-v2 Beta:      https://<host>/<control-prefix>   (committed at setup/upgrade; existing /console kept)
-1.x Stable:   http://<host>:18317/management.html
+v2:           https://<host>/<control-prefix>   (committed at setup/upgrade; existing /console kept)
+1.x Legacy:   http://<host>:18317/management.html
 ```
 
 ## Choosing and installing
@@ -23,13 +23,13 @@ v2 Beta:      https://<host>/<control-prefix>   (committed at setup/upgrade; exi
 | Replace the official UI with a clearer interface and no additional service      | [CPAMP Lightweight Panel](../deployment/cpa-panel.md) |
 | No Docker, but all features are required                                        | CPAMP Full Mode (native package)                      |
 
-The CPAMP Lightweight Panel is an enhanced alternative to the official Management Center and is hosted directly by CPA. It does not configure Manager Server or read Manager Server SQLite data. Use Docker or native packages to run Manager Server and open its browser entry: the control prefix committed at setup or upgrade for v2 Beta (existing `/console` deployments keep `/console`), or `:18317/management.html` for 1.x Stable.
+The CPAMP Lightweight Panel is an enhanced alternative to the official Management Center and is hosted directly by CPA. It does not configure Manager Server or read Manager Server SQLite data. Use Docker or native packages to run Manager Server and open its browser entry: the control prefix committed at setup or upgrade for v2 (existing `/console` deployments keep `/console`), or `:18317/management.html` for 1.x Legacy.
 
 ### Which address should I open?
 
 The CPAMP Full Mode entry depends on the version.
 
-v2 Beta (the control prefix committed at installation or upgrade under the public origin; new installations pre-fill a 16-character CSPRNG prefix, while existing `/console` installs keep `/console`):
+v2 (the control prefix committed at installation or upgrade under the public origin; new installations pre-fill a 16-character CSPRNG prefix, while existing `/console` installs keep `/console`):
 
 ```text
 https://<host>/<control-prefix>   (your committed random/custom prefix, or existing /console)
@@ -159,7 +159,7 @@ After setup, Manager Server endpoints require:
 Authorization: Bearer <CPAMP_ADMIN_KEY>
 ```
 
-1.x Stable examples (in v2 Beta, management APIs live under your committed `<control-prefix>/api/v2/*`):
+1.x Legacy examples (in v2, management APIs live under your committed `<control-prefix>/api/v2/*`):
 
 ```bash
 curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
@@ -173,7 +173,7 @@ curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
 
 The CPA Management Key is not accepted for CPAMP Manager Server-only APIs.
 
-### Web console requests fail behind Cloudflare Access or an authenticating reverse proxy (v2 Beta)
+### Web console requests fail behind Cloudflare Access or an authenticating reverse proxy (v2)
 
 When v2 sits behind Cloudflare Access or a similar same-origin authenticating reverse proxy, Full Web fetch requests default (`false`) to `credentials: 'omit'` and may fail with `redirect: 'error'` because edge session cookies are omitted. Set `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` (or `"edgeAuthSameOriginCookies": true` in `config.json`), restart CPAMP, and **reload the browser page** so the frontend picks up the server-injected `<meta>` tag. Even when enabled, only exact same-origin requests attach edge cookies, explicit CPAMP Admin Key Bearer authentication stays mandatory, and both Manager and Ingress strip `Cookie` before forwarding upstream to CPA. See [Authenticating reverse proxies and same-origin cookies](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies).
 
@@ -183,7 +183,7 @@ When v2 sits behind Cloudflare Access or a similar same-origin authenticating re
 
 Changing the CPA panel repository only changes the frontend served by CPA.
 
-Request monitoring and historical analytics require Manager Server. The Docker example below is 1.x Stable, with its entry at `:18317/management.html`; for v2 Beta see [v2 Docker Installation](../deployment/docker.md), where the entry is the control prefix committed at installation or upgrade (existing `/console` installs keep `/console`):
+Request monitoring and historical analytics require Manager Server. The Docker example below is 1.x Legacy, with its entry at `:18317/management.html`; for v2 see [v2 Docker Installation](../deployment/docker.md), where the entry is the control prefix committed at installation or upgrade (existing `/console` installs keep `/console`):
 
 ```bash
 docker run -d \
@@ -244,7 +244,7 @@ curl -X PUT \
   http://<cpa-address>:8317/v0/management/usage-statistics-enabled
 ```
 
-Check 1.x Stable Manager Server status (in v2 Beta, check the console System Status view or `<control-prefix>/api/v2/*`):
+Check 1.x Legacy Manager Server status (in v2, check the console System Status view or `<control-prefix>/api/v2/*`):
 
 ```bash
 curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
@@ -276,7 +276,7 @@ RESP mode must directly reach the CPA API port. It cannot pass through a normal 
 USAGE_COLLECTOR_MODE=auto
 ```
 
-On 1.x Stable, use CPA `v6.10.8+` for the HTTP usage queue or the 1.x historical recommendation `v7.1.39+`; v2 Beta supports CPA v8 only (current `v2` Embedded pins `v8.1.29`, historical `v2.0.0-beta.1` / `beta.2` pinned `v8.0.55` and `v2.0.0-beta.3`–`v2.0.0-beta.7` pinned `v8.1.12`; External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification, rejecting `< 8` and `9+` without promising future major versions).
+On 1.x Legacy, use CPA `v6.10.8+` for the HTTP usage queue or the 1.x historical recommendation `v7.1.39+`; v2 supports CPA v8 only (current `v2` Embedded pins `v8.1.29`, historical `v2.0.0-beta.1` / `beta.2` pinned `v8.0.55` and `v2.0.0-beta.3`–`v2.0.0-beta.7` pinned `v8.1.12`; External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification, rejecting `< 8` and `9+` without promising future major versions).
 
 If you must use RESP, set CPA URL to a direct address:
 
@@ -290,7 +290,7 @@ Do not use a public HTTPS reverse proxy domain.
 
 No. RESP Pub/Sub and RESP pop must connect directly to the CPA API port. HTTP queue can go through an HTTP proxy.
 
-For same-domain deployment, read [Reverse Proxy](../deployment/reverse-proxy.md). The 1.x Stable path split below does not apply to v2 Beta (v2 Beta Ingress on `18317` serves `<control-prefix>` and Managed `<inference-prefix>`, requiring full prefixed pass-through with no stripping, while External model traffic still goes directly to the External CPA's real URL):
+For same-domain deployment, read [Reverse Proxy](../deployment/reverse-proxy.md). The 1.x Legacy path split below does not apply to v2 (v2 Ingress on `18317` serves `<control-prefix>` and Managed `<inference-prefix>`, requiring full prefixed pass-through with no stripping, while External model traffic still goes directly to the External CPA's real URL):
 
 ```text
 /management.html        -> CPAMP
@@ -332,7 +332,7 @@ http://<cpamp-host>:18317/management.html
 
 Finish setup first. `412` is not this path's status code.
 
-v2 Beta: while installation is incomplete or an older Managed v2 installation awaits its one-time inference prefix completion, public ingress stays fail-closed with `503 gateway pending configuration`. Once configured, unprefixed `/v1/models` returns `404` on Managed v2 (no root fallback); clients must call `<inference-prefix>/v1/models` (which returns `503` while admission is pending, and strips `<inference-prefix>` once to forward to CPA once admitted). In External mode, clients call the External CPA's real URL directly. `:18317/management.html` returns 404 in v2.
+v2: while installation is incomplete or an older Managed v2 installation awaits its one-time inference prefix completion, public ingress stays fail-closed with `503 gateway pending configuration`. Once configured, unprefixed `/v1/models` returns `404` on Managed v2 (no root fallback); clients must call `<inference-prefix>/v1/models` (which returns `503` while admission is pending, and strips `<inference-prefix>` once to forward to CPA once admitted). In External mode, clients call the External CPA's real URL directly. `:18317/management.html` returns 404 in v2.
 
 ### What if creating a v2 Client Key fails or returns an unknown outcome?
 
@@ -344,7 +344,7 @@ Do not create a duplicate key or send a blind `PUT`. In v2, a key is verified ac
 
 Most likely `/data` was not mounted, or CPAMP started with the wrong empty volume or directory.
 
-Correct (1.x Stable example; v2 Beta single-image uses `-v cpamp-data:/data`):
+Correct (1.x Legacy example; v2 single-image uses `-v cpamp-data:/data`):
 
 ```bash
 -v cpa-manager-plus-data:/data
@@ -356,14 +356,14 @@ Wrong (missing `/data` mount and using the floating `:latest` tag):
 docker run seakee/cpa-manager-plus:latest
 ```
 
-Use a version- and digest-pinned image for v2 Beta (for example, `seakee/cpamp:2.0.0-beta.1-full@sha256:...`; note that `v2.0.0-beta.1` / `beta.2` were `linux/amd64`-only with bundled CPA `v8.0.55`, whereas `v2.0.0-beta.3+` publishes `linux/amd64` + `linux/arm64` multi-arch Index digests with bundled CPA `v8.1.29` (`v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`)), not floating tags like `:latest`, `:full`, or `:slim`. Mount the default persistent `cpamp-data` volume at `/data`, or opt in to [host bind storage](../deployment/host-bind-storage.md).
+For production v2 deployments, pin an exact version and digest (for example, `seakee/cpamp:2.0.0-full@sha256:...`; note that `v2.0.0-beta.1` / `beta.2` were `linux/amd64`-only with bundled CPA `v8.0.55`, whereas `v2.0.0-beta.3+` publishes `linux/amd64` + `linux/arm64` multi-arch Index digests with bundled CPA `v8.1.29` (`v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`)), rather than unpinned floating tags like `:latest`, `:full`, or `:slim`. Mount the default persistent `cpamp-data` volume at `/data`, or opt in to [host bind storage](../deployment/host-bind-storage.md).
 
 Watch volume names across versions and legacy migrations:
 
 ```text
 old CPA-Manager volume:   cpa-manager-data
 1.x Stable example:       cpa-manager-plus-data
-v2 Beta single-image:     cpamp-data
+v2 single-image:     cpamp-data
 ```
 
 To recover the same v2 instance, verify its actual mount and backup rather than creating another empty volume. Never mount a 1.x data volume directly into v2; follow the [upgrade guide](../operations/update.md).
@@ -402,7 +402,7 @@ This is expected.
 The CPAMP Lightweight Panel does not use Manager Server analytics and cannot attach to a separate Manager Server. For monitoring, dashboard analytics, model prices, API key aliases, usage import/export, and server inspection, open the Full Mode entry:
 
 ```text
-v2 Beta:      https://<cpamp-host>/<control-prefix>   (committed at setup/upgrade; existing /console kept)
+v2:           https://<cpamp-host>/<control-prefix>   (committed at setup/upgrade; existing /console kept)
 1.x Stable:   http://<cpamp-host>:18317/management.html
 ```
 
@@ -425,7 +425,7 @@ If `Disable Panel Auto Updates` is enabled, CPA only downloads the panel again w
 
 ### What is management.html in a release?
 
-`management.html` is the single-file management panel shipped in release packages and loaded by CPA as the CPAMP Lightweight Panel; each v2 Beta prerelease ships it too. The 1.x Stable Manager Server hosts it at `:18317/management.html`; v2 Beta Full Mode instead serves the console under the control prefix committed at setup or upgrade (existing `/console` deployments keep `/console`) and does not serve `/management.html` (404). The online documentation remains on GitHub Pages and is not distributed with install packages.
+`management.html` is the single-file management panel shipped in release packages and loaded by CPA as the CPAMP Lightweight Panel; each v2 release and prerelease ships it too. The 1.x Legacy Manager Server hosts it at `:18317/management.html`; v2 Full Mode instead serves the console under the control prefix committed at setup or upgrade (existing `/console` deployments keep `/console`) and does not serve `/management.html` (404). The online documentation remains on GitHub Pages and is not distributed with install packages.
 
 ### Does the demo site connect to a real backend?
 

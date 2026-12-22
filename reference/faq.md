@@ -4,12 +4,12 @@ CPAMP 通过 Manager Server 提供完整监控和分析能力，不支持旧 CPA
 
 CPAMP 的统计和监控能力来自 Manager Server，浏览器入口按版本区分：
 
-- **v2 Beta**：安装或升级时提交的**控制入口前缀（Control Base Path）**，例如 `https://<host>/<你的控制前缀>`（新安装默认预填 16 位加密随机前缀而不再使用固定 `/console`；此前已提交 `/console` 的旧实例继续保留 `/console`）。v2 不提供 `/management.html`，访问返回 404。
-- **1.x Stable**：Manager Server 托管的面板，例如 `http://<host>:18317/management.html`。
+- **v2**：安装或升级时提交的**控制入口前缀（Control Base Path）**，例如 `https://<host>/<你的控制前缀>`（新安装默认预填 16 位加密随机前缀而不再使用固定 `/console`；此前已提交 `/console` 的旧实例继续保留 `/console`）。v2 不提供 `/management.html`，访问返回 404。
+- **1.x 历史版本**：Manager Server 托管的面板，例如 `http://<host>:18317/management.html`。
 
 ```text
-v2 Beta:      https://<host>/<control-prefix>   （安装或升级时提交；旧 /console 实例保持不变）
-1.x Stable:   http://<host>:18317/management.html
+v2:           https://<host>/<control-prefix>   （安装或升级时提交；旧 /console 实例保持不变）
+1.x Legacy:   http://<host>:18317/management.html
 ```
 
 ## 选择与安装
@@ -23,13 +23,13 @@ v2 Beta:      https://<host>/<control-prefix>   （安装或升级时提交；�
 | 不增加额外服务，用更清晰的界面替代官方 UI    | [CPAMP 轻量面板](../deployment/cpa-panel.md) |
 | 不使用 Docker，但需要全部功能                | CPAMP 完整模式（原生包）                     |
 
-CPAMP 轻量面板由 CPA 直接托管，是官方 Management Center 的增强替代 UI。它不配置 Manager Server，也不读取 Manager Server SQLite 数据。需要完整 CPAMP 能力时，使用 Docker 或原生包启动 Manager Server，并打开它的浏览器入口：v2 Beta 是安装或升级时提交的控制入口前缀（先前已提交 `/console` 的旧实例保持不变），1.x Stable 是 `:18317/management.html`。
+CPAMP 轻量面板由 CPA 直接托管，是官方 Management Center 的增强替代 UI。它不配置 Manager Server，也不读取 Manager Server SQLite 数据。需要完整 CPAMP 能力时，使用 Docker 或原生包启动 Manager Server，并打开它的浏览器入口：v2 是安装或升级时提交的控制入口前缀（先前已提交 `/console` 的旧实例保持不变），1.x 历史版本是 `:18317/management.html`。
 
 ### 打开面板后应该访问哪个地址？
 
 CPAMP 完整模式的入口取决于版本。
 
-v2 Beta（公开 origin 下安装或升级时提交的控制前缀；新安装预填独立 16 位加密随机前缀，旧 `/console` 实例保持 `/console`）：
+v2（公开 origin 下安装或升级时提交的控制前缀；新安装预填独立 16 位加密随机前缀，旧 `/console` 实例保持 `/console`）：
 
 ```text
 https://<host>/<control-prefix>   （例如随机前缀或旧实例的 /console）
@@ -159,7 +159,7 @@ setup 后，Manager Server 接口需要：
 Authorization: Bearer <CPAMP_ADMIN_KEY>
 ```
 
-1.x Stable 示例（v2 Beta 管理 API 位于已提交控制前缀下的 `<control-prefix>/api/v2/*`）：
+1.x 历史版本示例（v2 管理 API 位于已提交控制前缀下的 `<control-prefix>/api/v2/*`）：
 
 ```bash
 curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
@@ -173,7 +173,7 @@ curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
 
 CPA Management Key 不能用于 CPAMP Manager Server-only API。
 
-### 部署在 Cloudflare Access 等前置认证反代后无法加载接口（v2 Beta）
+### 部署在 Cloudflare Access 等前置认证反代后无法加载接口（v2）
 
 若 v2 部署在 Cloudflare Access 或类似同源前置认证反代后面，默认（`false`）情况下 Full Web 请求会以 `credentials: 'omit'` 发出，导致无法附带前置会话 Cookie 并可能触发 `redirect: 'error'` 报错。此时请在环境变量设置 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（或在 `config.json` 中设置 `"edgeAuthSameOriginCookies": true`），重启 CPAMP 后**刷新浏览器页面**读取服务端注入的 `<meta>` 标签。开启后仍仅对精确同源请求附带 Cookie，且仍强制要求 CPAMP Admin Key（Bearer）认证；Manager 与 Ingress 都会在转发上游 CPA 前剥离 `Cookie`。详情见[前置认证反代与同源 Cookie 透传](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies)。
 
@@ -183,7 +183,7 @@ CPA Management Key 不能用于 CPAMP Manager Server-only API。
 
 修改 CPA panel repository 只会改变 CPA 托管的前端页面。
 
-请求监控和历史统计需要 Manager Server。下面是 1.x Stable 的 Docker 示例，入口是 `:18317/management.html`；v2 Beta 见 [v2 Docker 安装](../deployment/docker.md)，入口是安装或升级时提交的控制入口前缀（旧 `/console` 实例保持不变）：
+请求监控和历史统计需要 Manager Server。下面是 1.x 历史版本的 Docker 示例，入口是 `:18317/management.html`；v2 见 [v2 Docker 安装](../deployment/docker.md)，入口是安装或升级时提交的控制入口前缀（旧 `/console` 实例保持不变）：
 
 ```bash
 docker run -d \
@@ -244,7 +244,7 @@ curl -X PUT \
   http://<cpa-address>:8317/v0/management/usage-statistics-enabled
 ```
 
-检查 1.x Stable Manager Server 状态（v2 Beta 请在控制台系统运行状态页或 `<control-prefix>/api/v2/*` 查看）：
+检查 1.x 历史版本 Manager Server 状态（v2 请在控制台系统运行状态页或 `<control-prefix>/api/v2/*` 查看）：
 
 ```bash
 curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
@@ -276,7 +276,7 @@ RESP 模式必须直连 CPA API 端口，不能穿过普通 HTTP 反代。推荐
 USAGE_COLLECTOR_MODE=auto
 ```
 
-1.x Stable 可使用 CPA `v6.10.8+` 的 HTTP 用量队列或 1.x 历史推荐的 CPA `v7.1.39+`；v2 Beta 仅支持 CPA v8（当前 `v2` Embedded 固定 `v8.1.29`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查，拒绝 `< 8` 与 `9+` 且不承诺未来主版本）。
+1.x 历史版本可使用 CPA `v6.10.8+` 的 HTTP 用量队列或 1.x 历史推荐的 CPA `v7.1.39+`；v2 仅支持 CPA v8（当前 `v2` Embedded 固定 `v8.1.29`，历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`；External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查，拒绝 `< 8` 与 `9+` 且不承诺未来主版本）。
 
 如果必须使用 RESP，CPA URL 应该是直连地址：
 
@@ -290,7 +290,7 @@ http://cli-proxy-api:8317
 
 不能。RESP Pub/Sub 和 RESP pop 需要直接连接 CPA API 端口。HTTP queue 可以经过 HTTP proxy。
 
-同域名部署时，阅读 [反向代理](../deployment/reverse-proxy.md)。以下 1.x Stable 路径分流不适用于 v2 Beta（v2 Beta 单镜像在 `18317` 统一承接 `<control-prefix>` 与 Managed `<inference-prefix>`，反代须原样透传带前缀路径、不能二次剥离，External 模型流量则仍走外部 CPA 真实地址）：
+同域名部署时，阅读 [反向代理](../deployment/reverse-proxy.md)。以下 1.x 历史版本路径分流不适用于 v2（v2 单镜像在 `18317` 统一承接 `<control-prefix>` 与 Managed `<inference-prefix>`，反代须原样透传带前缀路径、不能二次剥离，External 模型流量则仍走外部 CPA 真实地址）：
 
 ```text
 /management.html        -> CPAMP
@@ -332,7 +332,7 @@ http://<cpamp-host>:18317/management.html
 
 先完成 setup。`412` 不是这条路径的状态码。
 
-v2 Beta：在安装未完成或旧 Managed 实例尚未完成一次性推理前缀补全时，公开 Ingress 保持故障关闭并返回 `503 gateway pending configuration`。完成配置与补全后，无前缀的 `/v1/models` 在 Managed v2 下返回 `404`（不会回退到根路径），模型客户端必须访问 `<inference-prefix>/v1/models` 等带前缀路径（若网关尚未放行也返回 `503`；放行后去掉一次 `<inference-prefix>` 转给 CPA，状态码由 CPA 决定）。External 模式下客户端直连外部 CPA 真实地址。`:18317/management.html` 在 v2 返回 404。
+v2：在安装未完成或旧 Managed 实例尚未完成一次性推理前缀补全时，公开 Ingress 保持故障关闭并返回 `503 gateway pending configuration`。完成配置与补全后，无前缀的 `/v1/models` 在 Managed v2 下返回 `404`（不会回退到根路径），模型客户端必须访问 `<inference-prefix>/v1/models` 等带前缀路径（若网关尚未放行也返回 `503`；放行后去掉一次 `<inference-prefix>` 转给 CPA，状态码由 CPA 决定）。External 模式下客户端直连外部 CPA 真实地址。`:18317/management.html` 在 v2 返回 404。
 
 ### v2 密钥创建失败或结果未知时可以直接再新建或重发吗？
 
@@ -344,7 +344,7 @@ v2 Beta：在安装未完成或旧 Managed 实例尚未完成一次性推理前�
 
 通常是 `/data` 没挂载，或 CPAMP 启动时使用了错误的空目录或卷。
 
-正确（1.x Stable 示例；v2 Beta 单镜像使用 `-v cpamp-data:/data`）：
+正确（1.x 历史版本示例；v2 单镜像使用 `-v cpamp-data:/data`）：
 
 ```bash
 -v cpa-manager-plus-data:/data
@@ -356,14 +356,14 @@ v2 Beta：在安装未完成或旧 Managed 实例尚未完成一次性推理前�
 docker run seakee/cpa-manager-plus:latest
 ```
 
-v2 Beta 应使用固定版本和摘要（例如 `seakee/cpamp:2.0.0-beta.1-full@sha256:...`；注：`v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` 单架构并内置 CPA `v8.0.55`，`v2.0.0-beta.3+` 起发布 `linux/amd64` + `linux/arm64` 多架构 Index 摘要并内置 CPA `v8.1.29`（`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）），而不是 `:latest`、`:full`、`:slim` 等浮动标签。默认将持久化卷 `cpamp-data` 挂载到 `/data`，也可选择[宿主目录存储](../deployment/host-bind-storage.md)。
+v2 生产部署建议使用固定版本和摘要（例如 `seakee/cpamp:2.0.0-full@sha256:...`；注：`v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` 单架构并内置 CPA `v8.0.55`，`v2.0.0-beta.3+` 起发布 `linux/amd64` + `linux/arm64` 多架构 Index 摘要并内置 CPA `v8.1.29`（`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）），而不是未固定的浮动标签（如 `:latest`、`:full`、`:slim`）。默认将持久化卷 `cpamp-data` 挂载到 `/data`，也可选择[宿主目录存储](../deployment/host-bind-storage.md)。
 
 区分版本与旧项目的 volume 命名：
 
 ```text
 旧 CPA-Manager 常见 volume:   cpa-manager-data
 CPAMP 1.x Stable 示例 volume: cpa-manager-plus-data
-CPAMP v2 Beta 单镜像 volume:   cpamp-data
+CPAMP v2 单镜像 volume:   cpamp-data
 ```
 
 要恢复同一 v2 实例，请核对实际挂载与备份，勿误用新建空卷。不要将任何 1.x 数据卷直接挂到 v2；请按[升级文档](../operations/update.md)迁移。
@@ -402,7 +402,7 @@ data.key
 CPAMP 轻量面板不使用 Manager Server 分析能力，也不能挂接独立 Manager Server。需要监控、仪表盘、模型价格、API 密钥别名、用量导入导出和服务端巡检时，请打开完整模式入口：
 
 ```text
-v2 Beta:      https://<cpamp-host>/<control-prefix>   （安装或升级时提交；旧 /console 实例保持不变）
+v2:           https://<cpamp-host>/<control-prefix>   （安装或升级时提交；旧 /console 实例保持不变）
 1.x Stable:   http://<cpamp-host>:18317/management.html
 ```
 
@@ -425,7 +425,7 @@ rm static/management.html
 
 ### release 里的 management.html 是什么？
 
-`management.html` 是 release 包中的单文件管理面板，作为 CPAMP 轻量面板由 CPA 加载；每个 v2 Beta 预发布同样附带该文件。1.x Stable 的 Manager Server 会托管它，入口是 `:18317/management.html`；v2 Beta 的完整模式改用安装或升级时提交的控制入口前缀（此前已提交 `/console` 的旧实例保持不变），不提供 `/management.html`（返回 404）。在线文档仍通过 GitHub Pages 访问，不随安装包分发。
+`management.html` 是 release 包中的单文件管理面板，作为 CPAMP 轻量面板由 CPA 加载；每个 v2 正式与预发布版本均附带该文件。1.x 历史版本的 Manager Server 会托管它，入口是 `:18317/management.html`；v2 的完整模式改用安装或升级时提交的控制入口前缀（此前已提交 `/console` 的旧实例保持不变），不提供 `/management.html`（返回 404）。在线文档仍通过 GitHub Pages 访问，不随安装包分发。
 
 ### 在线演示站会连接真实后端吗？
 

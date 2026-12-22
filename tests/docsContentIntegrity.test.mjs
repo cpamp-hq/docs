@@ -140,6 +140,9 @@ const normalizeLinkForParity = (href) => {
     const hashIdx = href.indexOf('#');
     return hashIdx === -1 ? href : `${href.slice(0, hashIdx)}#ANCHOR`;
   }
+  if (href.startsWith('https://cpamp-docs.seakee.dev/v1/')) {
+    return href.replace('https://cpamp-docs.seakee.dev/v1/en/', 'https://cpamp-docs.seakee.dev/v1/');
+  }
   if (href.startsWith('https://cpamp-docs.seakee.dev/')) {
     return href.replace('https://cpamp-docs.seakee.dev/en/', 'https://cpamp-docs.seakee.dev/');
   }

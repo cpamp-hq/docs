@@ -4,7 +4,7 @@ Logs helps diagnose runtime issues. Use it when monitoring summaries are not eno
 
 Use [System](./system.md) for version, runtime mode, and model-list checks.
 
-Open the [Logs Demo](https://cpamp-demo.seakee.dev/v2/logs) to browse fictional runtime log streams, error request logs, and log settings.
+Open the [Logs Demo](https://cpamp-demo.seakee.dev/logs) to browse fictional runtime log streams, error request logs, and log settings.
 
 ## When to use logs
 

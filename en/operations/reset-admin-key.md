@@ -79,6 +79,6 @@ With `--admin-key-file`, pass a restricted private host file before starting `cp
 - `SQLite database not found at ...` / `is empty` / `does not look like a CPAMP Manager Server database`: `--db-path` points to the wrong path or a newly created empty volume. Leave services stopped and inspect the actual volume mapping.
 - The generated key was not saved: run the same command again while the service remains stopped to generate a fresh random key.
 
-## 1.X (before upgrading)
+## 1.x Legacy (before upgrading)
 
-1.x Stable deployments (`docker-compose.manager.yml`, `install-cpamp.sh` with `CPAMP_OPERATION=repair`, or multi-platform 1.x native binaries) use a different recovery procedure; see the 1.x Stable documentation at [Reset Admin Key (1.x Stable)](https://cpamp-docs.seakee.dev/en/operations/reset-admin-key.html).
+1.x (`maint/1.14`) deployments (`docker-compose.manager.yml`, `install-cpamp.sh` with `CPAMP_OPERATION=repair`, or multi-platform 1.x native binaries) use a different recovery procedure; see the archived 1.x docs at [Reset Admin Key (1.x Legacy)](https://cpamp-docs.seakee.dev/v1/en/operations/reset-admin-key.html).

@@ -23,7 +23,7 @@ Use this page to confirm which features each usage option provides and what evid
 | Login credential                                 | CPA Management Key          | CPAMP Admin Key |
 | Backups, migration state, and pprof              | ❌                          | ✅              |
 
-The CPAMP Lightweight Panel is an enhanced WebUI hosted directly by CPA and requires no additional service, just like the official panel. It does not connect to or read Manager Server. Use the Manager Server entry for the server-backed capabilities in this table: the control prefix committed at setup or upgrade for v2 Beta (existing `/console` deployments keep `/console`), or `:18317/management.html` for 1.x Stable.
+The CPAMP Lightweight Panel is an enhanced WebUI hosted directly by CPA and requires no additional service, just like the official panel. It does not connect to or read Manager Server. Use the Manager Server entry for the server-backed capabilities in this table: the control prefix committed at setup or upgrade for v2 (existing `/console` deployments keep `/console`), or `:18317/management.html` for 1.x Legacy.
 
 > **The Live Demo is not a runtime mode.** It only previews the interface with fictional data. It cannot connect to, manage, or monitor a real CPA instance and does not mean the capabilities in this matrix are actually running.
 
@@ -33,10 +33,10 @@ Docker and native packages provide the same core monitoring, management, and ser
 
 | Installation                    | Best for                              | Entry                                                                                                   |
 | ------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Docker deployment (recommended) | Most new users and server deployments | v2 Beta: `https://<cpamp-host>/<control-prefix>` (committed at setup/upgrade; existing `/console` kept)<br>1.x Stable: `http://<cpamp-host>:18317/management.html` |
+| Docker deployment (recommended) | Most new users and server deployments | v2: `https://<cpamp-host>/<control-prefix>` (committed at setup/upgrade; existing `/console` kept)<br>1.x Legacy: `http://<cpamp-host>:18317/management.html` |
 | Native package deployment       | Hosts where Docker is not used        | Same as above                                                                                           |
 
-v2 Beta does not serve `/management.html`; it returns 404 and is not the v2 entry.
+v2 does not serve `/management.html`; it returns 404 and is not the v2 entry.
 
 - Docker users should follow [Docker Deployment](../deployment/docker.md).
 - Linux, macOS, and Windows users should follow [Native Packages](../deployment/native.md).

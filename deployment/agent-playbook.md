@@ -1,13 +1,13 @@
 ---
-title: AI Agent 部署与升级手册（v2 Beta）
-description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执行 CPAMP v2 Beta 全新部署或 1.x 到 v2 受控升级的操作手册与硬停规则。
+title: AI Agent 部署与升级手册（v2）
+description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执行 CPAMP v2 全新部署或 1.x 到 v2 受控升级的操作手册与硬停规则。
 ---
 
-# AI Agent 部署与升级手册（v2 Beta）
+# AI Agent 部署与升级手册（v2）
 
-本页适用于计划将 **CPAMP v2 Beta** 的全新部署或 1.x 到 v2 的受控升级交由 AI 编程/运维 Agent（如 Claude Code、Codex、OpenClaw、Cursor）协助执行的用户。其中 Docker 镜像与 Linux systemd 原生包自 `v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）；自 `v2.0.0-beta.6+` 起，原生包还提供 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 `windows/arm64`（同样内置 CPA `v8.1.29`）。本文档的自动化命令流程仍限定在 **Linux（Docker 与 Linux `systemd` 原生包）**；对于 `v2.0.0-beta.6+` 的 macOS / Windows 原生部署，Agent 应停止执行 Linux 命令并引导运维人员按 [原生包部署](./native.md) 的对应章节操作。文档明确划分了 Agent 可自动执行的命令边界、必须停机确认的门禁，以及只能由运维人员在浏览器亲自完成的交接步骤。
+本页适用于计划将 **CPAMP v2** 的全新部署或 1.x 到 v2 的受控升级交由 AI 编程/运维 Agent（如 Claude Code、Codex、OpenClaw、Cursor）协助执行的用户。其中 Docker 镜像与 Linux systemd 原生包自 `v2.0.0-beta.3+` 起支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 仅支持 `linux/amd64` 并内置 CPA `v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）；自 `v2.0.0-beta.6+` 起，原生包还提供 `darwin/amd64`、`darwin/arm64`、`windows/amd64` 与 `windows/arm64`（同样内置 CPA `v8.1.29`）。本文档的自动化命令流程仍限定在 **Linux（Docker 与 Linux `systemd` 原生包）**；对于 `v2.0.0-beta.6+` 的 macOS / Windows 原生部署，Agent 应停止执行 Linux 命令并引导运维人员按 [原生包部署](./native.md) 的对应章节操作。文档明确划分了 Agent 可自动执行的命令边界、必须停机确认的门禁，以及只能由运维人员在浏览器亲自完成的交接步骤。
 
-可直接交给 Agent 抓取的独立纯 Markdown 运行手册（无网页排版噪音、仅含绝对链接）：[中文纯 Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md) ｜ [English pure Markdown](https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md)。
+可直接交给 Agent 抓取的独立纯 Markdown 运行手册（无网页排版噪音、仅含绝对链接）：[中文纯 Markdown](https://cpamp-docs.seakee.dev/agent-deploy-v2.md) ｜ [English pure Markdown](https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md)。
 
 ::: tip 推荐使用方式
 建议直接将下方提示词与纯 Markdown 手册链接一起发给 Agent，让 Agent 先执行只读探测、输出方案并等待你确认后再落地变更，而不要让它自行猜测镜像标签、跳过备份或尝试接管浏览器向导。
@@ -15,29 +15,29 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 
 ## 可直接复制给 Agent 的提示词
 
-### 场景 1：全新部署 CPAMP v2 Beta
+### 场景 1：全新部署 CPAMP v2
 
 ```text
-请先读取 CPAMP v2 Beta Agent 操作手册：
-- 中文：https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md
-- English: https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md
+请先读取 CPAMP v2 Agent 操作手册：
+- 中文：https://cpamp-docs.seakee.dev/agent-deploy-v2.md
+- English: https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md
 
-任务：在当前主机全新部署 CPAMP v2 Beta（目标版本：<v2-tag，例如 v2.0.0-beta.3 或已发布的 v2.0.0-beta.1>）。
+任务：在当前主机全新部署 CPAMP v2（目标版本：<v2-tag，例如 v2.0.0>）。
 执行规则：
 1. 先只执行 Phase 0 只读环境检查（主机系统与架构、Docker/Compose、端口 :18317 占用、现有容器与磁盘文件系统），向我汇报并推荐部署方式（注意 v2.0.0-beta.1 / beta.2 仅支持 linux/amd64，linux/arm64 需使用 v2.0.0-beta.3+，macOS / Windows 原生包仅自 v2.0.0-beta.6+ 起提供且不适用本手册中的 Linux Docker / systemd 自动命令）。
 2. 在我明确确认部署方式（Embedded 命名卷 / 宿主目录 / Native）与 CPAMP_PUBLIC_ORIGIN 之前，不要下载、修改或启动任何服务。
-3. 严禁运行 1.x 的 install-cpamp.sh，严禁使用 :latest 或带 v 前缀的镜像标签，也不要向 docker-compose.v2-embedded.yml 传入 CPAMP_IMAGE。
+3. 严禁运行 1.x 的 install-cpamp.sh，生产部署不要使用未固定的 :latest 等浮动标签或带 v 前缀的镜像标签，也不要向 docker-compose.v2-embedded.yml 传入 CPAMP_IMAGE。
 4. 服务启动后运行 cpamp initialize，将包含 #handoff= 的完整 /.well-known/cpamp-bootstrap/ui 链接交给我，由我在浏览器完成初始化；随后协助我做只读验收。
 ```
 
-### 场景 2：从 1.x Docker 受控升级到 v2 Beta
+### 场景 2：从 1.x Docker 受控升级到 v2
 
 ```text
-请先读取 CPAMP v2 Beta Agent 操作手册：
-- 中文：https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md
-- English: https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md
+请先读取 CPAMP v2 Agent 操作手册：
+- 中文：https://cpamp-docs.seakee.dev/agent-deploy-v2.md
+- English: https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md
 
-任务：将当前主机的 1.x Docker 部署受控升级到 CPAMP v2 Beta（目标版本：<v2-tag>）。
+任务：将当前主机的 1.x Docker 部署受控升级到 CPAMP v2（目标版本：<v2-tag>）。
 执行规则：
 1. 先只执行 Phase 0 只读环境检查，核实 1.x 是否已在受支持的 v1.14.x（推荐 v1.14.10）、CPA 是否为 v8（>= v8.0.55），并汇报现有数据卷与网络配置。
 2. 在我明确确认已完成 1.x 离线全量备份（data.key、usage.sqlite 及 -wal/-shm、usage-archives/）并核对 CPAMP_PUBLIC_ORIGIN 之前，不要停止 1.x 服务。
@@ -57,8 +57,8 @@ description: 让 Claude Code、Codex、OpenClaw、Cursor 等 AI Agent 安全执�
 | 平台与版本门禁 | 在 macOS / Windows 主机上执行本手册的 Linux Docker / `systemd` 命令；在 macOS / Windows 上部署 `v2.0.0-beta.1`–`beta.5` 原生包；或在 `arm64`/`aarch64` Linux 上部署仅支持 `linux/amd64` 的 `v2.0.0-beta.1` / `beta.2` | 本手册自动化命令仅执行于 **Linux**（`x86_64` 为 `linux/amd64`，`aarch64`/`arm64` 为 `linux/arm64` 且需 `v2.0.0-beta.3+`）。若为 macOS（`darwin/amd64`、`darwin/arm64`）或 Windows（`windows/amd64`、`windows/arm64`）：`v2.0.0-beta.1`–`beta.5` 无原生包应立即停止；`v2.0.0-beta.6+` 原生包请停止执行 Linux 自动化命令并转至 [原生包部署](./native.md) 的 macOS / Windows 章节 |
 | 停服前强制离线备份 | 未经人工确认备份就直接停止或升级 1.x 实例 | 升级前必须由人工确认已完成 `data.key`、完整数据目录（`usage.sqlite`、`-wal`、`-shm`）及 `usage-archives/` 的离线备份 |
 | 首次运行禁止 `--confirm` | 首次调用 `upgrade-cpamp-v2.sh` 或 `cpampctl migrate-from-v1` 时附带 `--confirm` 跳过计划审阅 | 首次运行不带 `--confirm`，让脚本打印完整停机与迁移计划，待人工审阅确认后再推进 |
-| 严禁对 v2 运行 `install-cpamp.sh` | 调用 1.x 的 `bin/install-cpamp.sh` 来安装或升级 v2 Beta | `bin/install-cpamp.sh` 仅用于 1.x Stable；v2 必须使用对应的受控路径（下文 Linux 路径或非 Linux 原生包指南） |
-| 镜像标签规范 | 使用 `:latest`、浮动别名或带前导 `v` 的标签（如 `:v2.0.0-beta.1`） | OCI 镜像标签不带前导 `v`：使用 `seakee/cpamp:2.0.0-beta.1-full` 或 `seakee/cpamp:2.0.0-beta.1`（Beta 不发布 `:latest`） |
+| 严禁对 v2 运行 `install-cpamp.sh` | 调用 1.x 的 `bin/install-cpamp.sh` 来安装或升级 v2 | `bin/install-cpamp.sh` 仅用于 1.x（`maint/1.14`）；v2 必须使用对应的受控路径（下文 Linux 路径或非 Linux 原生包指南） |
+| 镜像标签规范 | 使用未固定的 `:latest` 等浮动别名或带前导 `v` 的标签（如 `:v2.0.0`） | OCI 镜像标签不带前导 `v`；生产与升级脚本请固定确切版本或 `@sha256` 摘要（如 `seakee/cpamp:2.0.0-full` 或 `seakee/cpamp:2.0.0`） |
 | Embedded Compose 不读 `CPAMP_IMAGE` | 试图靠传入 `CPAMP_IMAGE` 让 `docker-compose.v2-embedded.yml` 切换为 `slim` | `docker-compose.v2-embedded.yml` 直接固定了 `full` 镜像；需要 `slim` 时改用 `docker run`、显式修改 `docker-compose.yml` 中的 `image:` 或采用方案 B |
 | 浏览器交接必须人工完成 | 使用无头浏览器自动填写向导、自行确认历史差异或伪造激活完成 | 在 `cpamp initialize` 或升级脚本第 1 步后暂停，将 `/.well-known/cpamp-bootstrap/ui` 地址交给人工在浏览器完成 |
 | 禁止直接改库或改属主 | 手工编辑 SQLite、删除锁文件、破坏 `/data` 的 `01771`（`0:10002`）权限、对 1.x 数据执行 `chown`、盲目覆盖 `upgrade_cpa_import_verify_failed` 分叉凭据，或将 1.x 卷直接挂到 `/data` | 所有写入与属主交由官方脚本与 v2 进程完成（root 变更类升级 CLI 退出时自动恢复 `10002:10002`）；区分真实占锁（`upgrade_store_locked`）与权限/符号链接错误（`upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed`）；Beta.1/Beta.2 升级失败按显式回滚恢复，误挂 1.x 卷时仅停止容器并保持原数据不变 |
@@ -94,7 +94,7 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 ## 执行路径（按场景选择）
 
-v2 Beta 的 OCI 镜像标签均**不带前导 `v`**，也不发布 `:latest`：当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index，主要仓库为 `seakee/cpamp:<semver>-full`（内置固定官方 CPA `v8.1.29`）与 `seakee/cpamp:<semver>`（`slim`，适配外部 CPA `>= v8.0.55` 或向导内准备 CPA `v8.1.29`），同时镜像至 `ghcr.io/cpamp-hq/cpamp:<semver>-full` / `<semver>`。历史已发布的 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 且内置 CPA `v8.0.55`（例如 `seakee/cpamp:2.0.0-beta.1-full`、`seakee/cpamp:2.0.0-beta.1`，并在过渡期保留 `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1` 别名），`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 CPA `v8.1.12`。原生包自 `v2.0.0-beta.6+` 起扩展至 6 平台（`linux`、`darwin`、`windows` × `amd64`/`arm64`，均内置 CPA `v8.1.29`）。
+v2 的 OCI 镜像标签均**不带前导 `v`**（主标签为 `:latest` / `:slim` / `:full` / `:2` / `:2.0`，但生产与升级脚本建议固定确切版本与摘要）：当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index，主要仓库为 `seakee/cpamp:<semver>-full`（内置固定官方 CPA `v8.1.29`）与 `seakee/cpamp:<semver>`（`slim`，适配外部 CPA `>= v8.0.55` 或向导内准备 CPA `v8.1.29`），同时镜像至 `ghcr.io/cpamp-hq/cpamp:<semver>-full` / `<semver>`。历史已发布的 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 且内置 CPA `v8.0.55`（例如 `seakee/cpamp:2.0.0-beta.1-full`、`seakee/cpamp:2.0.0-beta.1`，并在过渡期保留 `seakee/cpa-manager-plus:2.0.0-beta.1-full` / `2.0.0-beta.1` 别名），`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 CPA `v8.1.12`。原生包自 `v2.0.0-beta.6+` 起扩展至 6 平台（`linux`、`darwin`、`windows` × `amd64`/`arm64`，均内置 CPA `v8.1.29`）。
 
 | 方案 | 适用场景 | 镜像或安装包 | 存储方式 |
 | --- | --- | --- | --- |

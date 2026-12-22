@@ -4,7 +4,7 @@ System shows what runtime the panel is connected to, which models are visible, a
 
 Use [Logs](./logs.md) for log content. Use [Monitoring](./monitoring.md), [Usage Analytics](./usage-analytics.md), and [Accounts](./accounts.md) for requests, cost, and account state.
 
-Open the [System Demo](https://cpamp-demo.seakee.dev/v2/system) to browse fictional connection state, version info, and available model lists.
+Open the [System Demo](https://cpamp-demo.seakee.dev/system) to browse fictional connection state, version info, and available model lists.
 
 ## Main content
 

@@ -9,15 +9,15 @@ The CPAMP Lightweight Panel is hosted directly by CPA and replaces the official 
 
 ## Shortest installation path
 
-- **Try the v2 Beta lightweight panel (for this Beta docs channel)**: CPA's automatic updater reads `releases/latest` only (which stays on **1.x Stable** during Beta), so trying the v2 Beta panel requires manually downloading `management.html` from a published v2 Beta prerelease, setting `disable-auto-update-panel: true`, and placing it at `static/management.html` — jump to [Try The v2 Beta Panel On CPA](#try-the-v2-beta-panel-on-cpa) below.
-- **Track `releases/latest` automatically via `panel-github-repository` (serves the 1.x Stable panel during Beta)**:
+- **Track `releases/latest` automatically via `panel-github-repository` (recommended; serves v2 starting with `v2.0.0` GA)**:
+- **Pin a specific release or prerelease manually**: download `management.html` from the target GitHub Release, set `disable-auto-update-panel: true` in `config.yaml`, and place it at `static/management.html` — see [Manually Install a Pinned Lightweight Panel](#manually-install-a-pinned-lightweight-panel) below.
   1. Set `panel-github-repository` in CPA `config.yaml`.
   2. Confirm that the management panel is not disabled.
   3. Restart or reload CPA.
   4. Open `http://<cpa-host>:8317/management.html`.
   5. Log in with the CPA Management Key.
 
-The sections below cover CPA's panel hosting and cache settings first, followed by manual placement for the v2 Beta prerelease panel.
+The sections below cover CPA's panel hosting and cache settings first, followed by manual placement for pinned releases.
 
 ```text
 Browser
@@ -36,15 +36,15 @@ Browser
 
 ## Requirements
 
-- The 1.x Stable panel retains its historical CPA compatibility range. v2 Beta supports CPA v8 only (releases below v8 and 9+ are rejected, and future major versions are not promised): lightweight panel acceptance targets pinned official CPA `v8.1.29` on current `v2` (historical `v2.0.0-beta.1` / `beta.2` targeted `v8.0.55`, and `v2.0.0-beta.3`–`v2.0.0-beta.7` targeted `v8.1.12`), and External Full Mode requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification; 1.x CPA recommendations do not prove Beta qualification. For plugin page compatibility and CPA `v8.1.29` plugin management routes, see [Plugins](../manual/plugins.md#cpa-v8-1-29-plugin-management-route-discovery).
+- The 1.x legacy panel retains its historical CPA compatibility range. v2 supports CPA v8 only (releases below v8 and 9+ are rejected, and future major versions are not promised): lightweight panel acceptance targets pinned official CPA `v8.1.29` on current `v2` (historical `v2.0.0-beta.1` / `beta.2` targeted `v8.0.55`, and `v2.0.0-beta.3`–`v2.0.0-beta.7` targeted `v8.1.12`), and External Full Mode requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification. For plugin page compatibility and CPA `v8.1.29` plugin management routes, see [Plugins](../manual/plugins.md#cpa-v8-1-29-plugin-management-route-discovery).
 - Configure `remote-management.secret-key`; otherwise the Management API and panel are disabled.
 - Keep `remote-management.disable-control-panel` set to `false`.
 - CPA must be able to reach GitHub Releases, directly or through its configured proxy, to download `management.html`.
-- CPA v8 works: the v2 Beta lightweight panel runs on the `/v0/management` API that CPA v8 still serves; see "v2 Beta and The Lightweight Panel" below.
+- CPA v8 works: see "v2 and the Lightweight Panel" below.
 
 ## Configure CPA (base hosting and 1.x auto-update baseline)
 
-Edit CPA `config.yaml` (note: `disable-auto-update-panel: false` below keeps pulling the 1.x Stable panel from `releases/latest`; set `disable-auto-update-panel: true` as shown further below when manually placing a v2 Beta prerelease panel):
+Edit CPA `config.yaml` (`disable-auto-update-panel: false` lets CPA pull the latest GA `management.html` from `releases/latest`; set `disable-auto-update-panel: true` as shown further below when pinning a specific version or prerelease):
 
 The manual configuration/cache steps below apply only to an independently operated CPA, not CPAMP Managed Runtime. Never hand-edit `/data/runtime/gateway/config.yaml` or managed files under `/data/runtime/supervisor/destination/`. When the bootstrap marker exists, launcher compares the Gateway seed configuration byte-for-byte and refuses startup if it differs; Supervisor also validates persisted destination records. Use supported console operations or import/switch workflows for Managed configuration.
 
@@ -100,27 +100,27 @@ rm static/management.html
 
 With `disable-auto-update-panel: true`, CPA downloads the panel only when the cached file is missing and does not perform periodic updates.
 
-## v2 Beta and the Lightweight Panel
+## v2 and the Lightweight Panel
 
-This is the CPAMP v2 Beta publication contract for the lightweight panel. Until the first v2 Beta prerelease is published, the Releases page has no matching file.
+This is the CPAMP v2 publication contract for the lightweight panel:
 
-- **`releases/latest` stays on 1.x.** The v2 Beta is published as a GitHub prerelease, and GitHub's `releases/latest` excludes prereleases. CPA reads only `releases/latest`, so a CPA configured with `panel-github-repository` as on this page keeps downloading and updating the 1.x lightweight panel during the Beta and is never switched to v2 automatically.
-- **The prerelease carries `management.html`.** Each v2 Beta prerelease also ships the single-file `management.html` (the `npm run build:panel` output, with no reference to any `assets/` resource). CPA does not download it automatically.
-- **The Management API stays `/v0/management`.** The v2 Beta lightweight panel reads and writes CPA configuration through `/v0/management`, which CPA v8 still serves, and signs in with the CPA v8 Management Key. Moving to `/v8/management` is post-Stable work and is outside the first Beta.
+- **`releases/latest` points to v2 GA.** Starting with `v2.0.0` GA, CPA instances configured with `panel-github-repository: 'https://github.com/cpamp-hq/cpamp'` and auto-update enabled fetch the single-file `management.html` from `releases/latest`.
+- **Every release carries `management.html`.** Each release and prerelease ships the single-file `management.html` (the `npm run build:panel` output, with no reference to any `assets/` resource).
+- **Management API migrated to `/v8/management`.** Starting with `v2.0.0-rc.1`, built-in management calls use `/v8/management/*` (keeping bounded `/v0/management/*` fallback for older v8 External targets); historical `v2.0.0-beta.1`–`beta.7` used `/v0/management`.
 - **Pre-release acceptance.** `bin/ci/panel-lite-cpa-v8.mjs` verifies on the pinned CPA v8 that the `static/management.html` CPA obtains is byte-identical to the build, `/management.html` answers 200, the Management Key authenticates `/v0/management/config` and a changed configuration field is written to `config.yaml`, and `/management.html` answers 404 when `disable-control-panel: true`.
 
-### Try the v2 Beta panel on CPA
+### Manually install a pinned Lightweight Panel
 
-Automatic updates through `panel-github-repository` use `releases/latest`, not a Beta Prerelease selector. Do not put a prerelease Tag URL in that setting to change channels:
+Automatic updates through `panel-github-repository` use `releases/latest`, not a tag or prerelease selector. Do not put a Tag URL in that setting to switch versions:
 
 - **`api.github.com` URL**: if it does not end with `/releases/latest`, CPA appends that suffix. Thus `.../releases/tags/<tag>` becomes `.../releases/tags/<tag>/releases/latest`, rather than fetching the chosen prerelease.
 - **Browser URL**: `github.com/<owner>/<repo>/releases/tag/<tag>` uses only the first two path segments and resolves to the repository's `repos/<owner>/<repo>/releases/latest`. It still obtains the 1.x panel, not the page's Tag.
 - **Fallback after a failed download**: if fetching fails and no local cached file exists, CPA attempts to install the upstream fallback panel from `cpamc.router-for.me`. That is not the selected CPAMP Beta file; merely opening `/management.html` does not prove the intended Beta was installed.
 
-Install the v2 Beta panel manually, retaining the cache location and automatic-update settings below:
+Install a pinned panel version manually, retaining the cache location and automatic-update settings below:
 
-1. Download `management.html` from an actually published v2 Beta prerelease and compare it with that release's `checksums.txt`. Stable URL: `https://github.com/cpamp-hq/cpamp/releases/latest/download/management.html`. Beta template: `https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.X/management.html`; replace `X` with an actually published number.
-2. Set `disable-auto-update-panel: true` in CPA `config.yaml`. Otherwise CPA overwrites the manually placed file with the 1.x panel from `releases/latest`.
+1. Download `management.html` from the target GitHub Release and compare it with that release's `checksums.txt`. Latest GA URL (`v2.0.0` GA and later): `https://github.com/cpamp-hq/cpamp/releases/latest/download/management.html`. Version-pinned template: `https://github.com/cpamp-hq/cpamp/releases/download/<tag>/management.html` (for example `v2.0.0`).
+2. Set `disable-auto-update-panel: true` in CPA `config.yaml`. Otherwise CPA overwrites the manually placed file with the latest release from `releases/latest`.
 3. Stop CPA, copy the file to `management.html` in the `static/` folder next to CPA's `config.yaml`, and start CPA.
 4. Open `http://<cpa-host>:8317/management.html` and log in with the CPA Management Key.
 
@@ -158,9 +158,9 @@ Both Fresh and completed 1.x-to-v2 upgrades serve the full console at the contro
 - Panel does not open: confirm that `secret-key` is non-empty and `disable-control-panel` is `false`.
 - Official panel still appears: check `panel-github-repository` spelling and clear the cache.
 - Remote access is rejected: check `allow-remote`, firewall, and reverse proxy settings.
-- The old 1.x interface returns after installing the v2 Beta panel: confirm `disable-auto-update-panel: true`; otherwise CPA overwrites the manually placed file with the 1.x panel from `releases/latest`.
+- The manually placed panel is overwritten by the latest release: confirm `disable-auto-update-panel: true`; otherwise CPA overwrites the manually placed file with the panel from `releases/latest`.
 - Monitoring is missing: this is expected in Lightweight Mode; use the Manager Server panel.
 
-## 1.X (before upgrading)
+## 1.x Legacy (before upgrading)
 
-For 1.x Stable lightweight panel notes and 1.x Full Mode (`:18317/management.html`), see the 1.x Stable documentation at [CPAMP Lightweight Panel (1.x Stable)](https://cpamp-docs.seakee.dev/en/deployment/cpa-panel.html).
+For 1.x lightweight panel notes and 1.x Full Mode (`:18317/management.html`), see the archived 1.x docs at [CPAMP Lightweight Panel (1.x Legacy)](https://cpamp-docs.seakee.dev/v1/en/deployment/cpa-panel.html).

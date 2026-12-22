@@ -2,8 +2,8 @@
 
 Use a reverse proxy when one domain needs to serve both the CPAMP panel and CPA APIs. HTTP panels and HTTP APIs can be proxied; RESP Pub/Sub and RESP pop cannot go through a normal HTTP reverse proxy.
 
-::: warning v2 Beta entries, prefixes, and proxy rules differ from 1.x
-v2 Beta exposes only one Ingress port (`18317`) across single-image and native builds, and **new installations no longer use a fixed `/console` default or unprefixed `/v1/*`**:
+::: warning v2 entries, prefixes, and proxy rules differ from 1.x
+v2 exposes only one Ingress port (`18317`) across single-image and native builds, and **new installations no longer use a fixed `/console` default or unprefixed `/v1/*`**:
 
 - The console lives at the **Control Base Path** committed at installation or upgrade (for example `/<16-char-random>`, with frontend APIs at `<control-prefix>/api/v2/*`; existing v2 deployments that already committed `/console` keep `/console`).
 - Managed (`New Managed`, `Adopt`, `Upgrade Managed`) model traffic lives under an **Inference Base Path** (or an explicitly confirmed shared prefix) as `<origin><inference-prefix>` followed by the original protocol subpath.
@@ -13,11 +13,11 @@ v2 Beta exposes only one Ingress port (`18317`) across single-image and native b
 The split table, 1.x Nginx example, and `/management.html` troubleshooting below target **1.x Stable** (and external CPA proxy references).
 :::
 
-This guide uses a 1.x Stable same-domain setup (see the v2 Beta notes and verification below for v2):
+This guide uses a 1.x Legacy same-domain setup (see the v2 notes and verification below for v2):
 
 - CPAMP 1.x panel: `https://your-domain.com/management.html`
-- CPAMP v2 Beta console: `https://your-domain.com/<control-prefix>` (existing `/console` installs keep `/console`)
-- CPAMP v2 Beta Managed inference: `https://your-domain.com/<inference-prefix>/...` (External uses the External CPA's own real URL)
+- CPAMP v2 console: `https://your-domain.com/<control-prefix>` (existing `/console` installs keep `/console`)
+- CPAMP v2 Managed inference: `https://your-domain.com/<inference-prefix>/...` (External uses the External CPA's own real URL)
 - CPA / CLI Proxy API (1.x or direct External): `https://your-domain.com/v1/...`
 - CPA OAuth callbacks, Codex API, Amp routes, and other CPA-side endpoints
 
@@ -35,7 +35,7 @@ For most deployments, use separate domains or subdomains for CPAMP and CPA. Read
 
 ## Route boundaries
 
-The table below is the **1.x Stable** split (for v2 Beta, pass full prefixed paths—or the whole origin—unchanged to Ingress `18317` without splitting or stripping):
+The table below is the **1.x Legacy** split (for v2, pass full prefixed paths—or the whole origin—unchanged to Ingress `18317` without splitting or stripping):
 
 | Traffic                                      | Recommended backend | Notes                                                                                                                                                  |
 | -------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -51,7 +51,7 @@ The table below is the **1.x Stable** split (for v2 Beta, pass full prefixed pat
 | New paths without explicit ownership         | CPA `:8317`         | Avoid blocking future CPA endpoints, except `/v8/management/*` (see above).                                                                             |
 | RESP Pub/Sub / RESP pop                      | Direct CPA `:8317`  | Cannot go through an HTTP reverse proxy.                                                                                                               |
 
-This `/v8/management/config/api-keys[/*]` read-only route belongs to the 1.x Stable `/management.html` management surface. v2 Beta does not serve `/management.html`, and the public Ingress refuses the whole `/v8/management/*` namespace (even under shared-entry mode, `/v8` and `/v0` stay blocked); CPA `v8.1.29` plugin management routes `/v8/management/plugin-routes/<plugin id>/*subpath` and plugin management endpoints registered under `/v0/management/<plugin-route>` are proxied only internally by the Manager for verified admins (using the saved CPA management key), and the public Ingress also returns `404` for them. Plugin pages themselves share the Console origin, which is the trusted-plugin trust boundary; see [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary).
+This `/v8/management/config/api-keys[/*]` read-only route belongs to the 1.x Legacy `/management.html` management surface. v2 does not serve `/management.html`, and the public Ingress refuses the whole `/v8/management/*` namespace (even under shared-entry mode, `/v8` and `/v0` stay blocked); CPA `v8.1.29` plugin management routes `/v8/management/plugin-routes/<plugin id>/*subpath` and plugin management endpoints registered under `/v0/management/<plugin-route>` are proxied only internally by the Manager for verified admins (using the saved CPA management key), and the public Ingress also returns `404` for them. Plugin pages themselves share the Console origin, which is the trusted-plugin trust boundary; see [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary).
 
 1.x Stable recommended architecture:
 
@@ -89,7 +89,7 @@ remote-management:
 
 Even when both containers are in the same Docker network, CPA usually does not see the request source as `localhost`, so `allow-remote: true` is required.
 
-1.x Stable recommended CPA version (1.x Stable historical compatibility only; v2 Beta supports CPA v8 only—current `v2` Embedded pins `v8.1.29` (`v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`, and `v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`), External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification—rejecting `< 8` and `9+` without promising future major versions):
+1.x Legacy recommended CPA version (1.x historical compatibility only; v2 supports CPA v8 only—current `v2` Embedded pins `v8.1.29` (`v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`, and `v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`), External requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification—rejecting `< 8` and `9+` without promising future major versions):
 
 ```text
 v7.1.39+
@@ -155,10 +155,10 @@ If CPA already runs on the host machine, omit the CPA service and point the Ngin
 
 ## Nginx HTTP example
 
-The full split example below targets the **1.x Stable** `/management.html` panel. For **v2 Beta**, do not reuse `location = / { return 302 /management.html; }` or the 1.x path split—the snippet below is a **self-contained minimal v2 Beta `nginx.conf`** (`events` plus `http`-scoped `map $http_upgrade $connection_upgrade`, `upstream cpamp`, and `server` all live in the same config so `$connection_upgrade` is never undefined; if you use a `conf.d/*.conf` layout instead, keep `map` inside `http {}` in `nginx.conf` and place `upstream`/`server` in `conf.d/`, switching `127.0.0.1:18317` to `cpamp:18317` when Nginx shares the Docker Compose network):
+The full split example below targets the **1.x Legacy** `/management.html` panel. For **v2**, do not reuse `location = / { return 302 /management.html; }` or the 1.x path split—the snippet below is a **self-contained minimal v2 `nginx.conf`** (`events` plus `http`-scoped `map $http_upgrade $connection_upgrade`, `upstream cpamp`, and `server` all live in the same config so `$connection_upgrade` is never undefined; if you use a `conf.d/*.conf` layout instead, keep `map` inside `http {}` in `nginx.conf` and place `upstream`/`server` in `conf.d/`, switching `127.0.0.1:18317` to `cpamp:18317` when Nginx shares the Docker Compose network):
 
 ```nginx
-# Self-contained minimal v2 Beta nginx.conf (http-scoped map, SSE + WebSocket enabled, exact encoded URI preserved)
+# Self-contained minimal v2 nginx.conf (http-scoped map, SSE + WebSocket enabled, exact encoded URI preserved)
 events {
     worker_connections 1024;
 }
@@ -399,7 +399,7 @@ ports:
 
 ## CPAMP first setup (1.x Stable)
 
-For v2 Beta, do not use this `/management.html` first-setup flow; run host `cpamp initialize` and complete the browser Handoff wizard as described in [v2 Docker deployment](./docker.md).
+For v2, do not use this `/management.html` first-setup flow; run host `cpamp initialize` and complete the browser Handoff wizard as described in [v2 Docker deployment](./docker.md).
 
 Open:
 
@@ -438,12 +438,12 @@ For Linux Docker environments, it is usually better to put CPA and CPAMP in the 
 
 ## Verification
 
-After configuring Nginx, test in this order. The first block targets **v2 Beta**; the commands afterward target the **1.x Stable** `/management.html` panel.
+After configuring Nginx, test in this order. The first block targets **v2**; the commands afterward target the **1.x Legacy** `/management.html` panel.
 
-The v2 Beta console lives at the `<control-prefix>` committed at setup or upgrade (existing `/console` deployments keep `/console`) and returns HTML only on browser-style navigation (`Accept: text/html`):
+The v2 console lives at the `<control-prefix>` committed at setup or upgrade (existing `/console` deployments keep `/console`) and returns HTML only on browser-style navigation (`Accept: text/html`):
 
 ```bash
-# 1. v2 Beta console should return 200 with Accept: text/html (substitute your committed <control-prefix>)
+# 1. v2 console should return 200 with Accept: text/html (substitute your committed <control-prefix>)
 curl -sI -H 'Accept: text/html' https://your-domain.com/<control-prefix>
 
 # 2. Managed inference requests must include <inference-prefix> and a Client Key (unstripped)
@@ -602,7 +602,7 @@ If the CPAMP panel later shows 401 / 404 on configuration, logs, or Credential M
 
 Avoid sending every uncertain path to CPAMP by default, because it may interfere with native CPA routes or future CPA endpoints.
 
-### Requests fail with redirect errors behind Cloudflare Access or an authenticating proxy (v2 Beta)
+### Requests fail with redirect errors behind Cloudflare Access or an authenticating proxy (v2)
 
 If CPAMP v2 sits behind Cloudflare Access or a similar same-origin authenticating reverse proxy and Full Web requests fail due to missing edge cookies or `redirect: 'error'`:
 

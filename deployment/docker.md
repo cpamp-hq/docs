@@ -3,10 +3,10 @@
 ## v2：单镜像安装
 
 ::: warning 请先区分版本通道
-本节面向 v2 单镜像部署。下文原有的 1.x 单服务或独立 CPA Compose 示例仍属 **1.x 稳定线**说明；`bin/install-cpamp.sh` 默认也仍安装 1.x。切勿把 1.x 数据卷直接挂进 v2：从 1.x 升级默认运行与所选 v2 版本同版的 `bin/upgrade-cpamp-v2.sh`，再在浏览器完成升级向导，见[升级与回滚](../operations/update.md)。
+本节面向 v2 单镜像部署。下文原有的 1.x 单服务或独立 CPA Compose 示例仍属 **1.x 历史版本（`maint/1.14`）**说明；`bin/install-cpamp.sh` 也仅用于 1.x。切勿把 1.x 数据卷直接挂进 v2：从 1.x 升级默认运行与所选 v2 版本同版的 `bin/upgrade-cpamp-v2.sh`，再在浏览器完成升级向导，见[升级与回滚](../operations/update.md)。
 :::
 
-镜像使用 `seakee/cpamp` 或 `ghcr.io/cpamp-hq/cpamp`，当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index 镜像（历史 `v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` 单架构）。生产部署请固定已发布镜像的摘要。旧 Docker Hub 仓库上的 Beta 过渡别名不会覆盖 1.x `:latest`，见[发布与镜像通道](../reference/releases.md)。
+镜像使用 `seakee/cpamp` 或 `ghcr.io/cpamp-hq/cpamp`（主标签 `:latest` / `:slim` / `:full` / `:2` / `:2.0`），当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index 镜像（历史 `v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` 单架构）。生产部署请固定已发布镜像的摘要。1.x 历史维护镜像保留在 `:1` / `:1.14`，见[发布与镜像通道](../reference/releases.md)。
 
 ### 镜像构建目标：`full` 与 `slim`
 
@@ -112,7 +112,7 @@ Docker 是新部署最省心的方式。CPAMP 镜像包含 Manager Server 和内
 
 想让脚本检查环境并生成 Compose 文件，可以先看 [一键安装脚本](./installer.md)。下面的内容适合手动维护 Compose 或把 CPAMP 合入已有部署。
 
-1.x Stable 新部署建议使用 Manager Server 托管面板（v2 Beta 使用上文在向导或升级时提交的控制入口前缀；已有 `/console` 实例保持不变）：
+1.x 历史版本新部署使用 Manager Server 托管面板（v2 使用上文在向导或升级时提交的控制入口前缀；已有 `/console` 实例保持不变）：
 
 ```text
 http://<host>:18317/management.html

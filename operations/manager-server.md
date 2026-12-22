@@ -1,10 +1,10 @@
 # Manager Server 指南（1.x Stable 参考）
 
 ::: warning 本页主要面向 1.x Stable 参考
-下文的 `:18317/management.html` 首次 setup、单进程环境变量与 `/usage-service/*`、`/v0/management/*` 运行时接口属于 **1.x Stable** 参考。如果你部署或运维 **v2 Beta**，请先阅读 [CPAMP 与 CPA 如何协作](../guide/runtime-model.md) 了解单镜像/Native Launcher、Host `initialize` Handoff 与控制/推理前缀边界。
+下文的 `:18317/management.html` 首次 setup、单进程环境变量与 `/usage-service/*`、`/v0/management/*` 运行时接口属于 **1.x 历史版本**参考。如果你部署或运维 **v2**，请先阅读 [CPAMP 与 CPA 如何协作](../guide/runtime-model.md) 了解单镜像/Native Launcher、Host `initialize` Handoff 与控制/推理前缀边界。
 :::
 
-Manager Server 是完整 CPAMP 体验的后端。1.x Stable 中它托管 `management.html` 面板；v2 Beta 中它托管控制台，浏览器入口是安装或升级时提交的**控制入口前缀（Control Base Path）**（新安装预填 16 位加密随机前缀而不再默认 `/console`，先前已提交 `/console` 的旧实例保持 `/console`，前端 API 位于 `<控制前缀>/api/v2/*`；Managed 模型入口使用独立提交的推理前缀或显式确认的共用前缀）。v2 不提供 `/management.html`（访问返回 404）。它保存本地 SQLite，用采集器消费 CPA 用量队列，并用 CPAMP 管理员密钥保护管理能力。
+Manager Server 是完整 CPAMP 体验的后端。1.x 中它托管 `management.html` 面板；v2 中它托管控制台，浏览器入口是安装或升级时提交的**控制入口前缀（Control Base Path）**（新安装预填 16 位加密随机前缀而不再默认 `/console`，先前已提交 `/console` 的旧实例保持 `/console`，前端 API 位于 `<控制前缀>/api/v2/*`；Managed 模型入口使用独立提交的推理前缀或显式确认的共用前缀）。v2 不提供 `/management.html`（访问返回 404）。它保存本地 SQLite，用采集器消费 CPA 用量队列，并用 CPAMP 管理员密钥保护管理能力。
 
 普通用户通常不需要从头阅读本页。根据目标直接进入对应文档：
 
@@ -20,11 +20,11 @@ Manager Server 是完整 CPAMP 体验的后端。1.x Stable 中它托管 `manage
 当你打开下面入口时，使用的是 Manager Server 模式：
 
 ```text
-v2 Beta:      https://<host>/<control-prefix>   （安装或升级时提交；旧 /console 实例保持不变）
-1.x Stable:   http://<host>:18317/management.html
+v2:           https://<host>/<control-prefix>   （安装或升级时提交；旧 /console 实例保持不变）
+1.x Legacy:   http://<host>:18317/management.html
 ```
 
-v2 Beta 不提供 `/management.html`，访问返回 404。上表的 v2 地址以安装或升级时提交的控制前缀为准，控制台和前端 API 都位于该前缀下。下文的首次 setup 流程属于 1.x Stable；v2 Beta 的首次安装使用 Host `initialize` Handoff，见 [v2 Docker](../deployment/docker.md)。
+v2 不提供 `/management.html`，访问返回 404。上表的 v2 地址以安装或升级时提交的控制前缀为准，控制台和前端 API 都位于该前缀下。下文的首次 setup 流程属于 1.x 历史版本；v2 的首次安装使用 Host `initialize` Handoff，见 [v2 Docker](../deployment/docker.md)。
 
 当 CPA 自己托管下面入口时，属于 CPAMP 轻量面板：
 
@@ -109,7 +109,7 @@ setup 后：
 
 请求监控依赖 CPA 用量发布和 CPA 用量队列。
 
-- **v2 Beta**：仅支持 **CPA v8**（拒绝低于 v8 的版本与 9+，也不承诺未来主版本）。当前 `v2`（`v2.0.0-beta.3+`）Embedded 官方 CPA 固定为 **`v8.1.29`**（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）；External 要求 CPA v8 且最低 **`v8.0.55`** 并通过真实资格检查；正向 Managed 升级来源（`upgrade cpa-import`）也须已为 CPA v8。
+- **v2**：仅支持 **CPA v8**（拒绝低于 v8 的版本与 9+，也不承诺未来主版本）。当前 `v2`（`v2.0.0-beta.3+`）Embedded 官方 CPA 固定为 **`v8.1.29`**（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）；External 要求 CPA v8 且最低 **`v8.0.55`** 并通过真实资格检查；正向 Managed 升级来源（`upgrade cpa-import`）也须已为 CPA v8。
 - **1.x Stable**（仅限 1.x 历史兼容范围）：
 
 1.x Stable 最低要求：

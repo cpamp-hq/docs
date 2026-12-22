@@ -79,6 +79,6 @@ sudo systemctl start cpamp.service
 - `SQLite database not found at ...` / `is empty` / `does not look like a CPAMP Manager Server database`：`--db-path` 指向了错误路径或新挂载的空卷；保持服务停止并核对实际数据卷映射。
 - 生成的新密钥未及时保存：在服务保持停止的状态下重新运行同一命令，会生成新的随机密钥。
 
-## 1.x（升级前）
+## 1.x 历史版本（升级前）
 
-1.x Stable 部署（如 `docker-compose.manager.yml`、`install-cpamp.sh` 的 `CPAMP_OPERATION=repair` 或多平台 1.x 原生二进制）的重置步骤与 v2 单镜像不同，请参阅 1.x 稳定版文档：[重置管理员密钥（1.x Stable）](https://cpamp-docs.seakee.dev/operations/reset-admin-key.html)。
+1.x（`maint/1.14`）部署（如 `docker-compose.manager.yml`、`install-cpamp.sh` 的 `CPAMP_OPERATION=repair` 或多平台 1.x 原生二进制）的重置步骤与 v2 单镜像不同，请参阅 1.x 历史版本文档：[重置管理员密钥（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/operations/reset-admin-key.html)。

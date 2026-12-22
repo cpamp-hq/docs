@@ -1,8 +1,8 @@
-# 原生包部署（v2 Beta 支持 Linux / macOS / Windows 六平台）
+# 原生包部署（v2 支持 Linux / macOS / Windows 六平台）
 
-## v2 Beta：六平台原生包（linux / darwin / windows）
+## v2：六平台原生包（linux / darwin / windows）
 
-自 `v2.0.0-beta.6+` 起，v2 Beta 原生发行资产覆盖 **6 个平台**（`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`），均内置固定官方 CPA `v8.1.29`。历史预发布版本中，`v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`），`v2.0.0-beta.3` 至 `v2.0.0-beta.5` 仅提供 `linux_amd64` 与 `linux_arm64` 两个平台（内置 CPA `v8.1.12`），`v2.0.0-beta.6` 至 `v2.0.0-beta.7` 提供 6 个平台（内置 CPA `v8.1.12`）。请从对应的 GitHub Prerelease 手动下载与宿主机匹配的归档，并按同版 `checksums.txt` 校验；不要用 1.x 的 `cpa-manager-plus_<ver>_<os>_<arch>` 命名推算 v2 下载地址。若需通过单镜像容器部署，可在 `linux/amd64` 或 `linux/arm64` 宿主机运行 [Embedded Beta](./docker.md)。
+自 `v2.0.0-beta.6+` 起，v2 原生发行资产覆盖 **6 个平台**（`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`），均内置固定官方 CPA `v8.1.29`。历史预发布版本中，`v2.0.0-beta.1` 与 `v2.0.0-beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`），`v2.0.0-beta.3` 至 `v2.0.0-beta.5` 仅提供 `linux_amd64` 与 `linux_arm64` 两个平台（内置 CPA `v8.1.12`），`v2.0.0-beta.6` 至 `v2.0.0-beta.7` 提供 6 个平台（内置 CPA `v8.1.12`）。请从对应的 GitHub Release 下载与宿主机匹配的归档，并按同版 `checksums.txt` 校验；不要用 1.x 的 `cpa-manager-plus_<ver>_<os>_<arch>` 命名推算 v2 下载地址。若需通过单镜像容器部署，可在 `linux/amd64` 或 `linux/arm64` 宿主机运行 [Embedded Docker](./docker.md)。
 
 macOS 与 Windows 首版原生包均为**未签名二进制**（尚未加入 Apple 公证或 Windows Authenticode 签名）；`cpamp-slot_<tag>_linux_{amd64,arm64}.tar.gz` 离线签名槽位包及在线槽位/CPA 自更新仅支持 **Linux 双架构**，`windows/arm64` 目前通过交叉编译生成并完成 PE 头与 SHA-256 校验（尚无原生 ARM64 实机验证）。
 
@@ -194,7 +194,7 @@ $env:USAGE_DATA_DIR = "$PWD\data"
 
 不想使用 Docker 时，可以直接运行 CPAMP 原生包。它适合已有进程管理、systemd、launchd 或 Windows 服务托管习惯的环境。
 
-原生包模式仍然是 Manager Server 模式：二进制会托管 `/management.html`，本地保存 SQLite 数据，并使用 CPAMP 管理员密钥登录。本节的 `:18317/management.html` 入口属于 1.x Stable；v2 Beta 使用安装或升级时提交的控制前缀（已有 `/console` 实例保持不变）。它不是旧 CPA-Manager 的“给 CPA 端口面板外接 Usage Service”工作流。
+原生包模式仍然是 Manager Server 模式：二进制会托管 `/management.html`，本地保存 SQLite 数据，并使用 CPAMP 管理员密钥登录。本节的 `:18317/management.html` 入口属于 1.x 历史版本；v2 使用安装或升级时提交的控制前缀（已有 `/console` 实例保持不变）。它不是旧 CPA-Manager 的“给 CPA 端口面板外接 Usage Service”工作流。
 
 如果只想安装 CPAMP 原生包，可以使用 [一键安装脚本](./installer.md)。脚本不会原生安装 CPA；完整新部署仍建议用 Docker。
 
@@ -437,7 +437,7 @@ sudo systemctl start cpa-manager-plus
 
 ## 验证（1.x Stable）
 
-以下命令适用于 **1.x Stable**（`/usage-service/info` 与根路径 `/status` 为 1.x 接口；v2 Beta 请验证 `/health` 返回 `200`、登录已提交的 `<control-prefix>` 控制台，并通过 `<inference-prefix>/v1/models` 或外部 CPA 实测模型请求）：
+以下命令适用于 **1.x 历史版本**（`/usage-service/info` 与根路径 `/status` 为 1.x 接口；v2 请验证 `/health` 返回 `200`、登录已提交的 `<control-prefix>` 控制台，并通过 `<inference-prefix>/v1/models` 或外部 CPA 实测模型请求）：
 
 ```bash
 curl http://127.0.0.1:18317/health

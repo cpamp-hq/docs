@@ -3,16 +3,26 @@ import { join } from 'node:path';
 import { defineConfig, type DefaultTheme } from 'vitepress';
 import { channel } from './channel';
 
+const isV2 = channel.major === 2;
+
 const versionNav = (english: boolean): DefaultTheme.NavItem => ({
-  text: channel.beta ? 'v2 Beta' : english ? '1.x Stable' : '1.x 稳定版',
+  text: channel.legacy
+    ? english
+      ? '1.x (Legacy)'
+      : '1.x（历史版本）'
+    : channel.beta
+      ? 'v2 Beta'
+      : english
+        ? 'v2'
+        : 'v2 稳定版',
   items: [
-    { text: english ? '1.x Stable' : '1.x 稳定版', link: `https://cpamp-docs.seakee.dev/${english ? 'en/' : ''}` },
-    { text: 'v2 Beta', link: `https://cpamp-docs.seakee.dev/next/${english ? 'en/' : ''}` },
+    { text: english ? 'v2' : 'v2 稳定版', link: `https://cpamp-docs.seakee.dev/${english ? 'en/' : ''}` },
+    { text: english ? '1.x (Legacy)' : '1.x（历史版本）', link: `https://cpamp-docs.seakee.dev/v1/${english ? 'en/' : ''}` },
   ],
 });
 
 const homeUrl = (english: boolean) => (english ? 'https://cpamp.seakee.dev/' : 'https://cpamp.seakee.dev/zh/');
-const demoUrl = 'https://cpamp-demo.seakee.dev/v2/';
+const demoUrl = 'https://cpamp-demo.seakee.dev/';
 
 const zhNav: DefaultTheme.NavItem[] = [
   { text: '指南', link: '/guide/getting-started', activeMatch: '^/(guide|deployment)/' },
@@ -47,14 +57,14 @@ const zhSidebar: DefaultTheme.Sidebar = [
   {
     text: '安装部署',
     items: [
-      { text: channel.beta ? '安装 v2 Beta（Docker）' : 'Docker 部署', link: '/deployment/docker' },
-      ...(channel.beta ? [{ text: 'Docker 宿主目录存储', link: '/deployment/host-bind-storage' }] : []),
-      ...(channel.beta ? [{ text: 'AI Agent 部署与升级', link: '/deployment/agent-playbook' }] : []),
+      { text: isV2 && channel.beta ? '安装 v2 Beta（Docker）' : 'Docker 部署', link: '/deployment/docker' },
+      ...(isV2 ? [{ text: 'Docker 宿主目录存储', link: '/deployment/host-bind-storage' }] : []),
+      ...(isV2 ? [{ text: 'AI Agent 部署与升级', link: '/deployment/agent-playbook' }] : []),
       { text: '原生包部署', link: '/deployment/native' },
       { text: '原生包后台控制（1.x）', link: '/deployment/native-background-control' },
       { text: '反向代理', link: '/deployment/reverse-proxy' },
       { text: '安装轻量面板', link: '/deployment/cpa-panel' },
-      { text: channel.beta ? '脚本手动部署与升级' : '一键安装器', link: '/deployment/installer' },
+      { text: isV2 ? '脚本手动部署与升级' : '一键安装器', link: '/deployment/installer' },
     ],
   },
   {
@@ -81,8 +91,8 @@ const zhSidebar: DefaultTheme.Sidebar = [
       { text: '更新 CPAMP', link: '/operations/update' },
       { text: '备份与恢复', link: '/operations/backup' },
       { text: '重置管理员密钥', link: '/operations/reset-admin-key' },
-      ...(channel.beta ? [{ text: '导出 CPA Management Key', link: '/operations/export-cpa-management-key' }] : []),
-      { text: channel.beta ? 'Manager Server（1.x 参考）' : 'Manager Server', link: '/operations/manager-server' },
+      ...(isV2 ? [{ text: '导出 CPA Management Key', link: '/operations/export-cpa-management-key' }] : []),
+      { text: isV2 ? 'Manager Server（1.x 参考）' : 'Manager Server', link: '/operations/manager-server' },
       { text: '配置与数据目录', link: '/operations/configuration' },
       { text: '请求监控为空', link: '/troubleshooting/request-monitoring' },
     ],
@@ -98,7 +108,7 @@ const zhSidebar: DefaultTheme.Sidebar = [
       { text: '能力矩阵', link: '/reference/capability-matrix' },
       { text: '版本说明', link: '/reference/releases' },
       { text: '第三方插件开发与开放接入', link: '/reference/plugin-development' },
-      { text: channel.beta ? '从 CPA-Manager 迁移（1.x 参考）' : '从 CPA-Manager 迁移', link: '/migration/from-cpa-manager' },
+      { text: isV2 ? '从 CPA-Manager 迁移（1.x 参考）' : '从 CPA-Manager 迁移', link: '/migration/from-cpa-manager' },
       { text: '性能优化记录（2026-07）', link: '/operations/performance-optimization-2026-07-10' },
     ],
   },
@@ -117,14 +127,14 @@ const enSidebar: DefaultTheme.Sidebar = [
   {
     text: 'Install and deploy',
     items: [
-      { text: channel.beta ? 'Install v2 Beta (Docker)' : 'Docker deployment', link: '/en/deployment/docker' },
-      ...(channel.beta ? [{ text: 'Host bind storage', link: '/en/deployment/host-bind-storage' }] : []),
-      ...(channel.beta ? [{ text: 'Deploy & upgrade with AI agents', link: '/en/deployment/agent-playbook' }] : []),
+      { text: isV2 && channel.beta ? 'Install v2 Beta (Docker)' : 'Docker deployment', link: '/en/deployment/docker' },
+      ...(isV2 ? [{ text: 'Host bind storage', link: '/en/deployment/host-bind-storage' }] : []),
+      ...(isV2 ? [{ text: 'Deploy & upgrade with AI agents', link: '/en/deployment/agent-playbook' }] : []),
       { text: 'Native packages', link: '/en/deployment/native' },
       { text: 'Native background control (1.x)', link: '/en/deployment/native-background-control' },
       { text: 'Reverse proxy', link: '/en/deployment/reverse-proxy' },
       { text: 'Install the Lightweight Panel', link: '/en/deployment/cpa-panel' },
-      { text: channel.beta ? 'Script deployment & upgrade' : 'One-click installer', link: '/en/deployment/installer' },
+      { text: isV2 ? 'Script deployment & upgrade' : 'One-click installer', link: '/en/deployment/installer' },
     ],
   },
   {
@@ -151,8 +161,8 @@ const enSidebar: DefaultTheme.Sidebar = [
       { text: 'Upgrade CPAMP', link: '/en/operations/update' },
       { text: 'Backup and restore', link: '/en/operations/backup' },
       { text: 'Reset the Admin Key', link: '/en/operations/reset-admin-key' },
-      ...(channel.beta ? [{ text: 'Export the CPA Management Key', link: '/en/operations/export-cpa-management-key' }] : []),
-      { text: channel.beta ? 'Manager Server (1.x reference)' : 'Manager Server', link: '/en/operations/manager-server' },
+      ...(isV2 ? [{ text: 'Export the CPA Management Key', link: '/en/operations/export-cpa-management-key' }] : []),
+      { text: isV2 ? 'Manager Server (1.x reference)' : 'Manager Server', link: '/en/operations/manager-server' },
       { text: 'Configuration and data directory', link: '/en/operations/configuration' },
       { text: 'Monitoring has no data', link: '/en/troubleshooting/request-monitoring' },
     ],
@@ -168,7 +178,7 @@ const enSidebar: DefaultTheme.Sidebar = [
       { text: 'Capability matrix', link: '/en/reference/capability-matrix' },
       { text: 'Releases', link: '/en/reference/releases' },
       { text: 'Third-party plugin development', link: '/en/reference/plugin-development' },
-      { text: channel.beta ? 'Migrate from CPA-Manager (1.x reference)' : 'Migrate from CPA-Manager', link: '/en/migration/from-cpa-manager' },
+      { text: isV2 ? 'Migrate from CPA-Manager (1.x reference)' : 'Migrate from CPA-Manager', link: '/en/migration/from-cpa-manager' },
       { text: 'Performance notes (2026-07)', link: '/en/operations/performance-optimization-2026-07-10' },
     ],
   },
@@ -243,9 +253,11 @@ export default defineConfig({
     ['link', { rel: 'apple-touch-icon', href: `${channel.base}apple-touch-icon.png`, sizes: '180x180' }],
     ['meta', { name: 'theme-color', content: '#005cff' }],
     ['meta', { property: 'og:site_name', content: 'CPAMP Docs' }],
-    ...(channel.beta ? ([['meta', { name: 'robots', content: 'noindex' }]] as const) : []),
+    ...(channel.beta || channel.legacy
+      ? ([['meta', { name: 'robots', content: channel.legacy ? 'noindex, follow' : 'noindex' }]] as const)
+      : []),
   ],
-  sitemap: channel.beta ? undefined : { hostname: 'https://cpamp-docs.seakee.dev/' },
+  sitemap: channel.beta || channel.legacy ? undefined : { hostname: 'https://cpamp-docs.seakee.dev' },
   transformPageData(pageData, { siteConfig }) {
     const isEnglish = pageData.relativePath.startsWith('en/');
     const siteTitle = 'CPAMP';
@@ -312,7 +324,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/v2/">在线演示</a> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · 基于 MIT 许可证发布',
+            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/">在线演示</a> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · 基于 MIT 许可证发布',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {
@@ -349,7 +361,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/v2/">Live demo</a> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · Released under the MIT License',
+            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/">Live demo</a> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · Released under the MIT License',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {

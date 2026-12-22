@@ -2,17 +2,17 @@
 
 客户端只使用普通 **Client API Key** 与对应模型网关地址。不要把 CPAMP **Admin Key**（仅用于登录控制台与 `/api/v2/*`）或 **CPA Management Key**（仅由 Manager 服务端管理 CPA）填进任何模型客户端。在 1.x 和 v2 **External**（连接外部 CPA）模式下，不要把模型客户端指向 CPAMP，CPAMP 不承接 External 模型的转发或改道。
 
-打开 [API 密钥演示](https://cpamp-demo.seakee.dev/v2/api-keys)可以查看虚构的客户端密钥、接入地址和激活状态，不会修改真实 CPA。
+打开 [API 密钥演示](https://cpamp-demo.seakee.dev/api-keys)可以查看虚构的客户端密钥、接入地址和激活状态，不会修改真实 CPA。
 
-::: tip 按部署形态区分接入地址（v2 Beta vs 1.x）
+::: tip 按部署形态区分接入地址（v2 vs 1.x）
 
-- **v2 Beta Managed（New Managed / Adopt / Upgrade Managed）**：客户端必须使用在向导（或升级/一次性补全）中提交的 **推理前缀（Inference Base Path）**，拼接原始协议路径（CPAMP Ingress 会在内部剥离一次推理前缀，**不支持**不带前缀的 `/v1/*` 或根路径 `/` 回退；容器内 `8317` 也不对外开放）：
+- **v2 Managed（New Managed / Adopt / Upgrade Managed）**：客户端必须使用在向导（或升级/一次性补全）中提交的 **推理前缀（Inference Base Path）**，拼接原始协议路径（CPAMP Ingress 会在内部剥离一次推理前缀，**不支持**不带前缀的 `/v1/*` 或根路径 `/` 回退；容器内 `8317` 也不对外开放）：
   - **OpenAI / Responses / 兼容客户端**：Base URL 带 `/v1`，即 `https://<host><inference-prefix>/v1`（示例接口：`.../v1/chat/completions`、`.../v1/responses`、`.../v1/models`）。
   - **Claude Code / Anthropic SDK**：Base URL 为 `https://<host><inference-prefix>`（**不要额外附加 `/v1`**，客户端自身会请求 `/v1/messages`）。
   - **Gemini CLI / Google GenAI SDK**：Base URL 为 `https://<host><inference-prefix>`（**不要额外附加 `/v1beta`**，客户端自身会请求 `/v1beta/models/...`）。
   - **Codex / Provider 协议与长连接**：Ingress 同时在 `<inference-prefix>` 下支持 `/openai/v1/...`、`/backend-api/codex/...`、`/api/provider/...`，以及 **SSE 流式**与 **WebSocket**（如 `/v1/responses`、Codex WS）。若经反向代理接入，反代不得剥离 `<inference-prefix>`，见[反向代理](../deployment/reverse-proxy.md)。
-- **v2 Beta External（Connect External / Upgrade External）**：CPAMP **不分配 Manager 推理前缀**，也不代理 External 的模型流量。客户端直接连接操作者自己**外部 CPA 的真实对外地址**（包括外部 CPA 自身已带的任何路径前缀）；流量归属、网络可达与反代仍完全属于外部 CPA 自身，Manager 仅负责密钥与配置编排及观测。
-- **1.x Stable**：按本页下面的 1.x 通用地址说明配置。
+- **v2 External（Connect External / Upgrade External）**：CPAMP **不分配 Manager 推理前缀**，也不代理 External 的模型流量。客户端直接连接操作者自己**外部 CPA 的真实对外地址**（包括外部 CPA 自身已带的任何路径前缀）；流量归属、网络可达与反代仍完全属于外部 CPA 自身，Manager 仅负责密钥与配置编排及观测。
+- **1.x 历史版本**：按本页下面的 1.x 通用地址说明配置。
 :::
 
 ## 客户端密钥管理、激活与恢复（v2 控制台）
@@ -42,7 +42,7 @@
 | 模型     | 使用 CPA 提供商暴露的模型名或别名。                                           |
 | 监控     | 请求通过 CPA 后，CPAMP 才能采集用量队列并展示在请求监控 / 用量分析中。        |
 
-1.x 同域名反向代理时，`/v1/*`、`/v1beta/*`、`/backend-api/codex/*` 这些客户端请求应转发到 CPA；v2 Beta Managed 则必须在反代中完整保留 `<inference-prefix>`，External 则继续直连外部 CPA。
+1.x 同域名反向代理时，`/v1/*`、`/v1beta/*`、`/backend-api/codex/*` 这些客户端请求应转发到 CPA；v2 Managed 则必须在反代中完整保留 `<inference-prefix>`，External 则继续直连外部 CPA。
 
 ## Codex
 

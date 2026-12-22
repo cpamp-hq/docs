@@ -16,7 +16,7 @@ hero:
       link: /guide/choosing-a-panel
     - theme: alt
       text: 在线演示
-      link: https://cpamp-demo.seakee.dev/v2/
+      link: https://cpamp-demo.seakee.dev/
 ---
 
 <script setup>
@@ -38,7 +38,7 @@ import homePreview from './images/home-zh.webp';
       <li><a href="./guide/choosing-a-panel.html">选择轻量面板或完整模式</a></li>
       <li><a href="./guide/getting-started.html">快速开始</a></li>
       <li><a href="./deployment/cpa-panel.html">安装轻量面板</a></li>
-      <li><a href="./deployment/docker.html">安装完整模式（v2 Beta）</a></li>
+      <li><a href="./deployment/docker.html">安装完整模式（v2）</a></li>
     </ul>
   </section>
   <section class="cpamp-doc-card">
@@ -93,4 +93,4 @@ import homePreview from './images/home-zh.webp';
 
 在线演示只用于浏览使用虚构数据的界面，不是部署或运行模式，也不能连接、管理或监控真实 CPA。
 
-[打开在线演示](https://cpamp-demo.seakee.dev/v2/)
+[打开在线演示](https://cpamp-demo.seakee.dev/)

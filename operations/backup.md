@@ -156,6 +156,6 @@ sudo ./bin/cpamp restore-pre-migrate --latest \
 
 恢复完成后，若此前跨越了 SQLite `schema_generation`，需同步将容器镜像或原生包切回匹配该数据库代际的旧版本再启动服务，否则新版本再次启动仍会重新执行前向迁移。该命令同样仅覆盖 SQLite 与 `data.key`，不能替代上文的全卷停机备份。
 
-## 1.x（升级前）
+## 1.x 历史版本（升级前）
 
-在将 `v1.14.10` 实例离线升级到 v2 前，先停止 1.x 服务并完整备份原 1.x 数据卷/目录（`usage.sqlite`、WAL/SHM、`data.key`、存在时的 `usage-archives/`、配置与 `secrets/`）。1.x Stable 部署的日常备份、恢复与离线 `store-cpa-connection` 步骤请参阅 1.x 稳定版文档：[备份与恢复（1.x Stable）](https://cpamp-docs.seakee.dev/operations/backup.html)。
+在将 `v1.14.10` 实例离线升级到 v2 前，先停止 1.x 服务并完整备份原 1.x 数据卷/目录（`usage.sqlite`、WAL/SHM、`data.key`、存在时的 `usage-archives/`、配置与 `secrets/`）。1.x（`maint/1.14`）部署的日常备份、恢复与离线 `store-cpa-connection` 步骤请参阅 1.x 历史版本文档：[备份与恢复（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/operations/backup.html)。

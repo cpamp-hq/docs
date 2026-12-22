@@ -1,10 +1,10 @@
 # 脚本手动部署与升级
 
 ::: warning `bin/install-cpamp.sh` 仅适用于 1.x Stable
-原有的 `bin/install-cpamp.sh` 一键脚本只面向 **1.x Stable**（管理页面为 `:18317/management.html`），**不会**安装 v2 Beta，也**不能**把 1.x 数据迁移到 v2。如果你仍需维护 1.x 生产环境，请跳到文末的[1.x（升级前）](#_1-x-升级前)。
+原有的 `bin/install-cpamp.sh` 一键脚本只面向 **1.x 历史版本**（管理页面为 `:18317/management.html`），**不会**安装 v2，也**不能**把 1.x 数据迁移到 v2。如果你仍需维护 1.x 部署，请跳到文末的[1.x 历史版本（升级前）](#_1-x-历史版本-升级前)。
 :::
 
-v2 Beta 不需要整仓 `git clone`，即可直接通过版本锁定的单文件脚本或发行包完成全新安装、宿主机目录准备与 1.x → v2 受控升级。如果你想把整个过程交给 Claude Code、Codex、OpenClaw 或 Cursor 等 AI Agent 执行，请直接查看 [AI Agent 部署与升级指南](./agent-playbook.md)。
+CPAMP v2 不需要整仓 `git clone`，即可直接通过版本锁定的单文件脚本或发行包完成全新安装、宿主机目录准备与 1.x → v2 受控升级。如果你想把整个过程交给 Claude Code、Codex、OpenClaw 或 Cursor 等 AI Agent 执行，请直接查看 [AI Agent 部署与升级指南](./agent-playbook.md)。
 
 ## v2 可用脚本与安装入口一览
 
@@ -119,6 +119,6 @@ sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 
 Linux 完整参数与 macOS / Windows 非 Linux 安装、1.x 迁移和版本升级说明，请参考 [原生包部署](./native.md)。
 
-## 1.x（升级前）
+## 1.x 历史版本（升级前）
 
-如果你仍在维护 **1.x Stable** 生产环境，或准备先把早期 1.x 升级到受支持的 `v1.14.x` 基线再迁移 v2，`bin/install-cpamp.sh` 仍可按 1.x 文档照常使用。请阅读 1.x Stable 站点文档：[一键安装器（1.x Stable）](https://cpamp-docs.seakee.dev/deployment/installer.html)。
+如果你仍在维护 **1.x（`maint/1.14`）** 部署，或准备先把早期 1.x 升级到受支持的 `v1.14.x` 基线再迁移 v2，`bin/install-cpamp.sh` 仍可按 1.x 文档照常使用。请阅读 1.x 历史版本文档：[一键安装器（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/deployment/installer.html)。

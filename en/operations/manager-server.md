@@ -1,10 +1,10 @@
 # Manager Server guide (1.x Stable reference)
 
 ::: warning 1.x Stable reference
-The `:18317/management.html` first-setup flow, single-process environment variables, and `/usage-service/*` / `/v0/management/*` runtime endpoints on this page are a **1.x Stable** reference. For **v2 Beta**, start with [How CPAMP works with CPA](../guide/runtime-model.md) for the single-image/Native Launcher topology, host `initialize` Handoff, and committed control/inference prefix boundaries.
+The `:18317/management.html` first-setup flow, single-process environment variables, and `/usage-service/*` / `/v0/management/*` runtime endpoints on this page are a **1.x Legacy** reference. For **v2**, start with [How CPAMP works with CPA](../guide/runtime-model.md) for the single-image/Native Launcher topology, host `initialize` Handoff, and committed control/inference prefix boundaries.
 :::
 
-Manager Server is the backend for the full CPAMP experience. In 1.x Stable it hosts the `management.html` panel; in v2 Beta it hosts the console, whose browser entry is the **Control Base Path** committed at setup or upgrade (new installations pre-fill a 16-character CSPRNG prefix instead of defaulting to `/console`, existing `/console` deployments keep `/console`, and frontend APIs live at `<control-prefix>/api/v2/*`; Managed model traffic uses its committed inference prefix or explicit shared prefix). v2 does not serve `/management.html` (404). It stores local SQLite data, consumes the CPA usage queue through the collector, and protects management capabilities with the CPAMP Admin Key.
+Manager Server is the backend for the full CPAMP experience. In 1.x it hosts the `management.html` panel; in v2 it hosts the console, whose browser entry is the **Control Base Path** committed at setup or upgrade (new installations pre-fill a 16-character CSPRNG prefix instead of defaulting to `/console`, existing `/console` deployments keep `/console`, and frontend APIs live at `<control-prefix>/api/v2/*`; Managed model traffic uses its committed inference prefix or explicit shared prefix). v2 does not serve `/management.html` (404). It stores local SQLite data, consumes the CPA usage queue through the collector, and protects management capabilities with the CPAMP Admin Key.
 
 Most users do not need to read this page from top to bottom. Start with the document that matches your task:
 
@@ -20,11 +20,11 @@ This page is mainly for advanced deployments that need environment variables, cu
 When you open this entry point, you are using Manager Server mode:
 
 ```text
-v2 Beta:      https://<host>/<control-prefix>   (committed at setup/upgrade; existing /console kept)
-1.x Stable:   http://<host>:18317/management.html
+v2:           https://<host>/<control-prefix>   (committed at setup/upgrade; existing /console kept)
+1.x Legacy:   http://<host>:18317/management.html
 ```
 
-v2 Beta does not serve `/management.html`; it returns 404. Both the browser console and its frontend API live under the committed control prefix. The first-setup flow described below belongs to 1.x Stable; v2 Beta first installation uses the host `initialize` Handoff, see [v2 Docker](../deployment/docker.md).
+v2 does not serve `/management.html`; it returns 404. Both the browser console and its frontend API live under the committed control prefix. The first-setup flow described below belongs to 1.x Legacy; v2 first installation uses the host `initialize` Handoff, see [v2 Docker](../deployment/docker.md).
 
 When CPA itself serves this entry point, you are using the CPAMP Lightweight Panel:
 
@@ -111,7 +111,7 @@ After setup:
 
 Request monitoring requires CPA usage publishing and the CPA usage queue.
 
-- **v2 Beta**: supports **CPA v8** only (releases below v8 and 9+ are rejected, and future major versions are not promised). Embedded official CPA is pinned to **`v8.1.29`** on current `v2` (`v2.0.0-beta.3+`; `v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`, `v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`); External requires CPA v8 at **`v8.0.55`** or newer within v8 plus actual qualification; positive Managed upgrade sources (`upgrade cpa-import`) must also already run CPA v8.
+- **v2**: supports **CPA v8** only (releases below v8 and 9+ are rejected, and future major versions are not promised). Embedded official CPA is pinned to **`v8.1.29`** on current `v2` (`v2.0.0-beta.3+`; `v8.0.55` on historical `v2.0.0-beta.1` / `beta.2`, `v8.1.12` on `v2.0.0-beta.3`–`v2.0.0-beta.7`); External requires CPA v8 at **`v8.0.55`** or newer within v8 plus actual qualification; positive Managed upgrade sources (`upgrade cpa-import`) must also already run CPA v8.
 - **1.x Stable** (1.x historical compatibility only):
 
 1.x Stable minimum:

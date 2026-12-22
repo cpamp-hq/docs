@@ -1,8 +1,8 @@
 # Native background control
 
-This page covers both **v2 Beta** (a 6-platform native control summary) and **1.x Stable** (`cpa-manager-plusctl` / `cpa-manager-plusctl.ps1`) background control. For complete v2 installation, claiming, migration, and upgrade steps, see [v2 native deployment](./native.md).
+This page covers both **v2** (a 6-platform native control summary) and **1.x Legacy** (`cpa-manager-plusctl` / `cpa-manager-plusctl.ps1`) background control. For complete v2 installation, claiming, migration, and upgrade steps, see [v2 native deployment](./native.md).
 
-## v2 Beta native control overview
+## v2 native control overview
 
 Starting with `v2.0.0-beta.6+`, v2 native packages target 6 platforms across Linux, macOS, and Windows (historical `v2.0.0-beta.1` / `beta.2` shipped `linux/amd64` only, and `v2.0.0-beta.3`–`beta.5` shipped `linux/amd64` + `linux/arm64`). Control behavior differs by OS:
 

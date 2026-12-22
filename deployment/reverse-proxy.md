@@ -2,8 +2,8 @@
 
 如果你想用同一个域名访问 CPAMP 面板和 CPA API，就需要明确分流规则。HTTP 面板和 HTTP API 可以走反向代理；RESP Pub/Sub / RESP pop 不能走普通 HTTP 反向代理。
 
-::: warning v2 Beta 的入口、前缀与反代规则不同于 1.x
-v2 Beta 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口，**新安装不再使用固定的 `/console` 默认路径或无前缀 `/v1/*`**：
+::: warning v2 的入口、前缀与反代规则不同于 1.x
+v2 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口，**新安装不再使用固定的 `/console` 默认路径或无前缀 `/v1/*`**：
 
 - 控制台位于安装或升级时提交的 **Control Base Path**（例如 `/<随机16字符>`，前端 API 位于 `<control-prefix>/api/v2/*`；先前已提交 `/console` 的旧 v2 实例继续保留 `/console`）。
 - Managed（New Managed / Adopt / Upgrade Managed）模型流量位于独立的 **Inference Base Path**（或显式确认的共用前缀），格式为 `<origin><inference-prefix>` + 原始协议路径。
@@ -13,11 +13,11 @@ v2 Beta 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口
 下文路径分流表、1.x Nginx 拆分示例与 `/management.html` 排障项面向 **1.x Stable**（以及需要代理外部 CPA 时参考）。
 :::
 
-本文按 1.x Stable 的同域名部署来说明（v2 Beta 规则见下文「v2 Beta 反向代理说明」与末尾验证）：
+本文按 1.x 历史版本的同域名部署来说明（v2 规则见下文「v2 反向代理说明」与末尾验证）：
 
 - CPAMP 1.x 面板：`https://your-domain.com/management.html`
-- CPAMP v2 Beta 控制台：`https://your-domain.com/<control-prefix>`（先前已提交 `/console` 的旧实例继续为 `/console`）
-- CPAMP v2 Beta Managed 推理入口：`https://your-domain.com/<inference-prefix>/...`（External 模式使用外部 CPA 自身真实域名/路径）
+- CPAMP v2 控制台：`https://your-domain.com/<control-prefix>`（先前已提交 `/console` 的旧实例继续为 `/console`）
+- CPAMP v2 Managed 推理入口：`https://your-domain.com/<inference-prefix>/...`（External 模式使用外部 CPA 自身真实域名/路径）
 - CPA / CLI Proxy API（1.x 或 External 直连）：`https://your-domain.com/v1/...`
 - CPA OAuth 回调、Codex API、Amp 路由等 CPA 侧接口
 
@@ -35,7 +35,7 @@ v2 Beta 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口
 
 ## 路径边界
 
-下表是 **1.x Stable** 的分流规则（v2 Beta 把带前缀请求或整个 origin 原样透传给 `18317` Ingress，不要按此表拆分或剥离前缀）：
+下表是 **1.x 历史版本**的分流规则（v2 把带前缀请求或整个 origin 原样透传给 `18317` Ingress，不要按此表拆分或剥离前缀）：
 
 | 流量                                         | 推荐后端         | 说明                                                                                                    |
 | -------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------- |
@@ -51,7 +51,7 @@ v2 Beta 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口
 | 未明确归属的新路径                           | CPA `:8317`      | 避免阻断 CPA 未来新增接口（`/v8/management/*` 除外，见上）。                                            |
 | RESP Pub/Sub / RESP pop                      | 直连 CPA `:8317` | 不能经过 HTTP 反向代理。                                                                                |
 
-上述 `/v8/management/config/api-keys[/*]` 只读路由属于 1.x Stable 的 `/management.html` 管理面。v2 Beta 不提供 `/management.html`，公开 Ingress 也拒绝整个 `/v8/management/*`（即使在共用前缀模式下也不放行 `/v8` 与 `/v0`）；CPA `v8.1.29` 的插件管理路由 `/v8/management/plugin-routes/<插件 id>/*subpath` 与注册在 `/v0/management/<插件路由>` 的插件管理接口只在 CPAMP 内部由 Manager 代理给已认证管理员（使用服务端保存的 CPA 管理密钥），公开 Ingress 对其同样返回 `404`。插件页面本身与 Console 同源，这是受信任的插件信任边界，详见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
+上述 `/v8/management/config/api-keys[/*]` 只读路由属于 1.x 历史版本的 `/management.html` 管理面。v2 不提供 `/management.html`，公开 Ingress 也拒绝整个 `/v8/management/*`（即使在共用前缀模式下也不放行 `/v8` 与 `/v0`）；CPA `v8.1.29` 的插件管理路由 `/v8/management/plugin-routes/<插件 id>/*subpath` 与注册在 `/v0/management/<插件路由>` 的插件管理接口只在 CPAMP 内部由 Manager 代理给已认证管理员（使用服务端保存的 CPA 管理密钥），公开 Ingress 对其同样返回 `404`。插件页面本身与 Console 同源，这是受信任的插件信任边界，详见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
 
 1.x Stable 推荐架构：
 
@@ -89,7 +89,7 @@ remote-management:
 
 两个容器即使在同一个 Docker network 内，CPA 看到的访问来源也通常不是 `localhost`，所以 `allow-remote: true` 是必要的。
 
-1.x Stable 推荐 CPA 版本（仅限 1.x Stable 历史兼容范围；v2 Beta 仅支持 CPA v8，当前 `v2` 内置固定 `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`），External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查，拒绝 `< 8` 与 `9+` 且不承诺未来主版本）：
+1.x 历史版本推荐 CPA 版本（仅限 1.x 历史兼容范围；v2 仅支持 CPA v8，当前 `v2` 内置固定 `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`），External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查，拒绝 `< 8` 与 `9+` 且不承诺未来主版本）：
 
 ```text
 v7.1.39+
@@ -155,10 +155,10 @@ services:
 
 ## Nginx HTTP 示例
 
-以下完整拆分示例面向 **1.x Stable** 的 `/management.html` 面板。若部署 **v2 Beta**，请勿复用这里的 `location = / { return 302 /management.html; }` 或 1.x 路径拆分——下面是一份可直接作为最小 `nginx.conf` 使用的 **v2 Beta 自包含完整示例**（`events` + `http` 作用域内的 `map $http_upgrade $connection_upgrade`、`upstream cpamp` 与 `server` 均在同一配置中定义，不会出现未定义变量 `$connection_upgrade`；若采用 `conf.d/*.conf` 拆分目录，请把 `map` 留在 `nginx.conf` 的 `http {}` 块，并把 `upstream` 与 `server` 放入 `conf.d/`；若 Nginx 与 CPAMP 在同一 Docker Compose 网络中，将 `127.0.0.1:18317` 改为 `cpamp:18317`）：
+以下完整拆分示例面向 **1.x 历史版本**的 `/management.html` 面板。若部署 **v2**，请勿复用这里的 `location = / { return 302 /management.html; }` 或 1.x 路径拆分——下面是一份可直接作为最小 `nginx.conf` 使用的 **v2 自包含完整示例**（`events` + `http` 作用域内的 `map $http_upgrade $connection_upgrade`、`upstream cpamp` 与 `server` 均在同一配置中定义，不会出现未定义变量 `$connection_upgrade`；若采用 `conf.d/*.conf` 拆分目录，请把 `map` 留在 `nginx.conf` 的 `http {}` 块，并把 `upstream` 与 `server` 放入 `conf.d/`；若 Nginx 与 CPAMP 在同一 Docker Compose 网络中，将 `127.0.0.1:18317` 改为 `cpamp:18317`）：
 
 ```nginx
-# v2 Beta 最小完整 nginx.conf（map 位于 http 作用域，支持 SSE 与 WebSocket，保留原始编码 URI）
+# v2 最小完整 nginx.conf（map 位于 http 作用域，支持 SSE 与 WebSocket，保留原始编码 URI）
 events {
     worker_connections 1024;
 }
@@ -396,7 +396,7 @@ ports:
 
 ## CPAMP 首次 setup（1.x Stable）
 
-v2 Beta 请勿使用本节的 `/management.html` 首次 setup 流程；请按[v2 Docker 部署](./docker.md)运行宿主 `cpamp initialize` 并完成浏览器 Handoff 初始化。
+v2 请勿使用本节的 `/management.html` 首次 setup 流程；请按[v2 Docker 部署](./docker.md)运行宿主 `cpamp initialize` 并完成浏览器 Handoff 初始化。
 
 访问：
 
@@ -435,12 +435,12 @@ Linux Docker 环境则建议把 CPA 和 CPAMP 放到同一个 Docker network，�
 
 ## 验证
 
-配置完成后按顺序验证。下方前半部分面向 **v2 Beta**，后半部分命令面向 **1.x Stable** 的 `/management.html` 面板。
+配置完成后按顺序验证。下方前半部分面向 **v2**，后半部分命令面向 **1.x 历史版本**的 `/management.html` 面板。
 
-v2 Beta 控制台位于安装或升级时提交的 `<control-prefix>`（先前已提交 `/console` 的旧实例保持不变），只在浏览器式导航（`Accept: text/html`）下返回页面，因此验证时必须声明 `Accept: text/html`：
+v2 控制台位于安装或升级时提交的 `<control-prefix>`（先前已提交 `/console` 的旧实例保持不变），只在浏览器式导航（`Accept: text/html`）下返回页面，因此验证时必须声明 `Accept: text/html`：
 
 ```bash
-# 1. v2 Beta 控制台在携带 Accept: text/html 时应返回 200（请替换为实际提交的 <control-prefix>）
+# 1. v2 控制台在携带 Accept: text/html 时应返回 200（请替换为实际提交的 <control-prefix>）
 curl -sI -H 'Accept: text/html' https://your-domain.com/<control-prefix>
 
 # 2. Managed 模式模型推理接口应带 <inference-prefix>，使用普通 Client Key（不剥离前缀）
@@ -597,7 +597,7 @@ location ^~ /usage-service/ { proxy_pass http://cpamp; }
 
 不建议一开始就把所有不确定路径都转给 CPAMP，否则可能影响 CPA 原生接口或未来新增路由。
 
-### Cloudflare Access 等前置认证反代导致页面接口跳转或被拦截（v2 Beta）
+### Cloudflare Access 等前置认证反代导致页面接口跳转或被拦截（v2）
 
 如果 CPAMP v2 部署在 Cloudflare Access 或同类同源前置认证反代后面，且页面请求因未附带 Edge Cookie 被拦截或触发 `redirect: 'error'` 报错：
 

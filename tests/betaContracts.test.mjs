@@ -77,7 +77,7 @@ const extractBracedBlock = (source, headerPattern) => {
 };
 
 
-test('the reverse-proxy guard rejects duplicate slashes without rejecting canonical routes', { skip: !channel.beta }, () => {
+test('the reverse-proxy guard rejects duplicate slashes without rejecting canonical routes', { skip: channel.major !== 2 }, () => {
   for (const file of ['deployment/reverse-proxy.md', 'en/deployment/reverse-proxy.md']) {
     const doc = fs.readFileSync(path.join(ROOT, file), 'utf8');
     const match = doc.match(/if \(\$request_uri ~\* "([^"]+)"\) \{\s*return 404;\s*\}/);
@@ -94,7 +94,7 @@ test('the reverse-proxy guard rejects duplicate slashes without rejecting canoni
 
 test(
   'the v2 nginx example defines its upgrade map and forwards the full request without path rewriting',
-  { skip: !channel.beta },
+  { skip: channel.major !== 2 },
   async () => {
     const md = await getMarkdownRenderer();
 
@@ -157,7 +157,7 @@ test(
 
 test(
   'mode-specific URL examples and prefix contracts remain consistent across Local/Fresh/Copy-in, External, and Lite docs',
-  { skip: !channel.beta },
+  { skip: channel.major !== 2 },
   async () => {
     const md = await getMarkdownRenderer();
     const allFiles = collectMarkdownFiles(ROOT);
@@ -190,7 +190,7 @@ test(
   }
 );
 
-test('v2 examples use CPAMP coordinates and retain the 1.x source service', { skip: !channel.beta }, async () => {
+test('v2 examples use CPAMP coordinates and retain the 1.x source service', { skip: channel.major !== 2 }, async () => {
   const md = await getMarkdownRenderer();
   for (const locale of ['', 'en/']) {
     const docker = parseDocTokens(md, locale + 'deployment/docker.md');
@@ -219,7 +219,7 @@ test('v2 examples use CPAMP coordinates and retain the 1.x source service', { sk
   }
 });
 
-test('v2 host bind examples use supported commands and mount at /data', { skip: !channel.beta }, async () => {
+test('v2 host bind examples use supported commands and mount at /data', { skip: channel.major !== 2 }, async () => {
   const md = await getMarkdownRenderer();
   for (const locale of ['', 'en/']) {
     const bind = parseDocTokens(md, locale + 'deployment/host-bind-storage.md');

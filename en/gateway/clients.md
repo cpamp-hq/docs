@@ -2,17 +2,17 @@
 
 Clients use only a regular **Client API Key** and the matching model gateway endpoint. Never put the CPAMP **Admin Key** (for Console login and `/api/v2/*`) or **CPA Management Key** (used server-side by Manager to manage CPA) into any model client. In 1.x, or v2 **External** mode, do not point model clients at CPAMP—CPAMP does not proxy or reroute External model traffic.
 
-Open the [API Keys Demo](https://cpamp-demo.seakee.dev/v2/api-keys) to inspect fictional client API keys, access endpoints, and activation state without modifying a real CPA instance.
+Open the [API Keys Demo](https://cpamp-demo.seakee.dev/api-keys) to inspect fictional client API keys, access endpoints, and activation state without modifying a real CPA instance.
 
-::: tip Base URL by deployment mode (v2 Beta vs 1.x)
+::: tip Base URL by deployment mode (v2 vs 1.x)
 
-- **v2 Beta Managed (`New Managed` / `Adopt` / `Upgrade Managed`)**: clients must use the **Inference Base Path** (`<inference-prefix>`) committed during setup, upgrade, or one-time completion, followed by the original protocol path (CPAMP Ingress strips `<inference-prefix>` once internally; unprefixed `/v1/*` and `/` fallbacks are **never** allowed, and internal port `8317` is not exposed):
+- **v2 Managed (`New Managed` / `Adopt` / `Upgrade Managed`)**: clients must use the **Inference Base Path** (`<inference-prefix>`) committed during setup, upgrade, or one-time completion, followed by the original protocol path (CPAMP Ingress strips `<inference-prefix>` once internally; unprefixed `/v1/*` and `/` fallbacks are **never** allowed, and internal port `8317` is not exposed):
   - **OpenAI / Responses / compatible SDKs**: Base URL includes `/v1` -> `https://<host><inference-prefix>/v1` (examples: `.../v1/chat/completions`, `.../v1/responses`, `.../v1/models`).
   - **Claude Code / Anthropic SDK**: Base URL is `https://<host><inference-prefix>` (**do not append `/v1`**; the client appends `/v1/messages`).
   - **Gemini CLI / Google GenAI SDK**: Base URL is `https://<host><inference-prefix>` (**do not append `/v1beta`**; the client appends `/v1beta/models/...`).
   - **Codex / Provider routes & streaming**: Ingress also forwards `/openai/v1/...`, `/backend-api/codex/...`, `/api/provider/...`, plus **SSE** and **WebSocket** (such as `/v1/responses` and Codex WS) under `<inference-prefix>`. Behind a reverse proxy, never strip `<inference-prefix>` before forwarding; see [Reverse Proxy](../deployment/reverse-proxy.md).
-- **v2 Beta External (`Connect External` / `Upgrade External`)**: CPAMP does **not** allocate a Manager inference prefix or proxy External model traffic. Clients connect directly to your **External CPA's actual public URL** (including any path prefix the External CPA already uses); model traffic, network reachability, and reverse-proxy routing remain owned by the External CPA, while Manager orchestrates keys, configuration, and usage observation.
-- **1.x Stable**: follow the general 1.x rules below.
+- **v2 External (`Connect External` / `Upgrade External`)**: CPAMP does **not** allocate a Manager inference prefix or proxy External model traffic. Clients connect directly to your **External CPA's actual public URL** (including any path prefix the External CPA already uses); model traffic, network reachability, and reverse-proxy routing remain owned by the External CPA, while Manager orchestrates keys, configuration, and usage observation.
+- **1.x Legacy**: follow the general 1.x rules below.
 :::
 
 ## Client key management, activation, and recovery (v2 Console)

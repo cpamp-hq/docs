@@ -1,8 +1,8 @@
-# Native packages (v2 Beta: 6 platforms across Linux, macOS, and Windows)
+# Native packages (v2: 6 platforms across Linux, macOS, and Windows)
 
-## v2 Beta: 6-platform native packages (linux / darwin / windows)
+## v2: 6-platform native packages (linux / darwin / windows)
 
-Starting with `v2.0.0-beta.6+`, v2 Beta native release assets cover **6 platforms** (`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`), all bundling pinned official CPA `v8.1.29`. Historically, `v2.0.0-beta.1` and `v2.0.0-beta.2` shipped `linux_amd64` only (with bundled CPA `v8.0.55`); `v2.0.0-beta.3` through `v2.0.0-beta.5` shipped only two platforms, `linux_amd64` and `linux_arm64` (with bundled CPA `v8.1.12`); and `v2.0.0-beta.6` through `v2.0.0-beta.7` shipped all 6 platforms (with bundled CPA `v8.1.12`). Download the archive matching your host manually from the corresponding GitHub Prerelease and verify it against `checksums.txt`; do not derive a v2 download URL from the 1.x `cpa-manager-plus_<ver>_<os>_<arch>` names. For single-image container deployments, run [Embedded Beta](./docker.md) on a `linux/amd64` or `linux/arm64` host.
+Starting with `v2.0.0-beta.6+`, v2 native release assets cover **6 platforms** (`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`), all bundling pinned official CPA `v8.1.29`. Historically, `v2.0.0-beta.1` and `v2.0.0-beta.2` shipped `linux_amd64` only (with bundled CPA `v8.0.55`); `v2.0.0-beta.3` through `v2.0.0-beta.5` shipped only two platforms, `linux_amd64` and `linux_arm64` (with bundled CPA `v8.1.12`); and `v2.0.0-beta.6` through `v2.0.0-beta.7` shipped all 6 platforms (with bundled CPA `v8.1.12`). Download the archive matching your host from the corresponding GitHub Release and verify it against `checksums.txt`; do not derive a v2 download URL from the 1.x `cpa-manager-plus_<ver>_<os>_<arch>` names. For single-image container deployments, run [Embedded Docker](./docker.md) on a `linux/amd64` or `linux/arm64` host.
 
 First-release macOS and Windows native packages ship **unsigned binaries** (no Apple notarization or Windows Authenticode signature yet). Signed control-plane slot archives (`cpamp-slot_<tag>_linux_{amd64,arm64}.tar.gz`) and online slot/CPA self-updates remain **Linux dual-arch only**, and `windows/arm64` is currently cross-compiled and verified via PE header + SHA-256 checks without native ARM64 hardware verification yet.
 
@@ -194,7 +194,7 @@ $env:USAGE_DATA_DIR = "$PWD\data"
 
 Use native packages when Docker is not part of your environment. They fit deployments already managed by systemd, launchd, Windows services, or another process supervisor.
 
-Native mode is still Manager Server mode: the binary serves `/management.html`, stores SQLite data locally, and uses the CPAMP Admin Key for login. The `:18317/management.html` entry in this section belongs to 1.x Stable; v2 Beta uses the control prefix committed at setup or upgrade (existing `/console` deployments keep `/console`). It is not the old "external Usage Service for the CPA-port panel" workflow.
+Native mode is still Manager Server mode: the binary serves `/management.html`, stores SQLite data locally, and uses the CPAMP Admin Key for login. The `:18317/management.html` entry in this section belongs to 1.x Legacy; v2 uses the control prefix committed at setup or upgrade (existing `/console` deployments keep `/console`). It is not the old "external Usage Service for the CPA-port panel" workflow.
 
 If you only want to install the CPAMP native package, you can use [One-Click Installer](./installer.md). The script does not install CPA natively; use Docker for a full new deployment.
 
@@ -439,7 +439,7 @@ Upgrades do not require manual SQLite migration. Compatible migrations run autom
 
 ## Verification (1.x Stable)
 
-The commands below apply to **1.x Stable** (`/usage-service/info` and root `/status` are 1.x endpoints; for v2 Beta, verify `/health` returns `200`, sign in at your committed `<control-prefix>` console, and test model requests through `<inference-prefix>/v1/models` or the External CPA):
+The commands below apply to **1.x Legacy** (`/usage-service/info` and root `/status` are 1.x endpoints; for v2, verify `/health` returns `200`, sign in at your committed `<control-prefix>` console, and test model requests through `<inference-prefix>/v1/models` or the External CPA):
 
 ```bash
 curl http://127.0.0.1:18317/health

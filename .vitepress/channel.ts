@@ -1,1 +1,1 @@
-export const channel = { branch: 'next', base: '/next/', beta: true } as const;
+export const channel = { branch: 'main', base: '/', major: 2, beta: false, legacy: false } as const;

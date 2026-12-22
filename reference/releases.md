@@ -1,16 +1,16 @@
 # 版本说明
 
-## v2 Beta 预发布通道与资产
+## v2 稳定版（GA）发布通道与资产
 
-v2 Beta 是 **Prerelease**，不是 Stable；`releases/latest`、1.x 自动面板更新与默认安装脚本继续面向 **1.x Stable**。仅在维护者实际发布后，才可从 [全部 Releases](https://github.com/cpamp-hq/cpamp/releases) 选择对应 Beta 版本下载；本页不是已经发布或已获生产升级授权的声明。不要将 Beta 指向浮动标签，也不要用 Beta 单文件面板替换 Embedded Full Web。
+自 **`v2.0.0` GA** 起，**CPAMP v2** 成为主线稳定发布通道（`releases/latest` 指向 v2 GA，Docker 主标签为 `:latest` / `:slim` / `:full` / `:2` / `:2.0`，内置官方 CPA 基线 `v8.1.29`）。**1.x**（`maint/1.14`）转入历史维护线（Docker 标签 `:1` / `:1.14`），自 `v2.0.0` GA 起提供 **90 天有限维护窗口**，且上游 CLIProxyAPI 将于 **`2027-01-01 00:00 UTC`** 移除 `/v0/management/*`。请从 [全部 Releases](https://github.com/cpamp-hq/cpamp/releases) 选择已发布的版本下载；不要用单文件轻量面板替换 Embedded Full Web。
 
-v2 的主要镜像仓库为 `seakee/cpamp`（Docker Hub）和 `ghcr.io/cpamp-hq/cpamp`（GHCR）。Beta 双轨过渡期间，Docker Hub 旧仓库 `seakee/cpa-manager-plus` 随发布提供同摘要的 `2.0.0-beta.1`、`2.0.0-beta.1-full`、`beta` 和 `beta-full` 别名；**不覆盖 1.x 的 `seakee/cpa-manager-plus:latest` 或 `:1.14`**。1.x GHCR 仍使用 `ghcr.io/seakee/cpa-manager-plus`。部署时使用主要仓库的固定版本与摘要，不要使用浮动别名。
+v2 的主要镜像仓库为 `seakee/cpamp`（Docker Hub）和 `ghcr.io/cpamp-hq/cpamp`（GHCR），提供 `:latest`、`:slim`、`:full`、`:2`、`:2.0` 与确切版本标签。历史 1.x Docker Hub 仓库 `seakee/cpa-manager-plus` 保留 `:1` / `:1.14`（请勿将历史 `seakee/cpa-manager-plus:latest` 误作 v2 镜像；早期 Beta 过渡期别名不会覆盖 1.x `:1.14`）。1.x GHCR 仍使用 `ghcr.io/seakee/cpa-manager-plus`。生产环境建议固定版本与摘要，不要依赖未经确认的浮动别名。
 
-当前源码具备覆盖 `linux/amd64` 与 `linux/arm64` 的双架构单镜像 `slim` / `full` 构建 target：`slim` 在向导中按固定摘要获取与当前架构匹配的官方 CPA `v8.1.29`，`full` 内置同版 CPA。它们是构建能力，**不是单镜像正式发布或滚动标签已可用的证明**。从源码本地构建请自选 `cpamp:full-local` / `slim-local`，不要覆盖本机 1.x 的 `:latest`；源码中的 `docker-compose.yml` 不是下载资产，部署示例见 [v2 Docker 安装](../deployment/docker.md)。
+当前源码具备覆盖 `linux/amd64` 与 `linux/arm64` 的双架构单镜像 `slim` / `full` 构建 target：`slim` 在向导中按固定摘要获取与当前架构匹配的官方 CPA `v8.1.29`，`full` 内置同版 CPA。从源码本地构建请自选 `cpamp:full-local` / `slim-local`，避免覆盖生产镜像标签；源码中的 `docker-compose.yml` 不是下载资产，部署示例见 [v2 Docker 安装](../deployment/docker.md)。
 
-Docker 单镜像（`slim` / `full`）与离线签名槽位包（`cpamp-slot`）的目标平台定义为 **`linux/amd64` 与 `linux/arm64`**：已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 为 `linux/amd64` 单架构并内置官方 CPA `v8.0.55`；`v2.0.0-beta.3`–`v2.0.0-beta.7` 提供 `linux/amd64` 与 `linux/arm64` 双架构并内置官方 CPA `v8.1.12`；自已发布的 **`v2.0.0-rc.1`** 起（含即将发布的 `v2.0.0-rc.2`）内置官方 CPA 基线已升级至 **`v8.1.29`**。Native 原生包在 `v2.0.0-beta.3`–`beta.5` 提供 `linux/amd64` 与 `linux/arm64`，自 **`v2.0.0-beta.6+`** 起扩展至 **6 个平台**（`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`）。其中 macOS 与 Windows 首版为**未签名二进制**（尚未加入 Apple 公证或 Windows Authenticode 签名，见 [原生部署](../deployment/native.md) 的隔离属性/解锁说明），`windows/amd64` 已在 Windows 11 实机验证，而 `windows/arm64` 当前仅完成交叉编译与 PE 头 + SHA-256 校验（尚无原生 ARM64 硬件验证）。单镜像 Docker 变体角色统一为无 `v` 前缀标签的 `slim`（`<semver>`，如 `2.0.0-rc.1`）与 `full`（`<semver>-full`，如 `2.0.0-rc.1-full`），且严禁改写 1.x 的 `:latest`、`:preview`、`:1` 与 `:1.x` 标签。安装前必须核对真实 Release 的同版镜像 `@sha256` 摘要（多架构 OCI Image Index 或对应平台 manifest）、平台与 Compose 是否一致。
+Docker 单镜像（`slim` / `full`）与离线签名槽位包（`cpamp-slot`）的目标平台定义为 **`linux/amd64` 与 `linux/arm64`**：已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 为 `linux/amd64` 单架构并内置官方 CPA `v8.0.55`；`v2.0.0-beta.3`–`v2.0.0-beta.7` 提供 `linux/amd64` 与 `linux/arm64` 双架构并内置官方 CPA `v8.1.12`；自 **`v2.0.0-rc.1`** 起（含 `v2.0.0-rc.2` 与 `v2.0.0` GA）内置官方 CPA 基线已升级至 **`v8.1.29`**。Native 原生包在 `v2.0.0-beta.3`–`beta.5` 提供 `linux/amd64` 与 `linux/arm64`，自 **`v2.0.0-beta.6+`** 起扩展至 **6 个平台**（`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`）。其中 macOS 与 Windows 首版为**未签名二进制**（尚未加入 Apple 公证或 Windows Authenticode 签名，见 [原生部署](../deployment/native.md) 的隔离属性/解锁说明），`windows/amd64` 已在 Windows 11 实机验证，而 `windows/arm64` 当前仅完成交叉编译与 PE 头 + SHA-256 校验（尚无原生 ARM64 硬件验证）。单镜像 Docker 变体角色统一为 `slim`（`<semver>` / `:slim`）与 `full`（`<semver>-full` / `:full`，以及主标签 `:latest` / `:2` / `:2.0`），同时保留 1.x 历史维护标签 `:1` / `:1.14`。安装前必须核对真实 Release 的同版镜像 `@sha256` 摘要（多架构 OCI Image Index 或对应平台 manifest）、平台与 Compose 是否一致。
 
-v2 Beta 发布包资产清单如下：
+v2 发布包资产清单如下：
 
 | 文件 | 用途 |
 | --- | --- |
@@ -22,15 +22,15 @@ v2 Beta 发布包资产清单如下：
 | `release-info.json` | 同次发布元数据（`schema_version: 2`） |
 | `checksums.txt` | 同次资产 SHA-256 校验和 |
 
-v2 预发布的 `release-info.json` 使用 `schema_version: 2`、`minimum_direct_upgrade_version: v1.14.10`；已发布的 `v2.0.0-beta.1` / `beta.2` 对应 `minimum_cpa_version: v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 对应 `v8.1.12`，`v2.0.0-rc.1+` 对应 `v8.1.29`，双架构资格认证 `consumer.json` 同步使用 `schemaVersion: 2`。发布通道物理隔离为两套索引：1.x 继续独占 `update-index.json`（`schema_version: 1`）与 `stable-version.txt`；v2 独立写入 **`update-index-v2.json`**（`schema_version: 2`，含单调递增 `revision`、`channels.beta`、`channels.rc`、按 Linux `host_platform` 匹配的槽位坐标及绑定的 `release_info_sha256`）。Native 见 [原生部署](../deployment/native.md)，轻量面板的 Stable / Beta 取得方式见 [轻量面板](../deployment/cpa-panel.md)。
+v2 的 `release-info.json` 使用 `schema_version: 2`、`minimum_direct_upgrade_version: v1.14.10`；历史 `v2.0.0-beta.1` / `beta.2` 对应 `minimum_cpa_version: v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 对应 `v8.1.12`，`v2.0.0-rc.1+`（含 `v2.0.0` GA）对应 `v8.1.29`，双架构资格认证 `consumer.json` 同步使用 `schemaVersion: 2`。发布通道物理隔离为两套索引：1.x 继续独占 `update-index.json`（`schema_version: 1`）与 `stable-version.txt`；v2 独立写入 **`update-index-v2.json`**（`schema_version: 2`，含单调递增 `revision`、`channels.stable`、`channels.beta`、`channels.rc`、按 Linux `host_platform` 匹配的槽位坐标及绑定的 `release_info_sha256`）。Native 见 [原生部署](../deployment/native.md)，轻量面板取得方式见 [轻量面板](../deployment/cpa-panel.md)。
 
-**1.x 与 v2 应用内更新严格隔离：** 1.x 实例仅读取 `update-index.json`，即使切到 `beta` 通道也绝不会看到或误装 v2 Beta；从 1.x 升级到 v2 必须按 [离线预检、copy-in 与对账](../operations/update.md) 执行。已运行的 v2 实例读取 `update-index-v2.json`：单容器 Docker 与 Linux Native 内置一键 Ed25519 签名槽位自更新、60 秒 Trial 看门狗自动回滚、在线 Managed CPA 更新与 `:full` 内置 CPA 基线回归，同时保留变体匹配的 `@sha256` 镜像命令与 `cpampctl upgrade` 原生升级指引；macOS 与 Windows Native 不支持在线槽位或在线 CPA 自更新，需手动下载对应平台新归档整包替换（详见 [既有 v2 实例升级](../operations/update.md#既有-v2-实例升级-签名槽位自更新、手动换版与-cpa-基线)）。
+**1.x 与 v2 应用内更新严格隔离：** 1.x 实例仅读取 `update-index.json`，不会自动跨主版本升级到 v2；从 1.x 升级到 v2 必须按 [离线预检、copy-in 与对账](../operations/update.md) 执行。已运行的 v2 实例读取 `update-index-v2.json`：单容器 Docker 与 Linux Native 内置一键 Ed25519 签名槽位自更新、60 秒 Trial 看门狗自动回滚、在线 Managed CPA 更新与 `:full` 内置 CPA 基线回归，同时保留变体匹配的 `@sha256` 镜像命令与 `cpampctl upgrade` 原生升级指引；macOS 与 Windows Native 不支持在线槽位或在线 CPA 自更新，需手动下载对应平台新归档整包替换（详见 [既有 v2 实例升级](../operations/update.md#既有-v2-实例升级-签名槽位自更新、手动换版与-cpa-基线)）。
 
-### 已发布 `v2.0.0-beta.1`–`rc.1` 里程碑与 `v2.0.0-rc.2` 变更
+### 已发布 `v2.0.0-beta.1`–`rc.1` 里程碑与 `v2.0.0-rc.2` / GA 基线
 
 - **已发布 Beta 里程碑（`v2.0.0-beta.1`–`v2.0.0-beta.7`）**：已完成 `update-index-v2.json` 通道隔离、Ed25519 签名槽位 `unix.Exec` 自更新与 60 秒看门狗自动回滚、`linux/amd64` + `linux/arm64` 双架构单镜像、六平台 Native 打包、`SQLite` 降级围栏与 `restore-pre-migrate`、`access show` 无密钥接入回显；`v2.0.0-beta.7` 进一步合入自定义 Client API Key、跨工作区偏好持久化、External Config API Key 回填、WAL 原地只读启动准入、采集器/巡检队列可靠性及离线第三方许可声明。
 - **已发布 `v2.0.0-rc.1`**：全平台内置官方 CPA 基线升级至 **`v8.1.29`**（附双架构资格验证）；Manager Server、Web 与 `management.html` 内置管理调用全量迁移至 **`/v8/management/*`**（仅对早期 v8 External 保留受限 `404`/`405` `/v0/management/*` 回退）；合入同源插件宿主、`/v8/management/plugin-routes/*` 代理与第三方插件开放接入扩展宿主（`schemaVersion: 1` Manifest、`@layer cpamp-base`、`account-detail` 抽屉标签、统一 OAuth 登录网格；详见 [第三方插件开发与开放接入](./plugin-development.md)）及低配（`1C/1G`）运行时调优。
-- **`dev` / `v2.0.0-rc.2` 变更**：
+- **`v2.0.0-rc.2` / `v2.0.0` GA 基线变更**：
   - **插件生态增强**：接入官方双源 **CPAMP Plugins Store**（托管默认启用可关闭、外置只读并需显式确认写入）；在 Full Web 下自动转发插件已声明的 `/v0/management/*` 路由至 `Plugin Host Bridge v1` 与 `/v8/management/plugin-routes/*`，对未加前缀的 `/v0/management/*` 请求统一返回 `404` 并在页面按需提示。
   - **异步槽位自更新与启动准入**：自更新激活改用异步握手（`202 Accepted` + 服务端阶段持久化与刷新恢复）以规避 60 秒反代超时；已初始化 v2 存储启用有界快速启动准入（支持跨平台变更戳与未完成升级版本见证）。
   - **原生生命周期与可靠性**：Linux `cpampctl upgrade` 与自动回滚精确保留原 `systemd` 启用状态、drop-in 与启停意图（支持 `--no-restart`）；`BaseVersion >= SlotVersion` 遇未完成 `trial`/`recovery_required` 事务时保持 fail-closed 不静默重置；修复 Windows `cpampctl.ps1` V2 启动锁路径数组解包与 Unix `cpampctl stop` 并发 PID 读取噪音。
@@ -108,6 +108,6 @@ cat share/cpamp/provenance.json
 - 重置管理员凭证：[重置管理员密钥](../operations/reset-admin-key.md)
 - CPA 轻量面板缓存清理与 Beta 手动替换：[更新与缓存](../deployment/cpa-panel.md#更新与缓存)
 
-## 1.x（升级前）
+## 1.x 历史版本（`maint/1.14`）
 
-`releases/latest` 在 Beta 期间继续指向 1.x Stable。1.x 稳定版发布资产与版本核对方式请参阅 1.x 稳定版文档：[版本与更新说明（1.x Stable）](https://cpamp-docs.seakee.dev/reference/releases.html)。
+1.x（`maint/1.14`）自 `v2.0.0` GA 起进入 **90 天有限维护窗口**。1.x 历史文档、发布资产与更新指引请参阅：[版本与更新说明（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/reference/releases.html)。

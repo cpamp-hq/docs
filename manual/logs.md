@@ -4,7 +4,7 @@
 
 系统版本、运行模式和模型列表请看 [系统信息](./system.md)。
 
-打开[日志查看演示](https://cpamp-demo.seakee.dev/v2/logs)可以浏览虚构的运行日志流、错误请求日志和日志设置。
+打开[日志查看演示](https://cpamp-demo.seakee.dev/logs)可以浏览虚构的运行日志流、错误请求日志和日志设置。
 
 ## 适合看日志的场景
 

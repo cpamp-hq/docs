@@ -16,7 +16,7 @@ hero:
       link: /en/guide/choosing-a-panel
     - theme: alt
       text: Live demo
-      link: https://cpamp-demo.seakee.dev/v2/
+      link: https://cpamp-demo.seakee.dev/
 ---
 
 <script setup>
@@ -38,7 +38,7 @@ import homePreview from '../images/home.webp';
       <li><a href="./guide/choosing-a-panel.html">Choose the Lightweight Panel or Full Mode</a></li>
       <li><a href="./guide/getting-started.html">Quick start</a></li>
       <li><a href="./deployment/cpa-panel.html">Install the Lightweight Panel</a></li>
-      <li><a href="./deployment/docker.html">Install Full Mode (v2 Beta)</a></li>
+      <li><a href="./deployment/docker.html">Install Full Mode (v2)</a></li>
     </ul>
   </section>
   <section class="cpamp-doc-card">
@@ -93,4 +93,4 @@ import homePreview from '../images/home.webp';
 
 The Live Demo only previews the interface with fictional data. It is not a deployment or runtime mode and cannot connect to, manage, or monitor a real CPA instance.
 
-[Open Live Demo](https://cpamp-demo.seakee.dev/v2/)
+[Open Live Demo](https://cpamp-demo.seakee.dev/)

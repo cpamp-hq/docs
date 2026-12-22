@@ -12,12 +12,12 @@ const { lang } = useData();
         <template v-if="lang.startsWith('en')">
           <strong>v2 Beta</strong>
           <span class="beta-note">— prerelease documentation.</span>
-          <a href="https://cpamp-docs.seakee.dev/en/">Read 1.x Stable docs</a>
+          <a href="https://cpamp-docs.seakee.dev/v1/en/">Read 1.x Legacy docs</a>
         </template>
         <template v-else>
           <strong>v2 Beta</strong>
           <span class="beta-note">— 预发布版本文档。</span>
-          <a href="https://cpamp-docs.seakee.dev/">查看 1.x 稳定版文档</a>
+          <a href="https://cpamp-docs.seakee.dev/v1/">查看 1.x 历史版本文档</a>
         </template>
       </div>
     </template>
