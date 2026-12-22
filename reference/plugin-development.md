@@ -741,7 +741,7 @@ CPAMP 维护独立的轻量插件索引与适配认证仓库 [`cpamp-hq/plugins-
 - **已在 `router-for-me/CLIProxyAPI-Plugins-Store` 上架的插件**：**请勿**在 `community.json` 中重复提交相同 `id`（避免 CPA 默认源与自定义源出现双卡片及更新源锁死），只需提交 PR 更新 `adapted.json` 即可申请适配认证。
 - **未上架上游官方源的社区插件**：Fork 仓库并在 `community.json` 添加条目（不要手工编辑 `registry.json`，请运行 `go run ./scripts/generate.go && go test -v ./...` 校验），若已完成 CPAMP 适配可同步提交 `adapted.json`。
 - **`adapted.json` 认证档位**：
-  - `tier: "native"`：至少实现 `manifest-v1`、`host-bridge-v1` 或 `native-kit` 之一，PR 需附源码实现位置与在 CPAMP `v2.0.0-rc.1+` / CPA `v8.1.29+` 上的实测截图或 Manifest 输出；
+  - `tier: "native"`：至少实现 `manifest-v1`、`host-bridge-v1` 或 `native-kit` 之一，PR 需附源码实现位置与在 CPAMP `v2.0.0+` / CPA `v8.1.29+` 上的实测截图或 Manifest 输出；
   - `tier: "compatible"`：已完成 Tier 1 同源 Full Web 兼容验证（`capabilities: ["same-origin-verified"]`）。
 - **控制台呈现规则**：Manager 会按 `(id, repository)` 精确匹配 `adapted.json`（不采信任意插件源 `tags` 中的文本），在插件商店卡片展示「CPAMP 原生适配 / 已适配」徽章与筛选；插件安装启用后，已安装页也会直接依据运行态 `cpamp-ext/<id>/manifest`（`schemaVersion: 1`）实时亮出原生适配及能力标签。
 - **人工审查与供应链边界**：所有 PR 均需通过自动化 CI 校验与维护者人工审查；收录与适配认证仅代表入库时形式合规与适配验证，不构成对第三方插件后续自行发布版本的持续安全担保。

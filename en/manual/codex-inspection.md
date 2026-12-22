@@ -5,7 +5,7 @@ description: Inspect Codex and xAI accounts locally or on a Manager Server sched
 
 # Account inspection (Codex / xAI)
 
-Account inspection explains why an account cannot reliably serve requests. The route and parts of the UI still use the `Codex Inspection` name, but inspection targets now include Codex and xAI.
+Account inspection explains why an account cannot reliably serve requests. Its primary entry is the **Health Check** tab in Accounts (`/accounts?view=health`), and legacy routes `/codex-inspection` (local) and `/codex-inspection/server` (server) redirect automatically to `/accounts?view=health`. Some internal identifiers still use the `Codex Inspection` name, while inspection targets cover both Codex and xAI.
 
 Open the [Account Inspection Demo](https://cpamp-demo.seakee.dev/codex-inspection) to inspect fictional results without contacting a provider.
 

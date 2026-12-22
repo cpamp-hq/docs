@@ -2,9 +2,9 @@
 
 ## v2 Stable (GA) channel and assets
 
-Starting with **`v2.0.0` GA**, **CPAMP v2** is the primary stable release line (`releases/latest` points to v2 GA, Docker primary tags are `:latest` / `:slim` / `:full` / `:2` / `:2.0`, and the bundled official CPA baseline is `v8.1.29`). **1.x** (`maint/1.14`) moves to legacy maintenance (Docker tags `:1` / `:1.14`) with a **90-day limited maintenance window from `v2.0.0` GA**, ahead of upstream CLIProxyAPI removing `/v0/management/*` on **`2027-01-01 00:00 UTC`**. Download published releases from [All Releases](https://github.com/cpamp-hq/cpamp/releases); do not replace Embedded Full Web with the single-file lightweight panel.
+Starting with **`v2.0.0` GA**, **CPAMP v2** is the primary stable release line (`releases/latest` points to v2 GA; on `seakee/cpamp` and `ghcr.io/cpamp-hq/cpamp`, `:latest` / `:slim` / `:2` / `:2.0` / `:2.0.0` point to the `slim` variant without bundled CPA, while `:full` / `:2.0.0-full` point to the `full` variant bundling official CPA `v8.1.29`). **1.x** (`maint/1.14`) moves to legacy maintenance (published on `seakee/cpa-manager-plus` and `ghcr.io/seakee/cpa-manager-plus` under `:1` / `:1.14` / `:latest`) with a **90-day limited maintenance window from `v2.0.0` GA**, ahead of upstream CLIProxyAPI removing `/v0/management/*` on **`2027-01-01 00:00 UTC`**. Download published releases from [All Releases](https://github.com/cpamp-hq/cpamp/releases); do not replace Embedded Full Web with the single-file lightweight panel.
 
-The primary v2 repositories are `seakee/cpamp` (Docker Hub) and `ghcr.io/cpamp-hq/cpamp` (GHCR), publishing `:latest`, `:slim`, `:full`, `:2`, `:2.0`, and exact version tags. The legacy 1.x Docker Hub repository `seakee/cpa-manager-plus` retains `:1` / `:1.14` (do not treat historical `seakee/cpa-manager-plus:latest` as a v2 image; earlier Beta transition aliases do not overwrite 1.x `:1.14`). The 1.x GHCR repository remains `ghcr.io/seakee/cpa-manager-plus`. In production, pin an exact version and digest rather than relying on rolling aliases.
+The primary v2 repositories are `seakee/cpamp` (Docker Hub) and `ghcr.io/cpamp-hq/cpamp` (GHCR): `:latest`, `:slim`, `:2`, `:2.0`, and unsuffixed exact versions (such as `:2.0.0`) point to the **`slim`** variant; use **`:full`** or **`:2.0.0-full`** for bundled official CPA `v8.1.29`. The legacy 1.x Docker Hub repository `seakee/cpa-manager-plus` retains `:1` / `:1.14` / `:latest` (do not treat historical `seakee/cpa-manager-plus:latest` as a v2 image; earlier Beta transition aliases do not overwrite 1.x `:1.14`). The 1.x GHCR repository remains `ghcr.io/seakee/cpa-manager-plus`. In production, pin an exact version and digest rather than relying on rolling aliases.
 
 Current source provides dual-arch (`linux/amd64` and `linux/arm64`) single-image `slim` / `full` build targets: `slim` acquires architecture-matched, digest-pinned official CPA `v8.1.29` in the wizard, while `full` bundles the same CPA. Choose local tags such as `cpamp:full-local` / `slim-local` when building from source instead of overwriting production tags. The source `docker-compose.yml` is not a downloadable release asset; see [v2 Docker Installation](../deployment/docker.md) for deployment examples.
 
@@ -36,11 +36,11 @@ The v2 `release-info.json` contract uses `schema_version: 2` and `minimum_direct
   - **Native lifecycle & reliability**: Linux `cpampctl upgrade` and automatic rollback preserve prior `systemd` enablement, drop-ins, and running intent (with `--no-restart`); `BaseVersion >= SlotVersion` cold-start arbitration preserves unfinished `trial`/`recovery_required` transactions instead of silently resetting them; fixes Windows `cpampctl.ps1` v2 lock-path array wrapping and Unix `cpampctl stop` concurrent PID-read stderr noise.
   - **Gateway, accounts, and usage accounting**: allows inline credentials in `requests.proxy-url` with automatic redaction in summaries/logs; unifies Go/Web token totals and Gemini separate reasoning cost attribution; aligns Claude list/detail reset forecasts; fixes External key adoption attribution after archive raw deletion and collector polling continuity.
 
-## 2027-01-01 UTC Upstream `/v0/management` Removal Compatibility Notice
+## 2027-01-01 UTC Upstream `/v0/management` Removal Compatibility Notice {#cpa-version-policy}
 
 - **Upstream removal date**: Upstream CLIProxyAPI removes built-in `/v0/management/*` endpoints on **`2027-01-01 00:00 UTC`**.
 - **CPAMP v2 status**: Starting with **`v2.0.0-rc.1`**, Manager Server and Web / Lite panel clients have migrated built-in management requests to `/v8/management/*` (keeping bounded `404`/`405` fallback to `/v0/management/*` for older External targets), while retaining `/v0/resource/plugins/*` for read-only plugin assets and proxying plugin-declared management routes via `/v8/management/plugin-routes/*`. **Note**: Published `v2.0.0-beta.1`–`v2.0.0-beta.7` releases predate this `/v8/management/*` migration; upgrade to `v2.0.0-rc.1+` before upgrading CPA past the cutoff.
-- **1.x Stable (`maint/1.14`) impact**: The maintenance-only `1.x` branch continues calling `/v0/management/*`. Deployments remaining on `1.x` must stay on a compatible CPA version or migrate to CPAMP v2 per [Upgrade CPAMP](../operations/update.md) before upgrading CPA past `2027-01-01 00:00 UTC`.
+- **1.x Legacy (`maint/1.14`) impact**: The maintenance-only `1.x` branch continues calling `/v0/management/*`. Deployments remaining on `1.x` must stay on a compatible CPA version or migrate to CPAMP v2 per [Upgrade CPAMP](../operations/update.md) before upgrading CPA past `2027-01-01 00:00 UTC`.
 
 ## Current licensing and inspectable files
 
@@ -106,7 +106,7 @@ All 6-platform Native packages carry CPAMP's root `LICENSE`, `share/licenses/` (
 - Migration from 1.x (compatible `v1.14.x` sources) and rollback: [Upgrade CPAMP](../operations/update.md)
 - Full offline `/data` volume backup and restore: [Backup and Restore](../operations/backup.md)
 - Replace a forgotten administrator credential: [Reset Admin Key](../operations/reset-admin-key.md)
-- CPA lightweight panel cache clearing and manual Beta placement: [Updates and Cache](../deployment/cpa-panel.md#updates-and-cache)
+- CPA lightweight panel cache clearing and manual pinned placement: [Updates and Cache](../deployment/cpa-panel.md#updates-and-cache)
 
 ## 1.x Legacy (`maint/1.14`)
 

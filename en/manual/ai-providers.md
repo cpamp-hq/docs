@@ -1,6 +1,6 @@
 ---
 title: AI provider management
-description: Manage Gemini, Codex, Claude, Vertex, xAI, and OpenAI-compatible CPA providers with priorities, weights, models, proxies, headers, and key testing.
+description: Manage Gemini, Interactions, Codex, Claude, Vertex, xAI, and OpenAI-compatible CPA providers with priorities, weights, models, proxies, headers, and key testing.
 ---
 
 # AI provider management
@@ -20,6 +20,7 @@ Open the [AI Providers Demo](https://cpamp-demo.seakee.dev/ai-providers) to insp
 ## Supported configuration types
 
 - Gemini / AI Studio
+- Interactions (Gemini Interactions API)
 - Codex API Key
 - Claude API Key
 - Vertex

@@ -15,7 +15,7 @@ Open the [Account Action Queue Demo](https://cpamp-demo.seakee.dev/monitoring/ac
 
 When Monitoring captures revoked tokens, invalid OAuth, auth-file failures, or similar signals, CPAMP can add the account to the candidate queue. Realtime request responses and Codex Inspection use the same credential-failure policy so the same error does not produce conflicting actions.
 
-The queue is controlled by `USAGE_ACCOUNT_ACTIONS_ENABLED` or the Configuration switch. Automatic disable also requires `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE`, and depends on the queue being enabled.
+The queue is controlled by `USAGE_ACCOUNT_ACTIONS_ENABLED` or the Account Processing Policy toggle in [System Config (`/system`)](./system.md) (or Configuration in Panel Lite). Automatic disable also requires `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE`, and depends on the queue being enabled.
 
 ## Automation boundaries
 

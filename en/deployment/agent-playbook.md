@@ -98,7 +98,7 @@ All v2 OCI image tags have **no leading `v`** (primary tags are `:latest` / `:sl
 
 | Option | Best For | Image or Package | Storage |
 | --- | --- | --- | --- |
-| Option A: Embedded single container | Fresh Docker deployment (Linux, default) | `seakee/cpamp:<semver>-full` (e.g. `2.0.0-beta.1-full` with CPA `v8.0.55`; `v2.0.0-beta.3+` dual-arch with CPA `v8.1.29`; `v2.0.0-beta.3`–`v2.0.0-beta.7` with `v8.1.12`) | Docker named volume |
+| Option A: Embedded single container | Fresh Docker deployment (Linux, default) | `seakee/cpamp:<semver>-full` (e.g. `2.0.0-full` dual-arch with CPA `v8.1.29`; historical `2.0.0-beta.1` / `beta.2` with `v8.0.55`, `v2.0.0-beta.3`–`v2.0.0-beta.7` with `v8.1.12`) | Docker named volume |
 | Option B: Host bind storage | Fresh Docker deployment needing direct host directory management/backup | `seakee/cpamp:<semver>-full` or `seakee/cpamp:<semver>` | Single local Linux POSIX host directory |
 | Option C: 1.x Docker upgrade | Controlled migration from a supported `v1.14.x` Docker instance to v2 | `seakee/cpamp:<semver>-full` or `seakee/cpamp:<semver>` | Fresh named volumes or `--target-data-dir` |
 | Option D: Linux Native package | `linux/amd64` or `linux/arm64` hosts without Docker (fresh install or 1.x Native migration, `systemd`-managed; `arm64` requires `v2.0.0-beta.3+`) | `cpamp-native-v2_<tag>_linux_amd64.tar.gz` / `cpamp-native-v2_<tag>_linux_arm64.tar.gz` | `/opt/cpamp/data` host directory |
@@ -106,16 +106,16 @@ All v2 OCI image tags have **no leading `v`** (primary tags are `:latest` / `:sl
 
 ### Option A: Fresh Embedded Single Container (`full` Recommended)
 
-Download the `docker-compose.v2-embedded.yml` release asset, start the container with the confirmed `CPAMP_PUBLIC_ORIGIN`, and run the one-shot initialization command (commands below use the published `v2.0.0-beta.1` release on `linux/amd64` with CPA `v8.0.55`; for `v2.0.0-beta.3+` dual-arch and CPA `v8.1.29`, substitute the target release tag):
+Download the `docker-compose.v2-embedded.yml` release asset, start the container with the confirmed `CPAMP_PUBLIC_ORIGIN`, and run the one-shot initialization command (commands below use `v2.0.0` GA for `linux/amd64` and `linux/arm64` with CPA `v8.1.29`; substitute the target release tag for another release):
 
 ```bash
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/docker-compose.v2-embedded.yml
 CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
   docker compose -f docker-compose.v2-embedded.yml up -d
 docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp initialize
 ```
 
-- **Note on `slim`**: `docker-compose.v2-embedded.yml` pins the `full` image directly and does **not** interpolate `CPAMP_IMAGE`. If `slim` (`seakee/cpamp:2.0.0-beta.1`) is required, use `docker run` with that image, edit `image:` in `docker-compose.yml`, or use Option B (`docker-compose.bind.yml`).
+- **Note on `slim`**: `docker-compose.v2-embedded.yml` pins the `full` image directly and does **not** interpolate `CPAMP_IMAGE`. If `slim` (`seakee/cpamp:2.0.0`) is required, use `docker run` with that image, edit `image:` in `docker-compose.yml`, or use Option B (`docker-compose.bind.yml`).
 - **Human handoff**: Once `cpamp initialize` prints `/.well-known/cpamp-bootstrap/ui#handoff=...`, pause immediately and hand the full URL (with `CPAMP_PUBLIC_ORIGIN` prepended) to the human operator to finish Admin Key, prefix, and CPA mode setup in the browser.
 
 ### Option B: Fresh Host Single-Directory Bind Storage
@@ -123,11 +123,11 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 Use this option only when the target directory resides on a local Linux POSIX filesystem (`ext4`, `xfs`, `btrfs`, `zfs`). Download and review both files first, then run `prepare` to preflight the filesystem and generate `.env.bind`:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/cpamp-docker-storage.sh
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/docker-compose.bind.yml
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/cpamp-docker-storage.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/docker-compose.bind.yml
 # Review both files before running
 bash cpamp-docker-storage.sh prepare \
-  --image seakee/cpamp:2.0.0-beta.1-full \
+  --image seakee/cpamp:2.0.0-full \
   --pull \
   --data-dir /srv/cpamp/data \
   --create \
@@ -137,7 +137,7 @@ CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
 docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp initialize
 ```
 
-- For `slim`, replace `--image` with `seakee/cpamp:2.0.0-beta.1`.
+- For `slim`, replace `--image` with `seakee/cpamp:2.0.0`.
 - If preflight fails, stop and fix the filesystem rather than starting the service. Pass `-f docker-compose.bind.yml --env-file .env.bind` on every subsequent Compose command, and preserve both `.cpamp-storage-id` inside the data directory and `.env.bind`.
 
 ### Option C: Controlled 1.x Docker to v2 Upgrade
@@ -147,7 +147,7 @@ Verify all three hard preconditions before proceeding: the 1.x source is on a su
 Download and review the upgrade script first:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/upgrade-cpamp-v2.sh
 # Review upgrade-cpamp-v2.sh before executing
 ```
 
@@ -156,7 +156,7 @@ curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/u
 ```bash
 mkdir -p /var/lib/cpamp-v2-data
 bash upgrade-cpamp-v2.sh \
-  --image seakee/cpamp:2.0.0-beta.1-full \
+  --image seakee/cpamp:2.0.0-full \
   --public-origin https://cpamp.example.com \
   --state-dir /var/lib/cpamp-v2-upgrade \
   --target-data-dir /var/lib/cpamp-v2-data
@@ -186,14 +186,14 @@ Add `--confirm-v2-removed` only if a post-handoff Compose container was already 
 
 ### Option D: Linux Native Package (linux/amd64 & linux/arm64)
 
-Current `v2` (`v2.0.0-beta.3+`) provides both `linux_amd64` and `linux_arm64` native archives (with bundled CPA `v8.1.29`), whereas historical `v2.0.0-beta.1` / `beta.2` shipped `linux_amd64` only (with bundled CPA `v8.0.55`). The example below uses the published `v2.0.0-beta.1` `linux_amd64` release; on `aarch64`/`arm64` hosts deploying `v2.0.0-beta.3+`, substitute the target `<tag>` and `linux_arm64`. Always verify SHA-256 against `checksums.txt` before extracting and installing:
+Current `v2` (`v2.0.0-beta.3+`) provides both `linux_amd64` and `linux_arm64` native archives (with bundled CPA `v8.1.29`), whereas historical `v2.0.0-beta.1` / `beta.2` shipped `linux_amd64` only (with bundled CPA `v8.0.55`). The example below uses the `v2.0.0` `linux_amd64` release; on `aarch64`/`arm64` hosts, substitute `linux_arm64`. Always verify SHA-256 against `checksums.txt` before extracting and installing:
 
 ```bash
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/cpamp-native-v2_v2.0.0_linux_amd64.tar.gz
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/checksums.txt
 sha256sum -c checksums.txt --ignore-missing
 sudo mkdir -p /opt/cpamp
-sudo tar -xzf cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
+sudo tar -xzf cpamp-native-v2_v2.0.0_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
 sudo /opt/cpamp/cpampctl install --home /opt/cpamp
 sudo systemctl start cpamp.service
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize

@@ -10,7 +10,7 @@ v2 exposes only one Ingress port (`18317`) across single-image and native builds
 - **External mode** does not allocate a Manager inference prefix: clients connect directly to the External CPA's actual URL (with its own reverse proxy/ownership), while CPAMP serves only `<control-prefix>`.
 - Your reverse proxy **must forward full prefixed paths unchanged to `18317`**: **never strip prefixes before forwarding** (CPAMP Ingress strips `<inference-prefix>` once internally; stripping at the proxy causes double-stripping or 404s), **never add a `/` redirect or unprefixed `/v1` fallback**, and keep **SSE streaming** (`proxy_buffering off`, long read timeout) plus **WebSocket** (`Upgrade` / `Connection`) working.
 
-The split table, 1.x Nginx example, and `/management.html` troubleshooting below target **1.x Stable** (and external CPA proxy references).
+The split table, 1.x Nginx example, and `/management.html` troubleshooting below target **1.x Legacy** (and external CPA proxy references).
 :::
 
 This guide uses a 1.x Legacy same-domain setup (see the v2 notes and verification below for v2):
@@ -21,7 +21,7 @@ This guide uses a 1.x Legacy same-domain setup (see the v2 notes and verificatio
 - CPA / CLI Proxy API (1.x or direct External): `https://your-domain.com/v1/...`
 - CPA OAuth callbacks, Codex API, Amp routes, and other CPA-side endpoints
 
-This applies to 1.x Stable Full Docker / Manager Server mode. CPA itself serves `/management.html` for the CPAMP Lightweight Panel, so this mixed routing is usually unnecessary.
+This applies to 1.x Legacy Full Docker / Manager Server mode. CPA itself serves `/management.html` for the CPAMP Lightweight Panel, so this mixed routing is usually unnecessary.
 
 ## Choose your scenario
 
@@ -229,9 +229,9 @@ Security boundaries and reload requirements:
 - **`redirect: 'error'` and mandatory CPAMP auth**: Full Web `fetch` calls enforce `redirect: 'error'`, so an expired edge session attempting an IdP redirect fails explicitly rather than following a cross-origin redirect silently (refresh the page to re-authenticate at the proxy). Edge cookies **never** grant CPAMP authentication or act as a session fallback—explicit CPAMP Bearer/Admin-Key authentication (or upgrade credentials) remains mandatory.
 - **Both Manager and Ingress strip `Cookie` upstream to CPA**: both Manager (management and `/models` proxy paths) and Ingress (Gateway inference forwarding to CPA, stripping both `Cookie` and `Cookie2`) strip cookie headers before forwarding upstream to Managed or External CPA so edge session cookies never leak to CPA.
 - **Page reload required after toggling**: CPAMP signals this mode by injecting `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">` into served HTML. Whenever you toggle the setting and restart CPAMP, **reload the browser page** so the frontend picks up the updated `<meta>` tag.
-- **Same-origin plugin pages**: enabled plugin pages share the Console origin and therefore share Console-origin cookies and `localStorage['cli-proxy-auth']`; edge authentication cookies still only affect same-origin browser requests to CPAMP and never grant CPAMP authority. See [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary).
+- **Same-origin plugin pages**: enabled plugin pages share the Console origin (Full Web defaults to `rememberPassword = false`, keeping the Admin Key in memory rather than `localStorage['cli-proxy-auth']` unless the user opts in, and never exposing a raw CPA Management Key) and therefore share Console-origin cookies and storage, so enable only trusted plugins; edge authentication cookies still only affect same-origin browser requests to CPAMP and never grant CPAMP authority. See [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary).
 
-Full **1.x Stable** `nginx.conf` split example:
+Full **1.x Legacy** `nginx.conf` split example:
 
 Add this to the `http {}` block in `nginx.conf`:
 

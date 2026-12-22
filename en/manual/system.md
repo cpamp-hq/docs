@@ -1,32 +1,29 @@
-# System
+# System config
 
-System shows what runtime the panel is connected to, which models are visible, and which basic details to collect before troubleshooting.
+In Full Web mode, `/system` is the **System Config** workspace for CPA binding and rebinding, the request monitoring toggle, collector settings, data retention, and account processing policy. Process health, gateway start/stop/restart, Database Status, Available Models, and Quick Links live in [Runtime Status (`/system/runtime`)](./runtime-status.md), archive cleanup and offline compaction live in [Usage Maintenance (`/usage-maintenance`)](./usage-maintenance.md), and online updates live at `/system/updates`.
 
 Use [Logs](./logs.md) for log content. Use [Monitoring](./monitoring.md), [Usage Analytics](./usage-analytics.md), and [Accounts](./accounts.md) for requests, cost, and account state.
 
-Open the [System Demo](https://cpamp-demo.seakee.dev/system) to browse fictional connection state, version info, and available model lists.
+Open the [System Demo](https://cpamp-demo.seakee.dev/system) to browse fictional system configuration, connection state, and version details.
 
-## Main content
+## Full Web System Config (`/system`)
 
-- **Quick links**: main repository, Web UI repository, and documentation.
-- **Model list**: available models from the current connection, grouped by source.
-- **Clear login storage**: remove saved panel connection state from the browser.
-- **Connection state**: confirm whether the panel is connected to a usable CPA or Manager Server.
-- **Runtime status and recovery**: in Embedded / Managed mode, inspect the managed CPA process state, recent exits, and recovery attempts, and trigger recovery when needed.
-- **System updates**: in Full Mode (Manager Server), inspect the running and base versions, check for releases, and follow platform-specific online or manual upgrade guidance.
+In Full Web mode, `/system` is organized into two main configuration tabs:
 
-The exact content depends on the usage option. The CPAMP Lightweight Panel connects to CPA, while Full Mode connects to Manager Server; Full Mode can be installed with Docker or a native package. The Live Demo only displays fictional data and is not a runtime mode that can connect to real services.
+- **Monitoring & Automation**:
+  - **Request monitoring toggle**: enables or pauses CPA usage publishing and the CPAMP collector (with external usage controls in External mode).
+  - **Collector settings**: configures collector mode (`auto` / `subscribe` / `http`), poll interval, batch size, and query limit (Embedded mode locks push-based RESP `subscribe` and hides/locks polling-only fields).
+  - **Account processing policy**: configures the [Account Action Queue](./account-actions.md) toggle and safe auto-disable / cleanup thresholds.
+- **Connection, Storage & Security**:
+  - **CPA binding and rebind**: inspects the console entry path, upstream CPA URL, and credential state; External mode supports **Rebind** to update or switch the upstream CPA connection.
+  - **Data retention and archive entry**: configures raw event retention (`retentionDays`, shown read-only when locked by environment variables) and links directly to [Usage Maintenance (`/usage-maintenance`)](./usage-maintenance.md) from the archive summary card.
+  - **Admin security**: provides offline Admin Key recovery guidance (`cpamp reset-admin-key`) and the browser login-storage reset action.
 
-## Model list
+## Runtime status and Lightweight Panel System Info
 
-Use the model list to answer:
-
-1. Which models the runtime currently exposes.
-2. Which provider or configuration a model comes from.
-
-If a client fails to request a model, first check whether the model is visible here. If it is not, inspect [AI Providers](./ai-providers.md) and model rules.
-
-A visible model does not guarantee requests will succeed. Auth, quota, upstream state, and routing rules can still fail.
+- **Full Web runtime diagnostics (`/system/runtime`)**: to inspect managed or external CPA gateway health, run **Start / Stop / Restart gateway**, check **Database Status**, browse **Available Models**, or use **Quick Links** and the diagnostic JSON snapshot, open [Runtime Status (`/system/runtime`)](./runtime-status.md).
+- **Full Web System Updates (`/system/updates`)**: inspect running and base versions, check for releases, and follow platform-specific online or manual upgrade steps below and in [Upgrade CPAMP](../operations/update.md).
+- **Lightweight Panel (Panel Lite `/system`)**: the CPA-hosted lightweight panel displays System Info (Quick Links, Available Models, Clear Login Storage, plus Database Status when connected to a Manager Server). The Live Demo only displays fictional data and is not a runtime mode that can connect to real services.
 
 ## Clear login storage
 
@@ -53,18 +50,17 @@ In Embedded / Managed deployments, Runtime Supervisor handles recovery of the ma
 
 - **Backoff restarts**: unexpected CPA exits are restarted automatically with exponential backoff (`1s -> 3s -> 10s`, up to 3 attempts) without manual intervention.
 - **Healthy-window budget reset**: once the recovered CPA stays healthy continuously for **5 minutes**, the recovery budget resets to 3 attempts, so intermittent OOMs or occasional exits do not accumulate into permanent `manual_intervention`.
-- **Handling `manual_intervention`**: if repeated rapid crashes exhaust the budget, the runtime enters `manual_intervention` and stops auto-restarts. Confirm the underlying cause in the logs (commonly insufficient memory, a configuration error, or port/data-directory permissions), resolve it, then use **Start gateway** or **Restart gateway** on the Runtime Status page to recover.
+- **Handling `manual_intervention`**: if repeated rapid crashes exhaust the budget, the runtime enters `manual_intervention` and stops auto-restarts. Confirm the underlying cause in the logs (commonly insufficient memory, a configuration error, or port/data-directory permissions), resolve it, then use **Start gateway** or **Restart gateway** on [Runtime Status (`/system/runtime`)](./runtime-status.md) to recover.
 
 Self-updates in **System Updates** add a readiness gate for Embedded runtimes during the Trial phase: when a managed runtime exists and its desired state is `running`, `cpamp-launcher` verifies Embedded runtime readiness via an internal loopback readiness check before committing the updated slot and automatically rolls back if readiness fails; External mode, installs without a configured managed runtime, and `desired=stopped` are not blocked. For disk and memory guidance on large databases or low-RAM hosts, see [Hardware sizing and memory guardrails](../deployment/docker.md#hardware-sizing-and-memory-guardrails).
 
 ## What to collect for troubleshooting
 
-Before reporting a problem, record:
+Before reporting a problem, confirm and record from System Config and [Runtime Status (`/system/runtime`)](./runtime-status.md):
 
-- CPAMP version and runtime mode.
-- CPA version.
-- Connection target: CPA, Manager Server, or a local development service.
-- Whether the model list loads.
+- CPAMP version and runtime mode (Embedded / External / Panel Lite).
+- CPA version and gateway state.
+- Collector state, Database Status, and whether Available Models loads.
 - Whether login storage was recently cleared or the address changed.
 
 Then combine it with sanitized evidence from [Logs](./logs.md) and [Monitoring](./monitoring.md) for the same time window.

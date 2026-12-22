@@ -1,6 +1,6 @@
 # Prepare the CPA gateway
 
-Check this page only when deploying Full Mode manually or when Monitoring never receives data. Users who installed “CPA + CPAMP” with the installer can usually skip it.
+Check this page only when deploying **v2 External** or **1.x Legacy** manually, or when Monitoring never receives data. **v2 Embedded** auto-configures these fields automatically; users who installed 1.x "CPA + CPAMP" with `bin/install-cpamp.sh` (1.x-only) can also skip it.
 
 ## Two required settings
 

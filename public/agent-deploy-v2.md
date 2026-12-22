@@ -14,10 +14,10 @@
     - **macOS（`darwin/amd64`、`darwin/arm64`）**：`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`（内置 CPA `v8.1.29`），单用户非 root 运行，使用 `./cpampctl`（`start`/`stop`/`restart`/`status`/`logs`）或 `./cpampctl install` 注册可选 LaunchAgent；首版未做苹果公证，遇 Gatekeeper 拦截须先执行 `xattr -dr com.apple.quarantine <extracted-dir>`。
     - **Windows（`windows/amd64`、`windows/arm64`）**：`cpamp-native-v2_<tag>_windows_<arch>.zip`（内置 CPA `v8.1.29`），单用户运行，使用 `.\cpampctl.ps1`（`start`/`stop`/`restart`/`status`/`logs`，无内置 Windows 服务）；首版未签名，遇 SmartScreen / Mark-of-the-Web 拦截须先执行 `Unblock-File`；`windows/arm64` 当前为交叉编译并通过 PE 头与 SHA-256 校验，尚无 ARM64 实机验证。
     - **非 Linux 共同约束**：macOS / Windows 上 `migrate-from-v1` 仅迁移 1.x Manager 数据（拒绝 `--from-cpa-dir` 与 `--external-cpa-url`），且不支持在线 slot 自更新或在线 CPA 更新（需停服、备份 `data/` 并整包替换升级）。
-- **OCI 镜像标签与架构矩阵（无前导 `v`，不发布 `:latest`）**：
-  - 当前 `v2` / `v2.0.0-beta.3+`（双架构 `linux/amd64` + `linux/arm64` 多架构 Index）：
-    - `full`（推荐，内置固定官方 CPA `v8.1.29`）：`seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
-    - `slim`（适配外部 CPA `>= v8.0.55` 或向导内拉取/上传 CPA `v8.1.29`）：`seakee/cpamp:<semver>` / `ghcr.io/cpamp-hq/cpamp:<semver>`
+- **OCI 镜像标签与架构矩阵（无前导 `v`；生产与升级脚本仍须固定确切版本或 `@sha256` 摘要）**：
+  - 当前 `v2` GA（`seakee/cpamp` / `ghcr.io/cpamp-hq/cpamp`，双架构 `linux/amd64` + `linux/arm64` 多架构 Index）：
+    - `full`（推荐，内置固定官方 CPA `v8.1.29`）：固定标签 `:2.0.0-full`（或 `<semver>-full`），滚动别名 `:full`
+    - `slim`（不含内置 CPA，适配外部 CPA `>= v8.0.55` 或向导内拉取/上传 CPA `v8.1.29`）：固定标签 `:2.0.0`（或 `<semver>`），滚动别名 `:latest` / `:slim` / `:2` / `:2.0`
   - 历史已发布的 `v2.0.0-beta.1` / `beta.2`（仅 `linux/amd64`，内置官方 CPA `v8.0.55`）：
     - `full`：`seakee/cpamp:2.0.0-beta.1-full`（GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1-full`，Docker Hub 过渡别名 `seakee/cpa-manager-plus:2.0.0-beta.1-full`）
     - `slim`：`seakee/cpamp:2.0.0-beta.1`（GHCR `ghcr.io/cpamp-hq/cpamp:2.0.0-beta.1`，Docker Hub 过渡别名 `seakee/cpa-manager-plus:2.0.0-beta.1`）
@@ -39,7 +39,7 @@
 
 ## 3. 严禁行为
 
-- 严禁运行 `bin/install-cpamp.sh`（该脚本仅用于 1.x Stable，不适用于 v2）。
+- 严禁运行 `bin/install-cpamp.sh`（该脚本仅用于 1.x 历史版本，不适用于 v2）。
 - 严禁在生产或升级脚本中使用未固定的 `:latest`、`:full`、`:slim`、`:beta`、`:beta-full` 等浮动标签或带前导 `v` 的镜像标签（如 `seakee/cpamp:v2.0.0`）。
 - 严禁向 `docker-compose.v2-embedded.yml` 传递 `CPAMP_IMAGE` 来切换镜像（该文件直接固定 `full` 镜像，不会插值 `CPAMP_IMAGE`）。
 - 严禁在首次运行 `upgrade-cpamp-v2.sh` 或 `cpampctl migrate-from-v1` 时传入 `--confirm`，也严禁在 Linux Native 中运行 `cpampctl start/stop/restart` 绕过 `systemd`。
@@ -99,16 +99,16 @@ df -T /srv 2>/dev/null || df -T /var/lib
 
 ### 方案 A：全新部署 — Embedded 单容器（`full` 默认）
 
-下方命令以已发布的 `v2.0.0-beta.1`（`linux/amd64` + CPA `v8.0.55`）为例；部署 `v2.0.0-beta.3+`（双架构 + CPA `v8.1.29`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`）时将 `v2.0.0-beta.1` 替换为目标 `<tag>`（`slim` 同理将 `2.0.0-beta.1` 替换为 `<semver>`）。
+下方命令以 `v2.0.0` GA（双架构 `linux/amd64` + `linux/arm64` + CPA `v8.1.29`）为例；部署其他版本时将 `v2.0.0` 替换为目标 `<tag>`（`slim` 同理将 `2.0.0` 替换为 `<semver>`）。
 ```bash
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/docker-compose.v2-embedded.yml
 CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
   docker compose -f docker-compose.v2-embedded.yml up -d
 docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp initialize
 ```
 
 - 将 `https://cpamp.example.com` 替换为用户确认的真实 `CPAMP_PUBLIC_ORIGIN`。
-- 注意：`docker-compose.v2-embedded.yml` 直接固定了 `seakee/cpamp:2.0.0-beta.1-full`，不会读取 `CPAMP_IMAGE`。若用户需要 `slim`，请改用 `docker run` 配合 `seakee/cpamp:2.0.0-beta.1`、显式修改 `docker-compose.yml` 中的 `image:`，或采用方案 B。
+- 注意：`docker-compose.v2-embedded.yml` 直接固定了 `seakee/cpamp:2.0.0-full`，不会读取 `CPAMP_IMAGE`。若用户需要 `slim`，请改用 `docker run` 配合 `seakee/cpamp:2.0.0`、显式修改 `docker-compose.yml` 中的 `image:`，或采用方案 B。
 - `cpamp initialize` 输出后立即暂停，按第 7 节模板交接给用户。
 
 ### 方案 B：全新部署 — 宿主单一目录存储（Host Bind）
@@ -116,11 +116,11 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 仅限目标路径位于 Linux 本地 POSIX 文件系统（`ext4`、`xfs`、`btrfs`、`zfs`；禁止 NFS/SMB/NTFS/FAT/exFAT/9P/VirtioFS）。
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/cpamp-docker-storage.sh
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/docker-compose.bind.yml
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/cpamp-docker-storage.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/docker-compose.bind.yml
 # 运行前请先审阅以上两个文件
 bash cpamp-docker-storage.sh prepare \
-  --image seakee/cpamp:2.0.0-beta.1-full \
+  --image seakee/cpamp:2.0.0-full \
   --pull \
   --data-dir /srv/cpamp/data \
   --create \
@@ -130,7 +130,7 @@ CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
 docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp initialize
 ```
 
-- 需要 `slim` 时将 `--image` 改为 `seakee/cpamp:2.0.0-beta.1`。
+- 需要 `slim` 时将 `--image` 改为 `seakee/cpamp:2.0.0`。
 - 若 `prepare` 预检失败，立刻停止并报告诊断，禁止强行 `up -d`。
 - 后续所有 Compose 命令必须携带 `-f docker-compose.bind.yml --env-file .env.bind`。
 - `cpamp initialize` 输出后立即暂停，按第 7 节模板交接给用户。
@@ -142,7 +142,7 @@ docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:100
 1. 下载并审阅脚本：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/upgrade-cpamp-v2.sh
 # 运行前请先审阅 upgrade-cpamp-v2.sh
 ```
 
@@ -151,7 +151,7 @@ curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/u
 ```bash
 mkdir -p /var/lib/cpamp-v2-data
 bash upgrade-cpamp-v2.sh \
-  --image seakee/cpamp:2.0.0-beta.1-full \
+  --image seakee/cpamp:2.0.0-full \
   --public-origin https://cpamp.example.com \
   --state-dir /var/lib/cpamp-v2-upgrade \
   --target-data-dir /var/lib/cpamp-v2-data
@@ -169,13 +169,13 @@ bash upgrade-cpamp-v2.sh \
 
 ### 方案 D：Linux 原生包部署（`linux_amd64` 与 `linux_arm64`）
 
-下方以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例；在 `aarch64` / `arm64` 主机部署 `v2.0.0-beta.3+`（内置 CPA `v8.1.29`）时，请将版本号与 `linux_amd64` 替换为目标 `<tag>` 与 `linux_arm64`。
+下方以 `v2.0.0` `linux_amd64`（内置 CPA `v8.1.29`）为例；在 `aarch64` / `arm64` 主机上，请将 `linux_amd64` 替换为 `linux_arm64`。
 ```bash
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/cpamp-native-v2_v2.0.0_linux_amd64.tar.gz
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/checksums.txt
 sha256sum -c checksums.txt --ignore-missing
 sudo mkdir -p /opt/cpamp
-sudo tar -xzf cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
+sudo tar -xzf cpamp-native-v2_v2.0.0_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
 sudo /opt/cpamp/cpampctl install --home /opt/cpamp
 sudo systemctl start cpamp.service
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
@@ -284,5 +284,5 @@ bash upgrade-cpamp-v2.sh \
 - [升级与回滚](https://cpamp-docs.seakee.dev/operations/update.html)
 - [备份与恢复](https://cpamp-docs.seakee.dev/operations/backup.html)
 - [反向代理配置](https://cpamp-docs.seakee.dev/deployment/reverse-proxy.html)
-- [GitHub Release v2.0.0-beta.1](https://github.com/cpamp-hq/cpamp/releases/tag/v2.0.0-beta.1)
+- [GitHub Release v2.0.0](https://github.com/cpamp-hq/cpamp/releases/tag/v2.0.0)
 - [GitHub Releases](https://github.com/cpamp-hq/cpamp/releases)

@@ -189,7 +189,7 @@ $env:USAGE_DATA_DIR = "$PWD\data"
 
 ---
 
-## 1.X Stable: multi-platform single-binary packages
+## 1.x Legacy: multi-platform single-binary packages
 
 
 Use native packages when Docker is not part of your environment. They fit deployments already managed by systemd, launchd, Windows services, or another process supervisor.
@@ -203,7 +203,7 @@ If you only want to install the CPAMP native package, you can use [One-Click Ins
 1. Confirm that CPA already runs and prepare its URL and CPA Management Key.
 2. Download the native package for your operating system and architecture from GitHub Releases.
 3. Extract and run `cpa-manager-plus`, or use the included background control script.
-4. Open the 1.x Stable entry `http://<host>:18317/management.html`.
+4. Open the 1.x Legacy entry `http://<host>:18317/management.html`.
 5. Log in with the generated CPAMP Admin Key from the logs and connect CPA.
 
 For long-running production use, choose systemd, launchd, Windows Service Manager, or another process manager afterward.

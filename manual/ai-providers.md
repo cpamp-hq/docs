@@ -1,6 +1,6 @@
 ---
 title: AI 提供商管理
-description: 在 CPAMP 中管理 Gemini、Codex、Claude、Vertex、xAI 和 OpenAI-compatible Provider，配置优先级、权重、模型、代理、Header 与密钥测试。
+description: 在 CPAMP 中管理 Gemini、Interactions、Codex、Claude、Vertex、xAI 和 OpenAI-compatible Provider，配置优先级、权重、模型、代理、Header 与密钥测试。
 ---
 
 # AI 提供商管理
@@ -20,6 +20,7 @@ AI 提供商页面决定 CPA 如何把客户端请求路由到上游模型服务
 ## 支持的配置类型
 
 - Gemini / AI Studio
+- Interactions（Gemini Interactions API）
 - Codex API Key
 - Claude API Key
 - Vertex

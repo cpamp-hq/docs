@@ -1,6 +1,6 @@
 # 脚本手动部署与升级
 
-::: warning `bin/install-cpamp.sh` 仅适用于 1.x Stable
+::: warning `bin/install-cpamp.sh` 仅适用于 1.x 历史版本
 原有的 `bin/install-cpamp.sh` 一键脚本只面向 **1.x 历史版本**（管理页面为 `:18317/management.html`），**不会**安装 v2，也**不能**把 1.x 数据迁移到 v2。如果你仍需维护 1.x 部署，请跳到文末的[1.x 历史版本（升级前）](#_1-x-历史版本-升级前)。
 :::
 
@@ -16,15 +16,15 @@ CPAMP v2 不需要整仓 `git clone`，即可直接通过版本锁定的单文�
 | 原生包部署（Linux / macOS / Windows） | Linux：`cpampctl` + `cpamp.service`；macOS：`cpampctl`；Windows：`cpampctl.ps1` | 否（Release 压缩包） | 6 平台发行包（`linux_amd64`/`linux_arm64` `.tar.gz`、`darwin_amd64`/`darwin_arm64` `.tar.gz`、`windows_amd64`/`windows_arm64` `.zip`，macOS/Windows 自 `v2.0.0-beta.6+` 起，均附 `checksums.txt`），见 [原生包部署](./native.md) |
 
 ::: tip 生产与安全原则
-所有脚本链接均锁定到具体发布 tag（下方示例以已发布的 `v2.0.0-beta.1` 为例；请注意 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 与内置 CPA `v8.0.55`，`linux/arm64` 多架构支持与内置 CPA `v8.1.29` 自 `v2.0.0-beta.3+` 起提供（`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 `v8.1.12`），macOS 与 Windows 原生包自 `v2.0.0-beta.6+` 起提供，部署新版时请将 tag 与镜像版本替换为实际目标版本号）。运行任何从网络下载的脚本前，请先下载到本地审阅，再执行 `bash ...`；不要直接 `curl | bash`。
+所有脚本链接均锁定到具体发布 tag（下方示例以 `v2.0.0` GA 为例，支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.29`；历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` + `v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 `v8.1.12`，macOS 与 Windows 原生包自 `v2.0.0-beta.6+` 起提供；部署其他版本时请将 tag 与镜像版本替换为实际目标版本号）。运行任何从网络下载的脚本前，请先下载到本地审阅，再执行 `bash ...`；不要直接 `curl | bash`。
 :::
 
 ## 方式一：单容器快速部署（`docker-compose.v2-embedded.yml`）
 
-适合全新部署、希望一步到位启用内置固定 CPA 的环境（当前 `v2` / `v2.0.0-beta.3+` 为双架构镜像并内置 `v8.1.29`；下方 `v2.0.0-beta.1` 示例为已发布资产，`linux/amd64` 且内置 `v8.0.55`；`CPAMP_PUBLIC_ORIGIN` 替换为浏览器实际访问地址，仅本机测试可省略）：
+适合全新部署、希望一步到位启用内置固定 CPA 的环境（`v2.0.0` GA 为 `linux/amd64` 与 `linux/arm64` 双架构镜像并内置 `v8.1.29`；`CPAMP_PUBLIC_ORIGIN` 替换为浏览器实际访问地址，仅本机测试可省略）：
 
 ```bash
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/docker-compose.v2-embedded.yml
 
 CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
   docker compose -f docker-compose.v2-embedded.yml up -d
@@ -33,7 +33,7 @@ CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
 docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp initialize
 ```
 
-> `docker-compose.v2-embedded.yml` 已直接固定 `full` 镜像摘要，不会读取 `CPAMP_IMAGE`。如需使用 `slim` 镜像（`seakee/cpamp:2.0.0-beta.1`）对接外部 CPA v8（`>= v8.0.55`），请改用 [Docker 部署](./docker.md) 或下方方式二。
+> `docker-compose.v2-embedded.yml` 已直接固定 `full` 镜像摘要，不会读取 `CPAMP_IMAGE`。如需使用 `slim` 镜像（`seakee/cpamp:2.0.0`）对接外部 CPA v8（`>= v8.0.55`），请改用 [Docker 部署](./docker.md) 或下方方式二。
 
 ## 方式二：宿主机单目录 Bind 存储脚本（`cpamp-docker-storage.sh`）
 
@@ -41,12 +41,12 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 
 ```bash
 # 1. 下载脚本与 Bind Compose 文件（审阅后再执行）
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/cpamp-docker-storage.sh
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/docker-compose.bind.yml
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/cpamp-docker-storage.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/docker-compose.bind.yml
 
-# 2. 创建并预检宿主机目录，同时写入 .env.bind（Beta 必须显式指定固定版本镜像）
+# 2. 创建并预检宿主机目录，同时写入 .env.bind（生产部署建议显式指定固定版本镜像）
 bash cpamp-docker-storage.sh prepare \
-  --image seakee/cpamp:2.0.0-beta.1-full \
+  --image seakee/cpamp:2.0.0-full \
   --pull \
   --data-dir /srv/cpamp/data \
   --create \
@@ -66,12 +66,12 @@ docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:100
 
 ```bash
 # 1. 下载并审阅版本锁定的单文件升级脚本
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/upgrade-cpamp-v2.sh
 
 # 2. 首次运行不带 --confirm，先核对脚本打印的停机与备份计划（如使用命名卷，省略 mkdir 与 --target-data-dir）
 mkdir -p /var/lib/cpamp-v2-data
 bash upgrade-cpamp-v2.sh \
-  --image seakee/cpamp:2.0.0-beta.1-full \
+  --image seakee/cpamp:2.0.0-full \
   --public-origin https://cpamp.example.com \
   --state-dir /var/lib/cpamp-v2-upgrade \
   --target-data-dir /var/lib/cpamp-v2-data
@@ -97,19 +97,19 @@ bash upgrade-cpamp-v2.sh \
 
 自 `v2.0.0-beta.6+` 起，原生发行包提供 6 个平台归档（均内置固定官方 CPA `v8.1.29` 并附 `checksums.txt`）：`linux_amd64` / `linux_arm64`（`.tar.gz`，`linux_arm64` 自 `v2.0.0-beta.3+` 起提供）、`darwin_amd64` / `darwin_arm64`（`.tar.gz`）与 `windows_amd64` / `windows_arm64`（`.zip`）。历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux_amd64`（内置 `v8.0.55`），`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 `v8.1.12`。
 
-- **Linux（`linux_amd64` / `linux_arm64`）**：使用包内 `cpampctl` + `cpamp.service`（`systemd` 托管）；下方命令以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例，`linux/arm64` 请改用 `v2.0.0-beta.3+` 的 `cpamp-native-v2_<tag>_linux_arm64.tar.gz`。
+- **Linux（`linux_amd64` / `linux_arm64`）**：使用包内 `cpampctl` + `cpamp.service`（`systemd` 托管）；下方命令以 `v2.0.0` `linux_amd64` 为例，`linux/arm64` 请替换为 `cpamp-native-v2_v2.0.0_linux_arm64.tar.gz`。
 - **macOS（`darwin_amd64` / `darwin_arm64`，`v2.0.0-beta.6+`）**：单用户非 root 运行，使用 `./cpampctl`（`start`/`stop`/`restart`/`status`/`logs`）管理或通过 `./cpampctl install` 注册可选 LaunchAgent；首次解压若遇 Gatekeeper 拦截，先执行 `xattr -dr com.apple.quarantine <extracted-dir>` 清除隔离属性。
 - **Windows（`windows_amd64` / `windows_arm64`，`v2.0.0-beta.6+`）**：单用户运行，使用 PowerShell 脚本 `.\cpampctl.ps1`（`start`/`stop`/`restart`/`status`/`logs`，无内置 Windows 服务注册）；若 SmartScreen / Mark-of-the-Web 拦截压缩包或脚本，先执行 `Unblock-File <archive.zip>`（或对解压目录递归执行 `Unblock-File`）。
 
 ```bash
 # 1. 下载发行包与校验文件并验证 SHA-256
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/cpamp-native-v2_v2.0.0_linux_amd64.tar.gz
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/checksums.txt
 sha256sum -c checksums.txt --ignore-missing
 
 # 2. 解压并通过 cpampctl 注册 systemd 服务
 sudo mkdir -p /opt/cpamp
-sudo tar -xzf cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
+sudo tar -xzf cpamp-native-v2_v2.0.0_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
 sudo /opt/cpamp/cpampctl install --home /opt/cpamp
 sudo systemctl start cpamp.service
 

@@ -28,12 +28,12 @@ Log in with the CPA Management Key. See [Install Lightweight Panel](../deploymen
 
 v2 Full Mode runs as a unified stack (`cpamp-launcher` supervises Runtime Supervisor, Manager, Ingress, and optional managed CPA internally, exposing only port `18317` and a single `/data` volume). Most deployments should use [v2 Docker deployment](../deployment/docker.md) (supporting `linux/amd64` and `linux/arm64`); on hosts without Docker, use [Native Packages](../deployment/native.md), which cover Linux (`amd64`/`arm64`, with `linux/arm64` from `v2.0.0-beta.3+`) as well as macOS and Windows (`amd64`/`arm64`, from `v2.0.0-beta.6+`). Upgrading an existing 1.x deployment is an offline migration rather than an in-place image swap; see [Upgrade CPAMP](../operations/update.md).
 
-Shortest Docker single-container setup (current `v2` / `v2.0.0-beta.3+` multi-arch images support `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.29` (historical `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`); the command below uses the published `v2.0.0-beta.1` Compose file, which was `linux/amd64`-only with bundled CPA `v8.0.55`—substitute the target release tag when deploying newer releases; for `slim` images or single-directory host bind storage, see [Script Deployment and Upgrade](../deployment/installer.md) and [Docker Deployment](../deployment/docker.md)):
+Shortest Docker single-container setup (`v2.0.0` GA multi-arch images support `linux/amd64` and `linux/arm64` with bundled CPA `v8.1.29`; historical `v2.0.0-beta.1` / `beta.2` were `linux/amd64` + `v8.0.55` and `v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`; for `slim` images or single-directory host bind storage, see [Script Deployment and Upgrade](../deployment/installer.md) and [Docker Deployment](../deployment/docker.md)):
 
 1. Download the digest-pinned `docker-compose.v2-embedded.yml`, set your real `CPAMP_PUBLIC_ORIGIN`, and start the container (for production or remote access, configure a TLS reverse proxy with an `https://` origin as described in [Reverse Proxy](../deployment/reverse-proxy.md); omit `CPAMP_PUBLIC_ORIGIN` only for local loopback testing):
 
 ```bash
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/docker-compose.v2-embedded.yml
 
 CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
   docker compose -f docker-compose.v2-embedded.yml up -d

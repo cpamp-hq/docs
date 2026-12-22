@@ -10,12 +10,12 @@ CPAMP 轻量面板由 CPA 直接托管，用 CPAMP 的界面替换官方 Managem
 ## 最短安装流程
 
 - **自动跟踪 `releases/latest`（推荐，`v2.0.0` GA 起指向 v2）**：
-- **手动固定版本（如特定 `v2.0.0` 发行版或预发布验证）**：需从目标 Release 手动下载 `management.html`、在 `config.yaml` 中设置 `disable-auto-update-panel: true` 并放入 `static/management.html`，见下文 [手动安装指定版本轻量面板](#手动安装指定版本轻量面板)。
   1. 在 CPA `config.yaml` 中设置 `panel-github-repository`。
   2. 确认未关闭管理面板。
   3. 重启或重载 CPA。
   4. 打开 `http://<cpa-host>:8317/management.html`。
   5. 输入 CPA 管理密钥登录。
+- **手动固定版本（如特定 `v2.0.0` 发行版或预发布验证）**：需从目标 Release 手动下载 `management.html`、在 `config.yaml` 中设置 `disable-auto-update-panel: true` 并放入 `static/management.html`，见下文 [手动安装指定版本轻量面板](#手动安装指定版本轻量面板)。
 
 下方先列出 CPA 面板托管的基础配置与缓存机制，随后说明手动固定指定版本面板的步骤。
 
@@ -42,7 +42,7 @@ CPAMP 轻量面板由 CPA 直接托管，用 CPAMP 的界面替换官方 Managem
 - CPA 需要能够访问 GitHub Release，或通过它已经配置的代理下载 `management.html`。
 - CPA v8 可用：详见下文「v2 与轻量面板的连续性」。
 
-## 配置 CPA（基础配置与 1.x 自动更新基线）
+## 配置 CPA（基础配置与 GA 自动更新基线）
 
 编辑 CPA `config.yaml`（`disable-auto-update-panel: false` 会让 CPA 自动拉取 `releases/latest` 的最新正式版 `management.html`；若要手动固定特定版本或预发布版本，请按后文改为 `disable-auto-update-panel: true`）：
 
@@ -107,15 +107,15 @@ rm static/management.html
 - **`releases/latest` 指向 v2 GA。** 自 `v2.0.0` GA 起，配置了 `panel-github-repository: 'https://github.com/cpamp-hq/cpamp'` 且启用自动更新的 CPA 会从 `releases/latest` 下载单文件 `management.html`。
 - **每个正式与预发布均附带 `management.html`。** 每个 Release 附带单文件 `management.html`（`npm run build:panel` 的产物，不引用任何 `assets/` 资源）。
 - **管理接口已迁至 `/v8/management`。** 自 `v2.0.0-rc.1` 起内置管理调用已迁至 `/v8/management/*`（仅对早期 v8 External 保留受限 `/v0/management/*` 回退）；历史 `v2.0.0-beta.1`–`beta.7` 仍使用 `/v0/management`。
-- **发布前验收。** `bin/ci/panel-lite-cpa-v8.mjs` 在固定版本的 CPA v8 上验证：CPA 取得的 `static/management.html` 与构建产物逐字节一致，`/management.html` 返回 200，用 Management Key 访问 `/v0/management/config` 并修改一个配置字段后写入 `config.yaml`，`disable-control-panel: true` 时 `/management.html` 返回 404。
+- **发布前验收。** `bin/ci/panel-lite-cpa-v8.mjs` 在固定版本的 CPA v8 上验证：CPA 取得的 `static/management.html` 与构建产物逐字节一致，`/management.html` 返回 200，用 Management Key 鉴权 `/v8/management/config` 并通过 `PUT /v8/management/config/routing/retry/request-retry` 写入 `config.yaml` 且重启后保持（面板对旧版服务保留受限 `404`/`405` 回退至 `/v0/management`），`disable-control-panel: true` 时 `/management.html` 返回 404。
 
 ### 手动安装指定版本轻量面板
 
 CPA 的 `panel-github-repository` 自动更新入口面向 `releases/latest`，不用于选择特定 Tag 或预发布。不要把 Tag URL 填入该字段来切换版本：
 
 - **`api.github.com` 形式**：地址如果不以 `/releases/latest` 结尾，CPA 会追加该后缀；因此 `.../releases/tags/<tag>` 会变成 `.../releases/tags/<tag>/releases/latest`，而不是获取指定预发布。
-- **浏览器形式**：`github.com/<owner>/<repo>/releases/tag/<tag>` 只取前两段，解析为仓库的 `repos/<owner>/<repo>/releases/latest`，取得的仍是 1.x 面板，不会选中网页 Tag。
-- **获取失败的备用来源**：如果下载失败且本地没有缓存文件，CPA 会尝试安装来自 `cpamc.router-for.me` 的上游备用面板；它不是所选 CPAMP Beta 文件。不能把能够打开 `/management.html` 本身视为已安装目标 Beta。
+- **浏览器形式**：`github.com/<owner>/<repo>/releases/tag/<tag>` 只取前两段，解析为仓库的 `repos/<owner>/<repo>/releases/latest`（自 `v2.0.0` GA 起指向最新 v2 正式版），不会选中网页 Tag。
+- **获取失败的备用来源**：如果下载失败且本地没有缓存文件，CPA 会尝试安装来自 `cpamc.router-for.me` 的上游备用面板；它不是所选版本/Tag 的 CPAMP 文件。不能把能够打开 `/management.html` 本身视为已安装目标版本/Tag。
 
 要手动安装指定版本面板，手动放置文件，并保留下述缓存位置与自动更新设置：
 
@@ -124,7 +124,7 @@ CPA 的 `panel-github-repository` 自动更新入口面向 `releases/latest`，�
 3. 停止 CPA，把文件复制为 CPA `config.yaml` 同级 `static/` 文件夹中的 `management.html`，再启动 CPA。
 4. 打开 `http://<cpa-host>:8317/management.html`，使用 CPA Management Key 登录。
 
-回到 1.x 面板：删除 `static/management.html`，把 `disable-auto-update-panel` 改回 `false`，重启 CPA。
+回到 1.x 面板：从 `https://github.com/cpamp-hq/cpamp/releases` 选择目标 `v1.14.x` 标签手动下载 `management.html`，放入 `static/management.html` 并保持 `disable-auto-update-panel: true`，再重启 CPA（切勿改回 `false`，否则 CPA 会从 `releases/latest` 重新下载 v2 面板覆盖）。
 
 External 完整模式不是这个无后端的轻量面板：它需要 Manager，并由操作者独立运行、升级及备份外部 CPA；CPAMP 不接管其宿主机生命周期，见 [运行模型](../guide/runtime-model.md)。v2 Embedded 则通过固定摘要的 `seakee/cpamp` 单镜像（`slim` 或 `full` 变体，见 [v2 Docker 安装](./docker.md)）交付完整控制台，只复制 `management.html` 不会升级 Full Web。项目当前 MIT、官方 CPA MIT 与镜像第三方声明的核验路径见 [发布与许可证](../reference/releases.md)。
 

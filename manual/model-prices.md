@@ -19,7 +19,7 @@ description: 配置 CPAMP 模型价格、service tier、长上下文倍率及 ca
 
 自动匹配会严格按 models.dev、LiteLLM、OpenRouter 的顺序进行。CPAMP 使用 models.dev catalog 的规范模型元数据优先识别第一方官方条目；每个来源都只有唯一、明确的模型身份匹配才会自动保存，模糊相似项不会自动确认。某个来源存在歧义时会继续尝试下一来源；三个来源都无法唯一确认时，待确认列表会分别保留各来源的候选，即使它们的原始模型 ID 相同也不会互相覆盖。
 
-当前同步会映射 models.dev 的 `cost.input`、`cost.output`、`cost.cache_read` 和 `cost.cache_write`，将有效的 `cost.tiers` 上下文阶梯转换为 CPAMP 计费规则，并将 `experimental.modes.fast.cost` 映射为 Fast/Priority 短上下文价格。完整模型对象仍保存在原始元数据中；reasoning、未知实验模式、未知阶梯类型或无法安全验证的规则不会激活自动计费。
+当前同步会映射 models.dev 的 `cost.input`、`cost.output`、`cost.cache_read` 和 `cost.cache_write`，将有效的 `cost.tiers` 上下文阶梯转换为 CPAMP 计费规则，并将 `experimental.modes.fast.cost` 映射为 Fast/Priority 短上下文价格。完整模型对象仍保存在原始元数据中；`models.dev` 的 `cost.reasoning` 不会作为独立费率列导入（运行时对 Gemini 的 `reasoningTokens` 按输出 / completion 费率计费），未知实验模式、未知阶梯类型或无法安全验证的规则也不会激活自动计费。
 
 ### 同步失败与最后有效价格
 
@@ -59,7 +59,7 @@ description: 配置 CPAMP 模型价格、service tier、长上下文倍率及 ca
 - 命中上下文阶梯或旧版 GPT 长上下文规则时，使用对应的标准上下文价格，不再叠加 Fast/Priority。
 - 非 models.dev、旧数据或没有显式模式价格的模型继续使用现有倍率作为兼容回退。
 
-模型价格页只读展示已同步的上下文阶梯和服务层级价格。当前手动编辑器只维护基础价格；保存手动价格会明确清除该模型已有的同步高级规则，界面会在保存前提示。
+模型价格页的手动编辑器支持直接添加、编辑和移除上下文阶梯（`contextTiers`）与服务层级（`serviceTiers`）规则，无需清空已同步的高级规则。若该模型对应的历史原始明细已完成归档清理，规则会进入 `structure_locked_by_usage_archive` 保护状态：仍允许修改各档位与基础单价，但不可增删分层或修改分层阈值/键名（归档清理见 [用量维护](./usage-maintenance.md)）。
 
 ## 模型名称匹配
 

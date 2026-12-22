@@ -10,7 +10,7 @@ v2 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口，**
 - **External 模式**不分配 Manager 推理前缀：模型客户端直连外部 CPA 的真实 URL（由外部 CPA 自管反代与入口），CPAMP 只提供 `<control-prefix>` 控制台。
 - 反向代理**必须完整透传带前缀路径到 `18317`**，**禁止在反代层剥离前缀**（CPAMP Ingress 会在内部剥离一次，反代先剥离会导致二次剥离或 404），也**禁止添加根路径 `/` 跳转到控制台或把根路径回退到无前缀 `/v1`**；同时须保留 **SSE 流式**（关闭 `proxy_buffering`、长读超时）与 **WebSocket**（`Upgrade` / `Connection`）支持。
 
-下文路径分流表、1.x Nginx 拆分示例与 `/management.html` 排障项面向 **1.x Stable**（以及需要代理外部 CPA 时参考）。
+下文路径分流表、1.x Nginx 拆分示例与 `/management.html` 排障项面向 **1.x 历史版本**（以及需要代理外部 CPA 时参考）。
 :::
 
 本文按 1.x 历史版本的同域名部署来说明（v2 规则见下文「v2 反向代理说明」与末尾验证）：
@@ -21,7 +21,7 @@ v2 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口，**
 - CPA / CLI Proxy API（1.x 或 External 直连）：`https://your-domain.com/v1/...`
 - CPA OAuth 回调、Codex API、Amp 路由等 CPA 侧接口
 
-本文适用于 1.x Stable 的 Full Docker / Manager Server 模式。CPAMP 轻量面板由 CPA 自己托管 `/management.html`，通常不需要这套混合分流。
+本文适用于 1.x 历史版本的 Full Docker / Manager Server 模式。CPAMP 轻量面板由 CPA 自己托管 `/management.html`，通常不需要这套混合分流。
 
 ## 先选场景
 
@@ -229,9 +229,9 @@ CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true
 - **强制保留 `redirect: 'error'` 与 CPAMP 显式鉴权**：Full Web `fetch` 始终携带 `redirect: 'error'`——若前置认证会话过期并触发跳转到 IdP 登录页，前端会显式报错而不静默跟随跨源跳转（此时请刷新页面重新完成前置登录）。前置 Cookie **永不**赋予 CPAMP 权限，也不会作为会话回退：所有 CPAMP 管理接口仍强制要求显式 Bearer / Admin Key（或升级凭据）认证。
 - **Manager 与 Ingress 均向上游 CPA 剥离 `Cookie`**：无论是 Manager（代理 CPA 管理与模型列表接口）还是 Ingress（Gateway 向 CPA 转发模型推理请求，同时剥离 `Cookie` 与 `Cookie2`），在转发至 Managed 或 External CPA 前都会移除请求中的 `Cookie` 头，防止前置认证 Cookie 泄露到上游 CPA。
 - **切换后必须重新加载页面**：服务端在开启该选项后会在 HTML 文档中注入 `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">`；每次开启或关闭后除了重启 CPAMP 服务，还必须在浏览器**刷新重新加载页面**以读取最新的 `<meta>` 标签。
-- **同源插件页面**：已启用的插件页面与 Console 同源，因此会共享 Console 源的 Cookie 与 `localStorage['cli-proxy-auth']`；前置认证 Cookie 只影响浏览器到 CPAMP 的同源请求，仍不赋予 CPAMP 权限。插件信任边界见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
+- **同源插件页面**：已启用的插件页面与 Console 同源（Full Web 默认 `rememberPassword = false`，仅将管理员密钥留在内存中，勾选记住登录后才会写入 `localStorage['cli-proxy-auth']`，且浏览器永不接触明文 CPA Management Key），会共享 Console 源的 Cookie 与同源存储，因此只应启用可信插件；前置认证 Cookie 只影响浏览器到 CPAMP 的同源请求，仍不赋予 CPAMP 权限。插件信任边界见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
 
-下方是 **1.x Stable** 的 `nginx.conf` 拆分示例：
+下方是 **1.x 历史版本** 的 `nginx.conf` 拆分示例：
 
 在 `nginx.conf` 的 `http {}` 块中加入：
 

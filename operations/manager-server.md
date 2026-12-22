@@ -1,6 +1,6 @@
-# Manager Server 指南（1.x Stable 参考）
+# Manager Server 指南（1.x 历史版本参考）
 
-::: warning 本页主要面向 1.x Stable 参考
+::: warning 本页主要面向 1.x 历史版本参考
 下文的 `:18317/management.html` 首次 setup、单进程环境变量与 `/usage-service/*`、`/v0/management/*` 运行时接口属于 **1.x 历史版本**参考。如果你部署或运维 **v2**，请先阅读 [CPAMP 与 CPA 如何协作](../guide/runtime-model.md) 了解单镜像/Native Launcher、Host `initialize` Handoff 与控制/推理前缀边界。
 :::
 

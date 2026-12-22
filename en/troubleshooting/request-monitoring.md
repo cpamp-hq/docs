@@ -15,7 +15,7 @@ The Lightweight Panel on CPA `:8317/management.html` does not store request hist
 
 1. **Send a real request**: confirm that Codex, Claude Code, or another client actually requested a model through CPA.
 2. **Check the CPA connection**: Dashboard should show CPA as connected with no authentication error.
-3. **Enable Monitoring**: in Manager Server configuration, confirm that request monitoring is enabled.
+3. **Enable Monitoring**: in [System Config (`/system`)](../manual/system.md), confirm that request monitoring is enabled (or in the Manager Server tab under Configuration in Panel Lite).
 4. **Wait for a new request**: Monitoring only shows events collected after it is enabled; expired events cannot be recovered.
 5. **Use one Full Mode instance**: do not let multiple Manager Servers read the same CPA request queue.
 
@@ -31,26 +31,27 @@ The Lightweight Panel on CPA `:8317/management.html` does not store request hist
 
 ## Most common fix
 
-1. Match the client base URL to the deployment: v2 Managed uses `<origin><inference-prefix>` from Access Info—do not bypass Ingress or expose internal `8317`. Use the actual CPA URL for 1.x Stable and v2 External.
+1. Match the client base URL to the deployment: v2 Managed uses `<origin><inference-prefix>` from Access Info—do not bypass Ingress or expose internal `8317`. Use the actual CPA URL for 1.x Legacy and v2 External.
 2. Enable `usage-statistics-enabled` in CPA configuration.
-3. Enable Monitoring in CPAMP and keep automatic collection mode.
+3. Enable Monitoring in [System Config (`/system`)](../manual/system.md) and keep automatic collection mode (Embedded mode locks `subscribe`).
 4. Let Manager Server reach the CPA API port directly.
 5. After restarting, send a new request and refresh Monitoring.
 
-If data is still missing, save CPA logs, Manager Server logs, and System version information for the same time window. Do not share real API keys, Management Keys, or auth files.
+If data is still missing, save CPA logs, Manager Server logs, and version/diagnostic details from [Runtime Status (`/system/runtime`)](../manual/runtime-status.md) for the same time window. Do not share real API keys, Management Keys, or auth files.
 
 ::: details Advanced diagnostics: status fields and collection protocols
 
-For v2, check Monitoring, System status, and Access Info in the authenticated console; API diagnostics use `<control-prefix>/api/v2/cpamp/status`, not root `/status`. For 1.x Stable, open the authenticated Manager Server `/status` endpoint. Check:
+For v2, check the usage collector stream, gateway state, and database status on [Runtime Status (`/system/runtime`)](../manual/runtime-status.md); API diagnostics use `<control-prefix>/api/v2/cpamp/status`, not root `/status`. For 1.x Legacy, open the authenticated Manager Server `/status` endpoint. Check:
 
-| Field            | Meaning                                            |
-| ---------------- | -------------------------------------------------- |
-| `lastConsumedAt` | Last time an event was read from CPA               |
-| `lastInsertedAt` | Last time an event was saved to local history      |
-| `lastError`      | Most recent network, authentication, or data error |
-| `totalInserted`  | Total request events saved                         |
+| Field                      | Meaning                                            |
+| -------------------------- | -------------------------------------------------- |
+| `events`                   | Total request events stored in SQLite              |
+| `collector.lastConsumedAt` | Last time an event was read from CPA               |
+| `collector.lastInsertedAt` | Last time an event was saved to local history      |
+| `collector.lastError`      | Most recent network, authentication, or data error |
+| `collector.totalInserted`  | Cumulative request events inserted by the collector |
 
-If `lastConsumedAt` is empty, check CPA usage publishing, address, and collection networking. If events are consumed but not inserted, check `lastError` and data directory permissions.
+If `collector.lastConsumedAt` is empty, check CPA usage publishing, address, and collection networking. If events are consumed but not inserted, check `collector.lastError` and data directory permissions.
 
 Automatic collection selects an available path. RESP mode must connect directly to the CPA API port; a normal HTTP reverse proxy cannot proxy RESP. The HTTP queue can use an HTTP proxy.
 

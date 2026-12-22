@@ -189,7 +189,7 @@ $env:USAGE_DATA_DIR = "$PWD\data"
 
 ---
 
-## 1.x Stable：多平台单二进制包
+## 1.x 历史版本：多平台单二进制包
 
 
 不想使用 Docker 时，可以直接运行 CPAMP 原生包。它适合已有进程管理、systemd、launchd 或 Windows 服务托管习惯的环境。
@@ -203,7 +203,7 @@ $env:USAGE_DATA_DIR = "$PWD\data"
 1. 确认 CPA 已经运行，并准备 CPA 地址和 CPA Management Key。
 2. 从 GitHub Release 下载与你系统和架构匹配的原生包。
 3. 解压后运行 `cpa-manager-plus`，或使用包内的后台控制脚本。
-4. 打开 1.x Stable 入口 `http://<host>:18317/management.html`。
+4. 打开 1.x 历史版本入口 `http://<host>:18317/management.html`。
 5. 使用日志中生成的 CPAMP 管理员密钥登录并连接 CPA。
 
 需要长期运行时，再选择 systemd、launchd、Windows 服务或其他进程管理方式。

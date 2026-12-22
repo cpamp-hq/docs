@@ -35,7 +35,7 @@ The native systemd service reads its deployment environment from `/opt/cpamp/cpa
 
 If CPAMP v2 runs behind Cloudflare Access or another same-origin authenticating reverse proxy, set `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true` (or `"edgeAuthSameOriginCookies": true` in `config.json`; the env var takes precedence and defaults to `false`), restart the service, and **reload the browser page** to pick up the server-injected `<meta>` tag. When enabled, only exact same-origin requests attach edge session cookies (default is `credentials: 'omit'`), `redirect: 'error'` and mandatory CPAMP Bearer/Admin-Key authentication stay enforced, and both Manager and Ingress strip `Cookie` before forwarding upstream to CPA; see [Authenticating reverse proxies and same-origin cookies](../deployment/reverse-proxy.md#edge-auth-same-origin-cookies).
 
-## Admin Key (1.x Stable startup env vars)
+## Admin Key (1.x Legacy startup env vars)
 
 The `CPA_MANAGER_ADMIN_KEY` / `CPA_MANAGER_ADMIN_KEY_FILE` startup variables and one-time log-generated key flow below apply to **1.x Legacy**; **v2** uses the host `cpamp initialize` Handoff URL to set the Admin Key in the browser wizard (see [v2 Docker deployment](../deployment/docker.md)).
 
@@ -61,7 +61,7 @@ Where it is stored depends on the configuration source:
 - CPA connections saved through setup or the panel are encrypted with `data.key` and written to SQLite.
 - The one-click installer accepts `CPA_UPSTREAM_URL` and `CPA_MANAGEMENT_KEY` / `CPA_MANAGEMENT_KEY_FILE` as one-time import inputs. After a successful import, it encrypts the connection into SQLite with `data.key` and removes the temporary `secrets/cpa-management-key`. Manual deployments may still use these environment variables as a compatibility runtime mode, but that is not the installer's final state.
 
-The configuration API returns only the `managementKeyConfigured` status; it never returns a reversibly decrypted CPA Management Key. Manager Server decrypts the key only when proxying requests, so the browser does not need to receive it. Enabled plugin pages share the Console origin and can read the Console's `localStorage['cli-proxy-auth']`, so enable only trusted plugins; see [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary) for the plugin trust boundary.
+The configuration API returns only the `managementKeyConfigured` status; it never returns a reversibly decrypted CPA Management Key. Manager Server decrypts the key only when proxying requests, so the browser never receives a raw CPA Management Key. Enabled plugin pages share the Console origin (Full Web defaults to `rememberPassword = false`, keeping the Admin Key in memory rather than `localStorage['cli-proxy-auth']` unless the user opts in), so enable only trusted plugins; see [Same-Origin Plugin UI & Trust Boundary](../manual/plugins.md#same-origin-plugin-ui-trust-boundary) for the plugin trust boundary.
 
 For v2 Managed (built-in CPA) deployments, if you need the built-in CPA Management Key for disaster recovery, troubleshooting, data migration, or exiting CPAMP management, use the offline CLI command `cpamp export-cpa-management-key` while stopped; see [Export CPA Management Key](./export-cpa-management-key.md).
 

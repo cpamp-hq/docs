@@ -13,7 +13,7 @@ Open the [Plugin Management Demo](https://cpamp-demo.seakee.dev/plugins) to insp
 
 - **Installed Plugins** shows versions, authors, state, configuration, OAuth, menus, and page resources.
 - **Plugin Store** loads installable plugins from `plugins.store-sources`.
-- **CPAMP Plugins Store & adaptation badges**: Managed installations enable the aggregated [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) source (`https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json`) by default with a toolbar toggle to opt out at any time; External CPA installations never modify external config automatically and update `plugins.store-sources` only after explicit confirmation. See [Third-party plugin development and open access](../reference/plugin-development.md#publishing-to-cpamp-plugins-store-and-requesting-the-cpamp-adapted-badge) for listing and adaptation-badge instructions.
+- **CPAMP Plugins Store & adaptation badges**: Managed installations enable the aggregated [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) source (`https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json`) by default with a toolbar toggle to opt out at any time; only `cpamp-hq/*` entries served from the CPAMP Plugins Store appear on the **CPAMP Official** shelf, while other entries in that store appear under **CPAMP Community**. External CPA installations never modify external config automatically and update `plugins.store-sources` only after explicit confirmation. See [Third-party plugin development and open access](../reference/plugin-development.md#publishing-to-cpamp-plugins-store-and-requesting-the-cpamp-adapted-badge) for listing and adaptation-badge instructions.
 
 When `plugins.enabled` is off, an individually enabled plugin still cannot run.
 
@@ -39,7 +39,7 @@ The Plugin Store page layers CPAMP ecosystem projection and source controls on t
   - **External CPA mode (External)**: Never writes to external CPA config silently; `GET` only inspects current `plugins.store-sources` and CPA v8 write readiness, and updates occur only after the operator toggles the switch and confirms.
   - **Private H1 profile**: Displays a read-only unavailable notice and rejects write requests with `409`.
   - **Panel Lite direct mode**: Makes no Manager control-plane requests and renders only the sources returned by the target CPA.
-- **Shelf ordering and filters**: Entries are sorted across **CPAMP Official → CPA Official → CPAMP Community → Custom Sources** before pagination, with source filters (All / CPAMP Store / CPA Official / Custom Sources) and adaptation filters (All / CPAMP Adapted / CPAMP Native).
+- **Shelf ordering and filters**: Entries are sorted across **CPAMP Official (`cpamp-hq/*` entries served from the CPAMP Plugins Store only) → CPA Official → CPAMP Community → Custom Sources** before pagination, with source filters (All / CPAMP Store / CPA Official / Custom Sources) and adaptation filters (All / CPAMP Adapted / CPAMP Native).
 - **Tiered installation confirmation**: Only `cpamp-hq/*` repositories from the CPAMP store and `router-for-me/*` repositories from CPA's official store use light confirmation; CPAMP Community, third-party repositories in CPA's official store, and custom sources require the full confirmation modal with typed plugin ID.
 - **Two-layer adaptation badges**:
   - **Plugin Store (before install)**: Manager caches and validates `adapted.json` (short TTL, bounded response, graceful fallback when offline) and displays **CPAMP Native** (with Tier 2 capability pills) or **CPAMP Adapted** (Tier 1 verified) strictly on exact `(id, repository)` match rather than untrusted source `tags`.
@@ -94,7 +94,7 @@ The previous opaque iframe sandbox was removed because CPA plugin binaries alrea
 
 The trust boundary is explicit:
 
-- Enabled plugin pages share the CPAMP Console origin and can read `localStorage['cli-proxy-auth']` and other Console storage, and reach relative paths and endpoints under the Console origin.
+- Enabled plugin pages share the CPAMP Console origin and can reach relative paths, endpoints, and same-origin storage under the Console origin; Full Web defaults to `rememberPassword = false` (keeping the Admin Key in memory rather than `localStorage['cli-proxy-auth']` unless the user opts in, and never exposing a raw CPA Management Key).
 - In External mode a plugin page can therefore laterally call CPAMP admin APIs, and XSS inside a plugin page has Console-origin impact.
 - CPAMP aligns the `enc::v2::` `localStorage` obfuscation key with official CPAMC (`${SECRET_SALT}|${host}`) and performs a one-time automatic migration for earlier CPAMP v2 sessions, so existing users stay logged in.
 - Install and enable only plugins you trust; do not enable plugins from untrusted sources.

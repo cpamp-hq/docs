@@ -2,9 +2,9 @@
 
 ## v2 稳定版（GA）发布通道与资产
 
-自 **`v2.0.0` GA** 起，**CPAMP v2** 成为主线稳定发布通道（`releases/latest` 指向 v2 GA，Docker 主标签为 `:latest` / `:slim` / `:full` / `:2` / `:2.0`，内置官方 CPA 基线 `v8.1.29`）。**1.x**（`maint/1.14`）转入历史维护线（Docker 标签 `:1` / `:1.14`），自 `v2.0.0` GA 起提供 **90 天有限维护窗口**，且上游 CLIProxyAPI 将于 **`2027-01-01 00:00 UTC`** 移除 `/v0/management/*`。请从 [全部 Releases](https://github.com/cpamp-hq/cpamp/releases) 选择已发布的版本下载；不要用单文件轻量面板替换 Embedded Full Web。
+自 **`v2.0.0` GA** 起，**CPAMP v2** 成为主线稳定发布通道（`releases/latest` 指向 v2 GA；`seakee/cpamp` 与 `ghcr.io/cpamp-hq/cpamp` 中 `:latest` / `:slim` / `:2` / `:2.0` / `:2.0.0` 指向不含内置 CPA 的 `slim` 变体，`:full` / `:2.0.0-full` 指向内置官方 CPA `v8.1.29` 的 `full` 变体）。**1.x**（`maint/1.14`）转入历史维护线（镜像位于 `seakee/cpa-manager-plus` 与 `ghcr.io/seakee/cpa-manager-plus`，标签为 `:1` / `:1.14` / `:latest`），自 `v2.0.0` GA 起提供 **90 天有限维护窗口**，且上游 CLIProxyAPI 将于 **`2027-01-01 00:00 UTC`** 移除 `/v0/management/*`。请从 [全部 Releases](https://github.com/cpamp-hq/cpamp/releases) 选择已发布的版本下载；不要用单文件轻量面板替换 Embedded Full Web。
 
-v2 的主要镜像仓库为 `seakee/cpamp`（Docker Hub）和 `ghcr.io/cpamp-hq/cpamp`（GHCR），提供 `:latest`、`:slim`、`:full`、`:2`、`:2.0` 与确切版本标签。历史 1.x Docker Hub 仓库 `seakee/cpa-manager-plus` 保留 `:1` / `:1.14`（请勿将历史 `seakee/cpa-manager-plus:latest` 误作 v2 镜像；早期 Beta 过渡期别名不会覆盖 1.x `:1.14`）。1.x GHCR 仍使用 `ghcr.io/seakee/cpa-manager-plus`。生产环境建议固定版本与摘要，不要依赖未经确认的浮动别名。
+v2 的主要镜像仓库为 `seakee/cpamp`（Docker Hub）和 `ghcr.io/cpamp-hq/cpamp`（GHCR）：`:latest` / `:slim` / `:2` / `:2.0` 及无后缀确切版本（如 `:2.0.0`）均指向 **`slim`** 变体，需要内置官方 CPA `v8.1.29` 时请使用 **`:full`** 或 **`:2.0.0-full`**。历史 1.x Docker Hub 仓库 `seakee/cpa-manager-plus` 保留 `:1` / `:1.14` / `:latest`（请勿将历史 `seakee/cpa-manager-plus:latest` 误作 v2 镜像；早期 Beta 过渡期别名不会覆盖 1.x `:1.14`）。1.x GHCR 仍使用 `ghcr.io/seakee/cpa-manager-plus`。生产环境建议固定版本与摘要，不要依赖未经确认的浮动别名。
 
 当前源码具备覆盖 `linux/amd64` 与 `linux/arm64` 的双架构单镜像 `slim` / `full` 构建 target：`slim` 在向导中按固定摘要获取与当前架构匹配的官方 CPA `v8.1.29`，`full` 内置同版 CPA。从源码本地构建请自选 `cpamp:full-local` / `slim-local`，避免覆盖生产镜像标签；源码中的 `docker-compose.yml` 不是下载资产，部署示例见 [v2 Docker 安装](../deployment/docker.md)。
 
@@ -36,11 +36,11 @@ v2 的 `release-info.json` 使用 `schema_version: 2`、`minimum_direct_upgrade_
   - **原生生命周期与可靠性**：Linux `cpampctl upgrade` 与自动回滚精确保留原 `systemd` 启用状态、drop-in 与启停意图（支持 `--no-restart`）；`BaseVersion >= SlotVersion` 遇未完成 `trial`/`recovery_required` 事务时保持 fail-closed 不静默重置；修复 Windows `cpampctl.ps1` V2 启动锁路径数组解包与 Unix `cpampctl stop` 并发 PID 读取噪音。
   - **网关、账号与计价口径**：`requests.proxy-url` 支持携带内联用户名密码（摘要与日志自动脱敏）；统一 Go/Web 跨路径 token 总量与 Gemini 独立推理计价口径；对齐 Claude 列表与详情配额重置预测；修复 External 接管密钥在旧 raw 归档删除后的用量归因恢复及采集器连续性。
 
-## 2027-01-01 UTC 上游 `/v0/management` 移除兼容性说明
+## 2027-01-01 UTC 上游 `/v0/management` 移除兼容性说明 {#cpa-version-policy}
 
 - **上游移除时间线**：上游 CLIProxyAPI 已计划在 **`2027-01-01 00:00 UTC`** 移除内置 `/v0/management/*` 管理端点。
 - **CPAMP v2 现状**：自 **`v2.0.0-rc.1`** 起，Manager Server 与 Web / 轻量面板的内置管理调用已全量迁至 `/v8/management/*`（仅对旧版 External 服务在 `404`/`405` 时做受限 `/v0/management/*` 回退）；同时保留 `/v0/resource/plugins/*` 只读插件静态资源，并通过 `/v8/management/plugin-routes/*` 代理插件自定义路由。**注意**：此前已发布的 `v2.0.0-beta.1`–`v2.0.0-beta.7` 仍处于 `/v8/management/*` 全量迁移之前，生产跟进上游 CPA 升级前请升级至 `v2.0.0-rc.1+`。
-- **1.x Stable（`maint/1.14`）影响**：处于仅维护状态的 `1.x` 分支仍调用 `/v0/management/*`。如果部署环境计划停留在 `1.x`，请固定使用兼容 `/v0/management/*` 的 CPA 版本，或在升级 CPA 跨越该时间线前按 [更新与升级](../operations/update.md) 迁移至 CPAMP v2。
+- **1.x 历史版本（`maint/1.14`）影响**：处于仅维护状态的 `1.x` 分支仍调用 `/v0/management/*`。如果部署环境计划停留在 `1.x`，请固定使用兼容 `/v0/management/*` 的 CPA 版本，或在升级 CPA 跨越该时间线前按 [更新与升级](../operations/update.md) 迁移至 CPAMP v2。
 
 ## 当前许可证与可核验文件
 
@@ -106,7 +106,7 @@ cat share/cpamp/provenance.json
 - 从 1.x（`v1.14.x` 兼容来源）迁移与回滚：[更新与升级](../operations/update.md)
 - 单一 `/data` 数据卷停机备份与恢复：[备份与恢复](../operations/backup.md)
 - 重置管理员凭证：[重置管理员密钥](../operations/reset-admin-key.md)
-- CPA 轻量面板缓存清理与 Beta 手动替换：[更新与缓存](../deployment/cpa-panel.md#更新与缓存)
+- CPA 轻量面板缓存清理与手动固定版本：[更新与缓存](../deployment/cpa-panel.md#更新与缓存)
 
 ## 1.x 历史版本（`maint/1.14`）
 

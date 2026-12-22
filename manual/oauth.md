@@ -8,14 +8,17 @@ OAuth 登录页面用于添加或重新授权账号。它解决的是“如何�
 
 页面会根据当前 CPA 和插件能力展示可用登录方式，常见入口包括：
 
-- Codex OAuth
-- Anthropic / Claude OAuth
-- Antigravity OAuth
-- Kimi OAuth
-- xAI OAuth
-- iFlow OAuth
-- 插件提供的 OAuth
-- Vertex 凭证导入
+- **Codex**
+- **Claude**
+- **Antigravity**
+- **Kimi (`kimi.com`)**
+- **Kimi (`kimi.ai`)**
+- **xAI**
+- **Devin**
+- **Muse (Meta)**
+- **Vertex JSON 登录**（上传 Google 服务账号 JSON 写入 `auth-dir/vertex-<project>.json`）
+- **绑定 SIWC**（为 Codex 凭证绑定 SIWC）
+- **插件提供的 OAuth**
 
 某些入口只在对应运行时能力存在时显示。看不到入口时，先检查 CPA 版本、插件状态和配置。
 

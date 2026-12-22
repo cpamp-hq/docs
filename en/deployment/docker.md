@@ -6,7 +6,7 @@
 This section covers v2 single-image deployment. The existing 1.x single-service and separate CPA examples below remain **1.x Legacy (`maint/1.14`)** instructions; `bin/install-cpamp.sh` is also for 1.x only. Do not mount an existing 1.x volume directly into v2: the default 1.x upgrade runs `bin/upgrade-cpamp-v2.sh` from the same v2 version and completes the wizard in the browser; see [Upgrade and Rollback](../operations/update.md).
 :::
 
-Use `seakee/cpamp` or `ghcr.io/cpamp-hq/cpamp` (primary tags `:latest` / `:slim` / `:full` / `:2` / `:2.0`). Current `v2` (`v2.0.0-beta.3+`) publishes multi-arch OCI Image Index images for **`linux/amd64` and `linux/arm64`** (historical `v2.0.0-beta.1` / `beta.2` were `linux/amd64`-only). Pin the digest of a published image for production. Legacy 1.x maintenance uses `:1` / `:1.14`; see [Releases and image channels](../reference/releases.md).
+Use `seakee/cpamp` or `ghcr.io/cpamp-hq/cpamp`: `:latest` / `:slim` / `:2` / `:2.0` / `:2.0.0` point to the **`slim`** variant (no bundled CPA); use **`:full`** or **`:2.0.0-full`** for bundled official CPA `v8.1.29`. Current `v2` (`v2.0.0-beta.3+`) publishes multi-arch OCI Image Index images for **`linux/amd64` and `linux/arm64`** (historical `v2.0.0-beta.1` / `beta.2` were `linux/amd64`-only). Pin the digest of a published image for production. Legacy 1.x maintenance images remain on `seakee/cpa-manager-plus` (and `ghcr.io/seakee/cpa-manager-plus`) under `:1` / `:1.14` / `:latest`; see [Releases and image channels](../reference/releases.md).
 
 ### Build targets: `full` vs `slim`
 
@@ -106,7 +106,7 @@ The command prints the console root URL, management API base, and either the Man
 
 The command prints no keys, does not change the database or routing, and does not restart the service. It uses a private SQLite snapshot and requires available system temporary space. Do not publish the private Ingress port. If you only have an administrator key, ask the deployment operator for the original address.
 
-## 1.X Stable: manual deployment reference
+## 1.x Legacy: manual deployment reference
 
 Docker is the simplest path for a new deployment. The CPAMP image contains Manager Server and the embedded `management.html` panel. CPA / CLI Proxy API is still a separate service, and can run in the same Compose stack.
 
@@ -120,7 +120,7 @@ http://<host>:18317/management.html
 
 Do not carry over the old CPA-Manager "CPA panel + External Usage Service URL" workflow. In Plus, the full feature set comes from Manager Server. The CPAMP Lightweight Panel is an independent UI choice hosted by CPA and does not connect to or read Manager Server SQLite monitoring data.
 
-## Choose your scenario
+### Choose your scenario
 
 | Your environment                         | Recommended action                                |
 | ---------------------------------------- | ------------------------------------------------- |
@@ -131,7 +131,7 @@ Do not carry over the old CPA-Manager "CPA panel + External Usage Service URL" w
 
 If you do not need custom networking, images, or Compose integration, use the installer and skip the advanced sections on this page.
 
-## Requirements
+### Requirements
 
 Before deployment, confirm:
 
@@ -141,7 +141,7 @@ Before deployment, confirm:
 - Persistent `/data` storage mounted and backed up.
 - Exactly one CPAMP Manager Server consuming one CPA usage queue.
 
-1.x Stable recommended CPA version (1.x Stable historical compatibility only; v2 supports CPA v8 only and rejects `< 8`):
+1.x Legacy recommended CPA version (1.x historical compatibility only; v2 supports CPA v8 only and rejects `< 8`):
 
 ```text
 v7.1.39+
@@ -171,7 +171,7 @@ CPAMP can also enable this during first setup or config save.
 
 The environment-variable examples on this page are for manual Docker deployments and legacy compatibility. The one-click installer does not leave the CPA URL or CPA Management Key in the final Compose environment; it runs `store-cpa-connection` once and encrypts the connection into SQLite with `/data/data.key`. The configuration API also returns only `managementKeyConfigured`, never the saved CPA Key.
 
-## Deploy CPA and CPAMP together
+### Deploy CPA and CPAMP together
 
 If CPA is not running yet, start CPA and CPAMP with this Compose file:
 
@@ -243,7 +243,7 @@ docker compose logs cpa-manager-plus
 
 After setup, new browsers log in with the CPAMP Admin Key. The CPA Management Key is encrypted and stored server-side.
 
-## Deploy CPAMP only
+### Deploy CPAMP only
 
 If CPA is already running, start only CPAMP:
 
@@ -262,7 +262,7 @@ You can also use the GHCR image:
 ghcr.io/seakee/cpa-manager-plus:latest
 ```
 
-## CPA URL examples
+### CPA URL examples
 
 | Scenario                                       | CPA URL to enter during CPAMP setup                                                    |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -293,7 +293,7 @@ Do not use `127.0.0.1` from inside a container to reach CPA on the host. Inside 
 
 ::: details Advanced: common environment variables
 
-## Common environment variables
+### Common environment variables
 
 | Variable                     | Default                           | Description                                      |
 | ---------------------------- | --------------------------------- | ------------------------------------------------ |
@@ -317,7 +317,7 @@ For the full runtime reference, see [Manager Server Guide](../operations/manager
 
 :::
 
-## Data persistence and backup
+### Data persistence and backup
 
 Always mount `/data`. Docker defaults:
 
@@ -345,7 +345,7 @@ Why `data.key` matters:
 - If `data.key` is lost, CPA Management Keys saved to SQLite cannot be recovered; save the CPA connection again.
 - If this is a manual env/secret deployment, or the installer has not completed/skipped the CPA connection import, also back up `secrets/` in the install directory.
 
-## Read-Only root filesystem
+### Read-Only root filesystem
 
 Standard CPAMP Docker/Compose deployments use a writable root filesystem and require no additional temporary-volume configuration.
 
@@ -367,7 +367,7 @@ The database file and its WAL/SHM sidecars must also be writable by the Manager 
 
 ::: details Advanced: collection protocols and network requirements
 
-## Collection paths
+### Collection paths
 
 When `USAGE_COLLECTOR_MODE=auto`, Manager Server tries these paths in order:
 
@@ -381,7 +381,7 @@ If you see `unsupported RESP prefix 'H'`, the RESP collector is probably connect
 
 :::
 
-## Upgrade
+### Upgrade
 
 Back up `/data` first.
 
@@ -406,7 +406,7 @@ docker run -d \
   seakee/cpa-manager-plus:latest
 ```
 
-### Database maintenance is pending after upgrade
+#### Database maintenance is pending after upgrade
 
 To keep HTTP startup bounded on large historical databases, Manager Server does not run unbounded `CREATE INDEX` or derived cleanup before listening. If the global warning, System Info, or `/status.databaseMaintenance.required` reports pending maintenance, collection and HTTP remain available, but historical request queries can become noticeably slower or time out.
 
@@ -426,7 +426,7 @@ Replace `cpa-manager-plus` if your Compose service uses another name. Do not run
 
 `cleanup-derived` handles derived cleanup, deferred indexes, and legacy index replacement only. It never deletes, rebuilds, or rewrites authoritative `usage_events`. Back up `/data` and `data.key` first.
 
-## Verification
+### Verification
 
 Basic health checks:
 
@@ -459,9 +459,9 @@ databaseMaintenance.offlineJobs
 
 If the monitoring page is empty, continue with [Request Monitoring Troubleshooting](../troubleshooting/request-monitoring.md).
 
-## What changed from CPA-Manager
+### What changed from CPA-Manager
 
-Old CPA-Manager Docker docs used `seakee/cpa-manager` and described an external Usage Service for a CPA-hosted panel. In CPAMP 1.x Stable:
+Old CPA-Manager Docker docs used `seakee/cpa-manager` and described an external Usage Service for a CPA-hosted panel. In CPAMP 1.x Legacy:
 
 - Image is `seakee/cpa-manager-plus`.
 - Container is usually named `cpa-manager-plus`.

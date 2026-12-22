@@ -10,12 +10,12 @@ The CPAMP Lightweight Panel is hosted directly by CPA and replaces the official 
 ## Shortest installation path
 
 - **Track `releases/latest` automatically via `panel-github-repository` (recommended; serves v2 starting with `v2.0.0` GA)**:
-- **Pin a specific release or prerelease manually**: download `management.html` from the target GitHub Release, set `disable-auto-update-panel: true` in `config.yaml`, and place it at `static/management.html` — see [Manually Install a Pinned Lightweight Panel](#manually-install-a-pinned-lightweight-panel) below.
   1. Set `panel-github-repository` in CPA `config.yaml`.
   2. Confirm that the management panel is not disabled.
   3. Restart or reload CPA.
   4. Open `http://<cpa-host>:8317/management.html`.
   5. Log in with the CPA Management Key.
+- **Pin a specific release or prerelease manually**: download `management.html` from the target GitHub Release, set `disable-auto-update-panel: true` in `config.yaml`, and place it at `static/management.html` — see [Manually Install a Pinned Lightweight Panel](#manually-install-a-pinned-lightweight-panel) below.
 
 The sections below cover CPA's panel hosting and cache settings first, followed by manual placement for pinned releases.
 
@@ -42,7 +42,7 @@ Browser
 - CPA must be able to reach GitHub Releases, directly or through its configured proxy, to download `management.html`.
 - CPA v8 works: see "v2 and the Lightweight Panel" below.
 
-## Configure CPA (base hosting and 1.x auto-update baseline)
+## Configure CPA (base hosting and GA auto-update baseline)
 
 Edit CPA `config.yaml` (`disable-auto-update-panel: false` lets CPA pull the latest GA `management.html` from `releases/latest`; set `disable-auto-update-panel: true` as shown further below when pinning a specific version or prerelease):
 
@@ -107,15 +107,15 @@ This is the CPAMP v2 publication contract for the lightweight panel:
 - **`releases/latest` points to v2 GA.** Starting with `v2.0.0` GA, CPA instances configured with `panel-github-repository: 'https://github.com/cpamp-hq/cpamp'` and auto-update enabled fetch the single-file `management.html` from `releases/latest`.
 - **Every release carries `management.html`.** Each release and prerelease ships the single-file `management.html` (the `npm run build:panel` output, with no reference to any `assets/` resource).
 - **Management API migrated to `/v8/management`.** Starting with `v2.0.0-rc.1`, built-in management calls use `/v8/management/*` (keeping bounded `/v0/management/*` fallback for older v8 External targets); historical `v2.0.0-beta.1`–`beta.7` used `/v0/management`.
-- **Pre-release acceptance.** `bin/ci/panel-lite-cpa-v8.mjs` verifies on the pinned CPA v8 that the `static/management.html` CPA obtains is byte-identical to the build, `/management.html` answers 200, the Management Key authenticates `/v0/management/config` and a changed configuration field is written to `config.yaml`, and `/management.html` answers 404 when `disable-control-panel: true`.
+- **Pre-release acceptance.** `bin/ci/panel-lite-cpa-v8.mjs` verifies on the pinned CPA v8 that the `static/management.html` CPA obtains is byte-identical to the build, `/management.html` answers 200, the Management Key authenticates `/v8/management/config` and `PUT /v8/management/config/routing/retry/request-retry` writes to `config.yaml` and survives a CPA restart (while the panel retains bounded `404`/`405` fallback to `/v0/management`), and `/management.html` answers 404 when `disable-control-panel: true`.
 
 ### Manually install a pinned Lightweight Panel
 
 Automatic updates through `panel-github-repository` use `releases/latest`, not a tag or prerelease selector. Do not put a Tag URL in that setting to switch versions:
 
 - **`api.github.com` URL**: if it does not end with `/releases/latest`, CPA appends that suffix. Thus `.../releases/tags/<tag>` becomes `.../releases/tags/<tag>/releases/latest`, rather than fetching the chosen prerelease.
-- **Browser URL**: `github.com/<owner>/<repo>/releases/tag/<tag>` uses only the first two path segments and resolves to the repository's `repos/<owner>/<repo>/releases/latest`. It still obtains the 1.x panel, not the page's Tag.
-- **Fallback after a failed download**: if fetching fails and no local cached file exists, CPA attempts to install the upstream fallback panel from `cpamc.router-for.me`. That is not the selected CPAMP Beta file; merely opening `/management.html` does not prove the intended Beta was installed.
+- **Browser URL**: `github.com/<owner>/<repo>/releases/tag/<tag>` uses only the first two path segments and resolves to the repository's `repos/<owner>/<repo>/releases/latest` (the latest v2 GA release starting with `v2.0.0`), not the page's Tag.
+- **Fallback after a failed download**: if fetching fails and no local cached file exists, CPA attempts to install the upstream fallback panel from `cpamc.router-for.me`. That is not the selected release/tag CPAMP file; merely opening `/management.html` does not prove the intended release/tag was installed.
 
 Install a pinned panel version manually, retaining the cache location and automatic-update settings below:
 
@@ -124,7 +124,7 @@ Install a pinned panel version manually, retaining the cache location and automa
 3. Stop CPA, copy the file to `management.html` in the `static/` folder next to CPA's `config.yaml`, and start CPA.
 4. Open `http://<cpa-host>:8317/management.html` and log in with the CPA Management Key.
 
-To return to the 1.x panel, delete `static/management.html`, set `disable-auto-update-panel` back to `false`, and restart CPA.
+To return to the 1.x panel, download `management.html` from a pinned `v1.14.x` release tag on `https://github.com/cpamp-hq/cpamp/releases`, place it at `static/management.html`, keep `disable-auto-update-panel: true`, and restart CPA (do **not** set `disable-auto-update-panel` back to `false`, which would re-download v2 from `releases/latest`).
 
 External Full Mode is not this backend-free lightweight panel: it needs Manager while the operator independently runs, upgrades, and backs up external CPA. CPAMP does not take over its host lifecycle; see [Runtime Model](../guide/runtime-model.md). v2 Embedded instead delivers the full console through the digest-pinned `seakee/cpamp` single image (`slim` or `full` variant; see [v2 Docker Installation](./docker.md)); copying only `management.html` does not upgrade Full Web. See [Releases and Licensing](../reference/releases.md) for current project MIT, official CPA MIT, and image third-party notice inspection paths.
 

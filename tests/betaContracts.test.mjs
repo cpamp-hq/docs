@@ -194,10 +194,15 @@ test('v2 examples use CPAMP coordinates and retain the 1.x source service', { sk
   const md = await getMarkdownRenderer();
   for (const locale of ['', 'en/']) {
     const docker = parseDocTokens(md, locale + 'deployment/docker.md');
-    const v2Examples = docker.content.split(/^## 1\.x stable[:：]/im)[0];
-    assert.match(v2Examples, /docker compose exec -T -u 10002:10002 cpamp cpamp initialize/);
-    assert.match(v2Examples, /cpamp-data:\/data/);
-    assert.doesNotMatch(v2Examples, /cpa-manager-plus/);
+    const v2Section = docker.content.split(/^## 1\.x (?:stable|legacy|历史版本)[:：]/im)[0];
+    const v2Fences = md
+      .parse(v2Section, {})
+      .filter((token) => token.type === 'fence')
+      .map((token) => token.content)
+      .join('\n');
+    assert.match(v2Fences, /docker compose exec -T -u 10002:10002 cpamp cpamp initialize/);
+    assert.match(v2Fences, /cpamp-data:\/data/);
+    assert.doesNotMatch(v2Fences, /cpa-manager-plus/);
 
     const native = parseDocTokens(md, locale + 'deployment/native.md');
     assert.match(native.raw, /cpamp-native-v2_.*_linux_amd64\.tar\.gz/);

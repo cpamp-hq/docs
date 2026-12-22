@@ -254,17 +254,18 @@ curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
 重点字段：
 
 ```text
+events
+collector.lastConsumedAt
+collector.lastInsertedAt
 collector.lastError
-lastConsumedAt
-lastInsertedAt
-eventCount
+collector.totalInserted
 ```
 
-如果 `lastConsumedAt` 为空，说明 Manager Server 没消费到事件。检查 CPA URL、Management API、CPA 版本、用量发布和采集器错误。
+如果 `collector.lastConsumedAt` 为空，说明 Manager Server 没消费到事件。检查 CPA URL、Management API、CPA 版本、用量发布和采集器错误。
 
-如果 `lastConsumedAt` 变化但 `lastInsertedAt` 不变，说明 SQLite 写入失败。检查磁盘空间、权限和 `/data` 挂载。
+如果 `collector.lastConsumedAt` 变化但 `collector.lastInsertedAt` 不变，说明 SQLite 写入失败。检查磁盘空间、权限和 `/data` 挂载。
 
-如果两者都变化但页面为空，检查浏览器筛选条件、时间范围、硬刷新页面，并验证 `/v0/management/usage`。
+如果两者都变化且 `events` 增长但页面为空，检查浏览器筛选条件、时间范围、硬刷新页面，并验证 `/v0/management/usage`（v2 见[运行状态](../manual/runtime-status.md)）。
 
 ### `unsupported RESP prefix 'H'` 是什么？
 

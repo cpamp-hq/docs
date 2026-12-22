@@ -13,8 +13,8 @@
 
 ### 第 1 步：准备脚本、镜像与独立状态目录
 
-1. **固定精确 v2 镜像**：`--image` 必须是实际 v2 版本的完整引用，例如 slim 的 `seakee/cpamp:2.0.0-beta.1`、full 的 `seakee/cpamp:2.0.0-beta.1-full`，或带 `@sha256:<digest>` 的完整摘要（注：`v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 并内置 CPA `v8.0.55`；`linux/arm64` 与内置 CPA `v8.1.29` 需使用 `v2.0.0-beta.3+`（`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 `v8.1.12`））。不接受 `latest`、`slim`、`full` 这类浮动标签；脚本还会核对镜像内 OCI version 与 40 位 revision，因此本地自建且无这些标签的镜像不能作为目标。该版本是否已发布见[发布资产与门禁](../reference/releases.md)。
-2. **取得并审阅脚本**：`bin/upgrade-cpamp-v2.sh` 是自包含单文件脚本（已内置 `docker-compose.bind.yml` 模板）。未克隆仓库的宿主机可直接按精确发布 tag 下载（例如 `curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh`），也可从本地仓库提取（`git show v2.0.0-beta.1:bin/upgrade-cpamp-v2.sh > upgrade-cpamp-v2.sh`）；请先审阅保存后的本地文件，再执行运行。更多单文件脚本用法见 [脚本手动部署与升级](../deployment/installer.md)。
+1. **固定精确 v2 镜像**：`--image` 必须是实际 v2 版本的完整引用，例如 slim 的 `seakee/cpamp:2.0.0`、full 的 `seakee/cpamp:2.0.0-full`，或带 `@sha256:<digest>` 的完整摘要（注：历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux/amd64` 并内置 CPA `v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 内置 `v8.1.12`，`v2.0.0-rc.1+` 与 `v2.0.0` GA 支持双架构并内置 `v8.1.29`）。不接受 `latest`、`slim`、`full` 这类浮动标签；脚本还会核对镜像内 OCI version 与 40 位 revision，因此本地自建且无这些标签的镜像不能作为目标。该版本是否已发布见[发布资产与门禁](../reference/releases.md)。
+2. **取得并审阅脚本**：`bin/upgrade-cpamp-v2.sh` 是自包含单文件脚本（已内置 `docker-compose.bind.yml` 模板）。未克隆仓库的宿主机可直接按精确发布 tag 下载（例如 `curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/upgrade-cpamp-v2.sh`），也可从本地仓库提取（`git show v2.0.0:bin/upgrade-cpamp-v2.sh > upgrade-cpamp-v2.sh`）；请先审阅保存后的本地文件，再执行运行。更多单文件脚本用法见 [脚本手动部署与升级](../deployment/installer.md)。
 3. **选择独立状态目录**：`--state-dir` 保存操作清单（不含凭证）。它必须位于原 Manager 数据、CPA 配置/认证目录之外，也要避开经符号链接、VM 共享别名或当前工作目录解析后仍落在这些目录内的位置；默认在当前目录创建 `.cpamp-v2-<Manager ID 前缀>`。脚本会在创建目录前拒绝重叠路径。
 4. **保持原数据只读**：原 1.x 容器不会删除，原数据、配置和认证不改写。默认新建 `/data`、`/runtime` 与备份三个独立卷；也可[直接升级到宿主目录](#host-bind-upgrade)。升级前仍建议按[备份](./backup.md)另行保留原数据副本。
 
@@ -188,7 +188,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限 **`01771`**，使非 root 的 Manager（`10002:10002`）与在升级/维护期间以 `root` 运行的 `cpamp-launcher`、`upgrade-worker` 及 CLI 工具安全共享数据目录。在启用了内核参数 `fs.protected_regular=2` 的 Linux 宿主机（如现代 Ubuntu/Debian）上，向 sticky 同组可写目录中另一 UID 拥有的现有常规文件传入 `O_CREAT` 会被内核直接以 `EACCES` 拒绝（即使调用方为 `root`）。为此，当前 v2 运行时与升级 CLI 具备以下兼容与安全边界：
 
 - **无 `O_CREAT` 打开既有锁文件与 SQLite VFS 成员**：`processlock` 锁机制与 Linux SQLite `"unix"` VFS `open` / `openDirectory` 钩子在打开既有 `usage.sqlite.manager.lock`、`usage.sqlite`、`-wal`、`-shm` 和 `-journal` 文件时剥离 `O_CREAT`（采用 `O_NOFOLLOW` 并通过 `fstat` 校验单链接常规文件），仅在文件缺失时使用 `O_CREAT|O_EXCL` 原子创建；对于已确认 `0600` 权限的成员文件还会跳过额外的描述符 `chmod` 打开，避免释放同进程内 SQLite WAL 持有的 POSIX `fcntl` 记录锁。
-- **CLI 退出期目标属主自动保留**：所有会写入目标目录的 `cpamp upgrade` 子命令（`run`、`reconcile`、`cpa-import`、`external-connect`、`verify`、`rollback`）以 `root` 针对非 root 目标目录运行时，都会注册退出期描述符级（`O_PATH` + `AT_EMPTY_PATH|AT_SYMLINK_NOFOLLOW` `fchownat`）属主保护，将新创建或更新的 Manager 文件及 `.upgrade-copy-in`、`.upgrade-rollback` 工作目录恢复为 Manager UID/GID（默认 `10002:10002`；不改动既有的 `data.key`，且属主保护初始化或校验失败时故障关闭）。
+- **CLI 退出期目标属主自动保留**：所有会写入目标目录的 `cpamp upgrade` 子命令（`run`、`migrate`、`reconcile`、`cpa-import`、`external-connect`、`verify`、`rollback`）以 `root` 针对非 root 目标目录运行时，都会注册退出期描述符级（`O_PATH` + `AT_EMPTY_PATH|AT_SYMLINK_NOFOLLOW` `fchownat`）属主保护，将新创建或更新的 Manager 文件及 `.upgrade-copy-in`、`.upgrade-rollback` 工作目录恢复为 Manager UID/GID（默认 `10002:10002`；不改动既有的 `data.key`，且属主保护初始化或校验失败时故障关闭）。
 - **真实锁竞争与权限/符号链接/只读错误精确区分**：仅真实的 `flock` 互斥冲突才会报告 `upgrade_store_locked`、`upgrade_target_locked`、`upgrade_source_busy`、`upgrade_cpa_source_locked` 等锁忙状态并提示停机；`EACCES`/`EPERM`、符号链接、多硬链接、只读挂载或缺失路径会分别归类到 `upgrade_store_permission_denied` / `upgrade_store_lock_invalid` / `upgrade_store_lock_failed`（以及来源侧对应的 `upgrade_source_unreadable` / `upgrade_source_symlinked` / `upgrade_source_lock_unavailable`），不会误导运维去停止本未占锁的 Manager 或删除锁文件。
 
 ### 托管 CPA 凭据导入血统校验、`AdoptionSummary` 重试与 Beta.1/Beta.2 失败恢复 {#cpa-import-lineage-and-beta-recovery}
@@ -209,14 +209,14 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 
 ## 既有 v2 实例升级：签名槽位自更新、手动换版与 CPA 基线
 
-已完成初始化或迁移的 v2 实例通过独立的 `update-index-v2.json`（`schema_version: 2`）发现更新，不会读取或影响 1.x 的 `update-index.json` 与 `releases/latest`，并按内置 `provenance.json` 自动识别当前运行形态（`docker-full`、`docker-slim`、`native`）。
+已完成初始化或迁移的 v2 实例通过独立的 `update-index-v2.json`（`schema_version: 2`）发现更新，不会读取或影响 1.x 的 `update-index.json`，并按内置 `provenance.json` 自动识别当前运行形态（`docker-full`、`docker-slim`、`native`）。
 
 ### 面板一键签名槽位自更新与自动回滚（`v2.0.0-beta.1` 出厂内置）
 
 在单容器 Docker（`slim` / `full`）及以 root 运行的 Linux Native（`systemd`）部署中，v2 由 `cpamp-launcher` 在应用内完成控制面自更新，无需挂载 `/var/run/docker.sock` 或额外部署伴生容器（**在线签名槽位自更新仅支持 Linux**；macOS 与 Windows Native 不开放 `slotsEnabled`，也不接受 `cpamp-slot` 上传）：
 
 1. **离线 Ed25519 验签与只读槽位暂存**：在「系统管理 → 系统更新」中可按 `host_platform` 在线自动匹配拉取或离线上传同架构的 `cpamp-slot_<tag>_linux_amd64.tar.gz` / `cpamp-slot_<tag>_linux_arm64.tar.gz` 槽位包（`linux_arm64` 槽位自 `v2.0.0-beta.3+` 起随版签发）。`cpamp-launcher` 先使用编译期内置的离线根公钥（`cpamp-root-2026-01`）验证 `slot-manifest.json.sig`、校验 `min_base_epoch` 与全量成员 SHA-256，再将静态二进制与运行时种子写入 `/data/runtime/cpamp/slots/<ver>/`（属主 `0:0`、二进制 `0555`，Manager `10002`、Supervisor `10001` 与 Ingress `10003` 均无写权限）。
-2. **异步激活、在线快照、写围栏与原地换代**：自 `v2.0.0-rc.2` 起，点击激活后服务端立即以 `202 Accepted` 返回激活任务并持久化阶段进度（`accepted → quiescing → snapshotting → activating`），即使经过默认 60 秒超时的反向代理（如 Nginx / 1Panel）也不会因大库 `VACUUM INTO` 快照触发 `504`，中途刷新页面也可恢复追踪同一 `attempt_id`（首次从 `v2.0.0-rc.1` 等更早版本升至 `v2.0.0-rc.2` 时仍由旧版执行同步激活，大库场景建议先按反代手册放宽 `proxy_read_timeout` 或直连本地端口）。后台完成 `<dataDir>/backups/` 在线 SQLite 快照并开启试运行写围栏后，`cpamp-launcher` 有序排空子进程并调用 `unix.Exec` 原地替换 `PID 1` 进程镜像（容器不退出），同时启动 60 秒 Trial 看门狗与 5 秒零重启稳定期检查（验证 `/health` 返回 `200` 且子进程稳定存活）。
+2. **异步激活、在线快照、写围栏与原地换代**：自 `v2.0.0-rc.2` 起，点击激活后服务端立即以 `202 Accepted` 返回激活任务并持久化阶段进度（`accepted → quiescing → snapshotting → verifying_snapshot → activating → trial`），即使经过默认 60 秒超时的反向代理（如 Nginx / 1Panel）也不会因大库 `VACUUM INTO` 快照触发 `504`，中途刷新页面也可恢复追踪同一 `attempt_id`（首次从 `v2.0.0-rc.1` 等更早版本升至 `v2.0.0-rc.2` 时仍由旧版执行同步激活，大库场景建议先按反代手册放宽 `proxy_read_timeout` 或直连本地端口）。后台完成 `<dataDir>/backups/` 在线 SQLite 快照、校验快照并开启试运行写围栏后，`cpamp-launcher` 有序排空子进程并调用 `unix.Exec` 原地替换 `PID 1` 进程镜像（容器不退出），同时进入 `trial` 试运行并启动 60 秒 Trial 看门狗与 5 秒零重启稳定期检查（验证 `/health` 返回 `200` 且子进程稳定存活）。
 3. **提交前自动回滚与同代际一键回退**：若新槽位在开放业务写入前未通过健康检查或稳定期，看门狗会自动还原停机前快照并切回上一可用槽位或底座版本；已提交且 SQLite `schema_generation` 未跨代变化的槽位，可在系统更新页一键回退。控制台顶栏、系统更新页与 `/health` 会同时展示当前运行版本（`version`）与底座镜像/原生包版本（`base_version`）。
 
 - **统一离线槽位包（仅限 Linux `:slim`、`:full` 与 Linux Native 共用）与控制面边界**：`:slim`、`:full` 与 Linux Native 三种形态共用完全相同的、按宿主机架构匹配的 `cpamp-slot_<tag>_linux_<arch>.tar.gz`（`linux/amd64` 对应 `cpamp-slot_<tag>_linux_amd64.tar.gz`，`linux/arm64` 对应 `cpamp-slot_<tag>_linux_arm64.tar.gz`）——**不存在**单独的 `slim` 或 `full` 槽位包，也不存在 macOS/Windows 槽位包，离线上传时亦**不要**上传 `cpamp-native-v2_*` 底座包。更新面板的离线上传视图会直接展示当前架构匹配的槽位包文件名以及 GitHub 官方与镜像加速直链；上传并激活槽位包**仅升级 CPAMP 控制面**，不会改变 CPA 网关二进制（如需升级托管 CPA，请通过下方「CPA 引擎」的 CPA 运行时更新单独处理）。

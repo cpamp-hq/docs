@@ -6,7 +6,7 @@
 本节面向 v2 单镜像部署。下文原有的 1.x 单服务或独立 CPA Compose 示例仍属 **1.x 历史版本（`maint/1.14`）**说明；`bin/install-cpamp.sh` 也仅用于 1.x。切勿把 1.x 数据卷直接挂进 v2：从 1.x 升级默认运行与所选 v2 版本同版的 `bin/upgrade-cpamp-v2.sh`，再在浏览器完成升级向导，见[升级与回滚](../operations/update.md)。
 :::
 
-镜像使用 `seakee/cpamp` 或 `ghcr.io/cpamp-hq/cpamp`（主标签 `:latest` / `:slim` / `:full` / `:2` / `:2.0`），当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index 镜像（历史 `v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` 单架构）。生产部署请固定已发布镜像的摘要。1.x 历史维护镜像保留在 `:1` / `:1.14`，见[发布与镜像通道](../reference/releases.md)。
+镜像使用 `seakee/cpamp` 或 `ghcr.io/cpamp-hq/cpamp`：其中 `:latest` / `:slim` / `:2` / `:2.0` / `:2.0.0` 指向不含内置 CPA 的 **`slim`** 变体，如需内置官方 CPA `v8.1.29` 请使用 **`:full`** 或 **`:2.0.0-full`**。当前 `v2`（`v2.0.0-beta.3+`）发布覆盖 **`linux/amd64` 与 `linux/arm64`** 的多架构 OCI Image Index 镜像（历史 `v2.0.0-beta.1` / `beta.2` 为 `linux/amd64` 单架构）。生产部署请固定已发布镜像的摘要。1.x 历史维护镜像保留在 `seakee/cpa-manager-plus`（及 `ghcr.io/seakee/cpa-manager-plus`）的 `:1` / `:1.14` / `:latest`，见[发布与镜像通道](../reference/releases.md)。
 
 ### 镜像构建目标：`full` 与 `slim`
 
@@ -106,7 +106,7 @@ docker exec -u 10002:10002 <容器名> cpamp access show
 
 查询不输出密钥、不修改数据库或路由，也不重启服务。它使用系统临时目录中的私有 SQLite 快照，需要可用的临时空间。无需对外暴露 Ingress 私有端口；如果只有管理员密钥、没有 Docker 权限，请向部署者索取原地址。
 
-## 1.x Stable：手动部署参考
+## 1.x 历史版本：手动部署参考
 
 Docker 是新部署最省心的方式。CPAMP 镜像包含 Manager Server 和内置 `management.html` 面板；CPA / CLI Proxy API 仍是单独服务，可以和 CPAMP 放在同一个 Compose 文件里。
 
@@ -120,7 +120,7 @@ http://<host>:18317/management.html
 
 不要沿用旧 CPA-Manager 的“CPA 面板 + External Usage Service URL”思路。Plus 的完整能力来自 Manager Server；CPAMP 轻量面板是由 CPA 托管的独立 UI 选择，不连接或读取 Manager Server 的 SQLite 监控数据。
 
-## 先选场景
+### 先选场景
 
 | 你的环境                  | 建议做法                              |
 | ------------------------- | ------------------------------------- |
@@ -131,7 +131,7 @@ http://<host>:18317/management.html
 
 如果没有定制网络、镜像或 Compose 的需求，优先使用安装脚本，不必阅读本页全部高级配置。
 
-## 前置要求
+### 前置要求
 
 部署前先确认：
 
@@ -141,7 +141,7 @@ http://<host>:18317/management.html
 - 挂载并备份持久化 `/data`。
 - 同一个 CPA 用量队列只由一个 CPAMP Manager Server 消费。
 
-1.x Stable 推荐 CPA 版本（仅限 1.x Stable 历史兼容范围；v2 仅支持 CPA v8，拒绝 `< 8`）：
+1.x 历史版本推荐 CPA 版本（仅限 1.x 历史兼容范围；v2 仅支持 CPA v8，拒绝 `< 8`）：
 
 ```text
 v7.1.39+
@@ -171,7 +171,7 @@ usage-statistics-enabled: true
 
 本页的环境变量示例属于手动 Docker 部署和旧版本兼容路径。一键安装脚本不会把 CPA URL 或 CPA Management Key 留在最终 Compose 环境中，而是先执行一次 `store-cpa-connection`，使用 `/data/data.key` 加密写入 SQLite。配置 API 也只返回 `managementKeyConfigured`，不会把已保存的 CPA Key 回传浏览器。
 
-## CPA + CPAMP 一起部署
+### CPA + CPAMP 一起部署
 
 如果还没有运行 CPA，用下面的 Compose 文件同时启动 CPA 和 CPAMP：
 
@@ -243,7 +243,7 @@ docker compose logs cpa-manager-plus
 
 setup 完成后，新浏览器登录只需要 CPAMP 管理员密钥。CPA Management Key 会在服务端加密保存。
 
-## 仅部署 CPAMP
+### 仅部署 CPAMP
 
 如果 CPA 已经在运行，只启动 CPAMP：
 
@@ -262,7 +262,7 @@ docker run -d \
 ghcr.io/seakee/cpa-manager-plus:latest
 ```
 
-## CPA URL 怎么填
+### CPA URL 怎么填
 
 | 场景                                     | CPAMP setup 中填写的 CPA URL                                                            |
 | ---------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -293,7 +293,7 @@ http://host.docker.internal:8317
 
 ::: details 高级：常用环境变量
 
-## 常用环境变量
+### 常用环境变量
 
 | 变量                         | 默认值                            | 说明                                    |
 | ---------------------------- | --------------------------------- | --------------------------------------- |
@@ -317,7 +317,7 @@ http://host.docker.internal:8317
 
 :::
 
-## 数据持久化和备份
+### 数据持久化和备份
 
 必须挂载 `/data`。Docker 默认数据：
 
@@ -345,7 +345,7 @@ docker run --rm \
 - 如果 `data.key` 丢失，保存到 SQLite 的 CPA Management Key 无法恢复，只能重新保存 CPA 连接。
 - 如果是手动 env/secret 部署，或安装器尚未完成/跳过 CPA 连接导入，同时备份安装目录里的 `secrets/`。
 
-## 只读根文件系统
+### 只读根文件系统
 
 标准 CPAMP Docker/Compose 部署的根文件系统默认可写，不需要额外的临时卷配置。
 
@@ -367,7 +367,7 @@ volumes:
 
 ::: details 高级：采集协议和网络要求
 
-## 采集路径
+### 采集路径
 
 `USAGE_COLLECTOR_MODE=auto` 时，Manager Server 会按顺序尝试：
 
@@ -381,7 +381,7 @@ RESP Pub/Sub 和 RESP pop 需要直接连接 CPA API 端口，通常是 `8317`�
 
 :::
 
-## 升级
+### 升级
 
 升级前先备份 `/data`。
 
@@ -406,7 +406,7 @@ docker run -d \
   seakee/cpa-manager-plus:latest
 ```
 
-### 升级后显示数据库维护未完成
+#### 升级后显示数据库维护未完成
 
 为避免大型历史数据库在升级时因无界 `CREATE INDEX` 或派生清理而阻塞 HTTP 监听，Manager Server 只会在启动阶段处理有界 schema/metadata 工作。若全局 Warning、系统信息页或 `/status.databaseMaintenance.required` 表示仍需维护，服务可以继续采集和响应，但历史请求查询可能明显变慢或超时。
 
@@ -426,7 +426,7 @@ docker compose start cpa-manager-plus
 
 `cleanup-derived` 只处理派生清理、延后索引和旧索引替换，不会删除、重建或改写 authoritative `usage_events`。执行前仍应备份 `/data` 和 `data.key`。
 
-## 验证
+### 验证
 
 基础健康检查：
 
@@ -459,9 +459,9 @@ databaseMaintenance.offlineJobs
 
 如果监控页面为空，继续按 [请求监控排障](../troubleshooting/request-monitoring.md) 检查。
 
-## 相比旧 CPA-Manager 的变化
+### 相比旧 CPA-Manager 的变化
 
-旧 CPA-Manager Docker 文档使用 `seakee/cpa-manager`，并描述了 CPA 面板外接 Usage Service。与旧项目相比，CPAMP 1.x Stable 的变化如下：
+旧 CPA-Manager Docker 文档使用 `seakee/cpa-manager`，并描述了 CPA 面板外接 Usage Service。与旧项目相比，CPAMP 1.x 历史版本的变化如下：
 
 - 镜像变为 `seakee/cpa-manager-plus`。
 - 容器通常命名为 `cpa-manager-plus`。

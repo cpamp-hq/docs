@@ -254,17 +254,18 @@ curl -H "Authorization: Bearer <CPAMP_ADMIN_KEY>" \
 Important fields:
 
 ```text
+events
+collector.lastConsumedAt
+collector.lastInsertedAt
 collector.lastError
-lastConsumedAt
-lastInsertedAt
-eventCount
+collector.totalInserted
 ```
 
-If `lastConsumedAt` is empty, Manager Server is not consuming events. Check CPA URL, Management API, CPA version, queue publishing, and collector errors.
+If `collector.lastConsumedAt` is empty, Manager Server is not consuming events. Check CPA URL, Management API, CPA version, queue publishing, and collector errors.
 
-If `lastConsumedAt` changes but `lastInsertedAt` does not, SQLite writes are failing. Check disk space, permissions, and `/data` mount.
+If `collector.lastConsumedAt` changes but `collector.lastInsertedAt` does not, SQLite writes are failing. Check disk space, permissions, and `/data` mount.
 
-If both change but the page is empty, check browser filters, time range, hard-refresh the page, and verify `/v0/management/usage`.
+If both change and `events` increases while the page stays empty, check browser filters, time range, hard-refresh the page, and verify `/v0/management/usage` (for v2, check [Runtime Status](../manual/runtime-status.md)).
 
 ### What is `unsupported RESP prefix 'H'`?
 

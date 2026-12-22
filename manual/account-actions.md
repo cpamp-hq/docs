@@ -15,7 +15,7 @@ description: 使用 CPAMP 根据脱敏认证证据集中复核、禁用、重新
 
 当请求监控捕获到 token 失效、OAuth 被撤销、认证文件异常或类似失败信号时，CPAMP 会把账号加入候选队列。实时请求响应和 Codex 巡检使用同一套凭证故障判定规则，避免同一种错误在两个入口得到相反结论。
 
-队列是否启用由 `USAGE_ACCOUNT_ACTIONS_ENABLED` 或配置中心开关控制。自动禁用还需要 `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE`，并依赖队列启用。
+队列是否启用由 `USAGE_ACCOUNT_ACTIONS_ENABLED` 或 [系统配置（`/system`）](./system.md) 中的账号处理策略开关控制（轻量面板下在配置中心管理）。自动禁用还需要 `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE`，并依赖队列启用。
 
 ## 自动化判定边界
 

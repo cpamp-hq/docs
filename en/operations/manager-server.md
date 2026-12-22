@@ -1,6 +1,6 @@
-# Manager Server guide (1.x Stable reference)
+# Manager Server guide (1.x Legacy reference)
 
-::: warning 1.x Stable reference
+::: warning 1.x Legacy reference
 The `:18317/management.html` first-setup flow, single-process environment variables, and `/usage-service/*` / `/v0/management/*` runtime endpoints on this page are a **1.x Legacy** reference. For **v2**, start with [How CPAMP works with CPA](../guide/runtime-model.md) for the single-image/Native Launcher topology, host `initialize` Handoff, and committed control/inference prefix boundaries.
 :::
 

@@ -98,7 +98,7 @@ v2 的 OCI 镜像标签均**不带前导 `v`**（主标签为 `:latest` / `:slim
 
 | 方案 | 适用场景 | 镜像或安装包 | 存储方式 |
 | --- | --- | --- | --- |
-| 方案 A：Embedded 单容器 | 全新 Docker 部署（Linux，默认首选） | `seakee/cpamp:<semver>-full`（如 `2.0.0-beta.1-full` 内置 `v8.0.55`；`v2.0.0-beta.3+` 双架构内置 `v8.1.29`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`） | Docker 命名卷 |
+| 方案 A：Embedded 单容器 | 全新 Docker 部署（Linux，默认首选） | `seakee/cpamp:<semver>-full`（如 `2.0.0-full` 双架构内置 `v8.1.29`；历史 `2.0.0-beta.1` / `beta.2` 为 `v8.0.55`，`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`） | Docker 命名卷 |
 | 方案 B：宿主目录存储 | 全新 Docker 部署且需直接在宿主机管理/备份数据目录 | `seakee/cpamp:<semver>-full` 或 `seakee/cpamp:<semver>` | 单一 Linux 本地 POSIX 宿主目录 |
 | 方案 C：1.x Docker 升级 | 将受支持的 `v1.14.x` Docker 实例受控迁移到 v2 | `seakee/cpamp:<semver>-full` 或 `seakee/cpamp:<semver>` | 新建独立命名卷或指定 `--target-data-dir` |
 | 方案 D：Linux 原生包 | 无 Docker 的 Linux 主机（`linux/amd64` 与 `linux/arm64`，全新部署或 1.x Native 迁移，`systemd` 托管；`arm64` 需 `v2.0.0-beta.3+`） | `cpamp-native-v2_<tag>_linux_amd64.tar.gz` / `cpamp-native-v2_<tag>_linux_arm64.tar.gz` | `/opt/cpamp/data` 宿主目录 |
@@ -106,16 +106,16 @@ v2 的 OCI 镜像标签均**不带前导 `v`**（主标签为 `:latest` / `:slim
 
 ### 方案 A：全新部署 — Embedded 单容器（推荐 `full`）
 
-下载发布资产 `docker-compose.v2-embedded.yml`，传入用户确认的 `CPAMP_PUBLIC_ORIGIN` 启动容器，并执行一次性初始化认领（下方命令以已发布的 `v2.0.0-beta.1` 为例，适用于 `linux/amd64` + CPA `v8.0.55`；部署 `v2.0.0-beta.3+` 多架构与 CPA `v8.1.29` 时请将版本号替换为目标 tag）：
+下载发布资产 `docker-compose.v2-embedded.yml`，传入用户确认的 `CPAMP_PUBLIC_ORIGIN` 启动容器，并执行一次性初始化认领（下方命令以 `v2.0.0` GA 为例，支持 `linux/amd64` 与 `linux/arm64` 并内置 CPA `v8.1.29`；部署其他版本时请将版本号替换为目标 tag）：
 
 ```bash
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/docker-compose.v2-embedded.yml
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/docker-compose.v2-embedded.yml
 CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
   docker compose -f docker-compose.v2-embedded.yml up -d
 docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp initialize
 ```
 
-- **关于 `slim` 镜像**：`docker-compose.v2-embedded.yml` 直接固定了 `full` 镜像，**不会**读取或插值 `CPAMP_IMAGE`。若确实需要部署 `slim`（`seakee/cpamp:2.0.0-beta.1`），请改用 `docker run` 指定该镜像、显式修改 `docker-compose.yml` 中的 `image:` 字段，或直接使用下方的方案 B（`docker-compose.bind.yml`）。
+- **关于 `slim` 镜像**：`docker-compose.v2-embedded.yml` 直接固定了 `full` 镜像，**不会**读取或插值 `CPAMP_IMAGE`。若确实需要部署 `slim`（`seakee/cpamp:2.0.0`），请改用 `docker run` 指定该镜像、显式修改 `docker-compose.yml` 中的 `image:` 字段，或直接使用下方的方案 B（`docker-compose.bind.yml`）。
 - **人工交接**：`cpamp initialize` 输出 `/.well-known/cpamp-bootstrap/ui#handoff=...` 后，Agent 必须立刻暂停，将拼接好 `CPAMP_PUBLIC_ORIGIN` 的完整链接交给用户，由用户在浏览器完成 Admin Key、前缀与 CPA 模式配置。
 
 ### 方案 B：全新部署 — 宿主单一目录存储（Host Bind）
@@ -123,11 +123,11 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 仅在目标目录位于 Linux 本地 POSIX 文件系统（`ext4`、`xfs`、`btrfs`、`zfs`）时使用。先下载并审阅脚本与 Compose 文件，再通过 `prepare` 完成文件系统预检并生成 `.env.bind`：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/cpamp-docker-storage.sh
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/docker-compose.bind.yml
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/cpamp-docker-storage.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/docker-compose.bind.yml
 # 运行前请先审阅以上两个文件
 bash cpamp-docker-storage.sh prepare \
-  --image seakee/cpamp:2.0.0-beta.1-full \
+  --image seakee/cpamp:2.0.0-full \
   --pull \
   --data-dir /srv/cpamp/data \
   --create \
@@ -137,7 +137,7 @@ CPAMP_PUBLIC_ORIGIN="https://cpamp.example.com" \
 docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp initialize
 ```
 
-- 若需 `slim` 变体，将 `--image` 替换为 `seakee/cpamp:2.0.0-beta.1`。
+- 若需 `slim` 变体，将 `--image` 替换为 `seakee/cpamp:2.0.0`。
 - 预检失败时必须立刻停止并排查文件系统，不得强行启动服务。后续所有 Compose 命令都必须携带 `-f docker-compose.bind.yml --env-file .env.bind`，并妥善保留目录内的 `.cpamp-storage-id` 标记与 `.env.bind`。
 
 ### 方案 C：1.x Docker 到 v2 的受控升级
@@ -147,7 +147,7 @@ docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:100
 先下载并审阅升级脚本：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/upgrade-cpamp-v2.sh
 # 运行前请先审阅 upgrade-cpamp-v2.sh
 ```
 
@@ -156,7 +156,7 @@ curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/u
 ```bash
 mkdir -p /var/lib/cpamp-v2-data
 bash upgrade-cpamp-v2.sh \
-  --image seakee/cpamp:2.0.0-beta.1-full \
+  --image seakee/cpamp:2.0.0-full \
   --public-origin https://cpamp.example.com \
   --state-dir /var/lib/cpamp-v2-upgrade \
   --target-data-dir /var/lib/cpamp-v2-data
@@ -186,14 +186,14 @@ bash upgrade-cpamp-v2.sh \
 
 ### 方案 D：Linux 原生包部署（linux/amd64 与 linux/arm64）
 
-当前 `v2`（`v2.0.0-beta.3+`）同时提供 `linux_amd64` 与 `linux_arm64` 原生包（内置 CPA `v8.1.29`）；历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`）。下方以已发布的 `v2.0.0-beta.1` `linux_amd64` 为例，在 `aarch64`/`arm64` 主机部署 `v2.0.0-beta.3+` 时请将版本号与 `linux_amd64` 替换为目标 `<tag>` 与 `linux_arm64`，并务必先用同版 `checksums.txt` 完成 SHA-256 校验再解压安装：
+当前 `v2`（`v2.0.0-beta.3+`）同时提供 `linux_amd64` 与 `linux_arm64` 原生包（内置 CPA `v8.1.29`）；历史 `v2.0.0-beta.1` / `beta.2` 仅提供 `linux_amd64`（内置 CPA `v8.0.55`）。下方以 `v2.0.0` `linux_amd64` 为例，在 `aarch64`/`arm64` 主机上请将 `linux_amd64` 替换为 `linux_arm64`，并务必先用同版 `checksums.txt` 完成 SHA-256 校验再解压安装：
 
 ```bash
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz
-curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0-beta.1/checksums.txt
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/cpamp-native-v2_v2.0.0_linux_amd64.tar.gz
+curl -fsSLO https://github.com/cpamp-hq/cpamp/releases/download/v2.0.0/checksums.txt
 sha256sum -c checksums.txt --ignore-missing
 sudo mkdir -p /opt/cpamp
-sudo tar -xzf cpamp-native-v2_v2.0.0-beta.1_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
+sudo tar -xzf cpamp-native-v2_v2.0.0_linux_amd64.tar.gz --strip-components=1 -C /opt/cpamp
 sudo /opt/cpamp/cpampctl install --home /opt/cpamp
 sudo systemctl start cpamp.service
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize

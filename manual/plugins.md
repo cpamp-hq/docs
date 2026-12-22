@@ -13,7 +13,7 @@ description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA �
 
 - **已安装插件**：版本、作者、状态、配置、OAuth、菜单和资源页面。
 - **插件商店**：从 `plugins.store-sources` 获取可安装插件。
-- **CPAMP 插件商店与适配徽章**：托管模式下默认开启 [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) 聚合源（`https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json`），可在商店顶部开关中随时停用；外部 CPA 连接不自动改写外部配置，仅在管理员显式确认开关后更新 `plugins.store-sources`。插件上架与「CPAMP 原生适配 / 已适配」认证流程见 [第三方插件开发与开放接入](../reference/plugin-development.md#上架-cpamp-插件商店与申请「cpamp-已适配」标签)。
+- **CPAMP 插件商店与适配徽章**：托管模式下默认开启 [`cpamp-hq/plugins-store`](https://github.com/cpamp-hq/plugins-store) 聚合源（`https://raw.githubusercontent.com/cpamp-hq/plugins-store/main/registry.json`），其中仅由该商店提供的 `cpamp-hq/*` 条目归入 **CPAMP 官方**货架，非 `cpamp-hq/*` 条目归入 **CPAMP 社区精选**；可在商店顶部开关中随时停用。外部 CPA 连接不自动改写外部配置，仅在管理员显式确认开关后更新 `plugins.store-sources`。插件上架与「CPAMP 原生适配 / 已适配」认证流程见 [第三方插件开发与开放接入](../reference/plugin-development.md#上架-cpamp-插件商店与申请「cpamp-已适配」标签)。
 
 如果 `plugins.enabled` 关闭，单个插件即使标记为启用也不会运行。
 
@@ -39,7 +39,7 @@ description: 使用 CPAMP 安装、选择版本、启用、配置和排查 CPA �
   - **外部 CPA 模式（External）**：不静默修改外部 CPA 配置；`GET` 只读检查当前是否已配置该源及 CPA v8 写入能力，管理员切换开关并显式确认后才更新外部 `plugins.store-sources`。
   - **私有 H1 Profile**：仅展示只读不可编辑提示，服务端对写请求返回 `409`。
   - **Panel Lite 直连模式**：不请求 Manager 控制面接口，仅展示目标 CPA 返回的商店来源。
-- **货架排序与筛选**：商店按 **CPAMP 官方 → CPA 官方 → CPAMP 社区精选 → 自定义源** 排序后再分页，并提供按来源（全部 / CPAMP 商店 / CPA 官方 / 自定义源）与按适配档位（全部 / CPAMP 已适配 / CPAMP 原生适配）筛选。
+- **货架排序与筛选**：商店按 **CPAMP 官方（仅 CPAMP 插件商店中的 `cpamp-hq/*` 条目） → CPA 官方 → CPAMP 社区精选 → 自定义源** 排序后再分页，并提供按来源（全部 / CPAMP 商店 / CPA 官方 / 自定义源）与按适配档位（全部 / CPAMP 已适配 / CPAMP 原生适配）筛选。
 - **安装确认分级**：仅 CPAMP 官方源下的 `cpamp-hq/*` 与 CPA 官方源下的 `router-for-me/*` 走轻确认；CPAMP 社区精选、CPA 官方源第三方仓库及其他自定义源均需通过风险确认弹窗并输入插件标识。
 - **双层适配徽章**：
   - **插件商店（安装前）**：由 Manager 缓存并校验 `adapted.json`（短 TTL、有界响应、离线或异常自动降级），仅按 `(id, repository)` 精确匹配展示 **「CPAMP 原生适配」**（Tier 2 能力标签）或 **「CPAMP 已适配」**（Tier 1 兼容），不采信任意源 `tags` 自声明。
@@ -95,7 +95,7 @@ Full Web 下已测得 3 条边界：
 
 信任边界需要明确：
 
-- 已启用的插件页面与 CPAMP Console 同源，可以读取 `localStorage['cli-proxy-auth']` 等 Console 存储，也可以访问 Console 源下的相对路径与接口。
+- 已启用的插件页面与 CPAMP Console 同源，可以访问 Console 源下的相对路径、接口与同源存储；Full Web 默认 `rememberPassword = false`（管理员密钥仅留在内存中，不会写入 `localStorage['cli-proxy-auth']`，仅当用户主动勾选记住登录后才会持久化到 `localStorage['cli-proxy-auth']`，且浏览器永不接触明文 CPA Management Key）。
 - 在 External 模式下，插件页面可以借此横向调用 CPAMP 管理 API；插件页面内的 XSS 也会以 Console 源为影响范围。
 - CPAMP 将 `enc::v2::` 的 `localStorage` 混淆密钥与官方 CPAMC 对齐（`${SECRET_SALT}|${host}`），并对早期 CPAMP v2 会话执行一次性自动迁移，已有用户无需重新登录。
 - 请只安装并启用你信任的插件；来源不明的插件不应启用。

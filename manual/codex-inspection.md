@@ -5,7 +5,7 @@ description: 使用 CPAMP 在本地或 Manager Server 定时巡检 Codex 和 xAI
 
 # 账号巡检（Codex / xAI）
 
-账号巡检用于判断账号为什么不能稳定服务请求。当前页面路由和部分 UI 仍保留 `Codex Inspection` 名称，但巡检目标已经覆盖 Codex 和 xAI。
+账号巡检用于判断账号为什么不能稳定服务请求。主入口位于凭证管理工作区的 **健康巡检** 标签页（`/accounts?view=health`）；旧版路径 `/codex-inspection`（本机）与 `/codex-inspection/server`（服务端）会自动重定向到 `/accounts?view=health`。虽然部分底层标识仍保留 `Codex Inspection` 名称，但巡检目标已经覆盖 Codex 和 xAI。
 
 打开[账号巡检演示](https://cpamp-demo.seakee.dev/codex-inspection)可以查看虚构结果，不会向 Provider 发送请求。
 

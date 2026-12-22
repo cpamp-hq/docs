@@ -8,14 +8,17 @@ Open the [OAuth Login Demo](https://cpamp-demo.seakee.dev/oauth) to inspect fict
 
 The page shows login methods based on CPA and plugin capabilities. Common entries include:
 
-- Codex OAuth
-- Anthropic / Claude OAuth
-- Antigravity OAuth
-- Kimi OAuth
-- xAI OAuth
-- iFlow OAuth
-- Plugin-provided OAuth
-- Vertex credential import
+- **Codex**
+- **Claude**
+- **Antigravity**
+- **Kimi (`kimi.com`)**
+- **Kimi (`kimi.ai`)**
+- **xAI**
+- **Devin**
+- **Muse (Meta)**
+- **Vertex JSON Login** (upload a Google service account JSON to `auth-dir/vertex-<project>.json`)
+- **Bind SIWC** (bind SIWC to a Codex credential)
+- **Plugin-provided OAuth**
 
 Some entries appear only when the runtime supports them. If an entry is missing, check CPA version, plugin status, and configuration.
 

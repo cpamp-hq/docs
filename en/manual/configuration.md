@@ -1,28 +1,31 @@
-# Configuration
+# Gateway & Configuration
 
-Configuration changes connections, request monitoring, and CPA system settings. Use [AI Providers](./ai-providers.md) to add model services, and use [OAuth Login](./oauth.md) or [Accounts](./accounts.md) to add accounts.
+In Full Web mode, `/config` is the **Gateway** workspace dedicated to CPA's `config.yaml`, routing and retry policy, payload rules, and the global plugin runtime switch. CPA connection binding, the request monitoring toggle, collector settings, data retention, and account processing policy live in [System Config (`/system`)](./system.md). Use [AI Providers](./ai-providers.md) to add model services, and [OAuth Login](./oauth.md) or [Accounts](./accounts.md) to add accounts.
 
 Open the [Gateway Configuration Demo](https://cpamp-demo.seakee.dev/gateway) to inspect fictional CPA gateway settings, routing strategy, and plugin runtime controls without changing real configuration.
 
-| What you want to do                     | Area to use                              |
-| --------------------------------------- | ---------------------------------------- |
-| Change common CPA settings              | Visual configuration                     |
-| View or edit the complete `config.yaml` | Source configuration                     |
-| Connect CPA or enable Monitoring        | Manager Server configuration (Full Mode) |
+| What you want to do                                              | Entry to use                                                             |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Change common CPA gateway settings (7 visual tabs)               | Full Web `/config` → Visual configuration                                |
+| View or edit scoped non-secret `config.yaml` source              | Full Web `/config` → Source                                              |
+| Check configuration ownership and the global `plugins.enabled` switch | Full Web `/config` → Configuration ownership / Plugin runtime switch     |
+| Bind CPA, enable Monitoring, or adjust collector and retention settings | Full Web [System Config (`/system`)](./system.md); Panel Lite `/config` → Manager Server tab |
 
-## Page areas
+## Full Web Gateway (`/config`)
 
-The configuration page normally has three editing modes:
+In Full Web mode, `/config` organizes CPA gateway settings into three core views:
 
-- **Visual configuration**: the safest choice for routine changes. Fields are grouped by feature.
-- **Source configuration**: direct `config.yaml` editing. Useful, but easier to break with bad YAML.
-- **Manager Server configuration**: available when Manager Server hosts the panel. Use it to bind CPA, control request monitoring, and save CPAMP runtime settings.
+- **Visual configuration (7 tabs)**: grouped into **Common**, **Routing**, **Network**, **Clients**, **Upstream**, **Payload Config**, and **Media**, with per-group validation and scoped patching to avoid YAML syntax errors.
+- **Source editing**: scoped non-secret `config.yaml` source editing with diff review and protected-path guards (read-only in Private mode) for reviewing or updating multiple sections together.
+- **Configuration ownership and plugin runtime switch**: shows which Console workspace owns each configuration domain (API Keys, AI Providers, Accounts, Plugins, System Config) so those fields are not duplicated here, and exposes the global `plugins.enabled` runtime switch on default managed installations.
 
-If a tab is unavailable, first check whether you are using the CPAMP Lightweight Panel or Full Mode. Manager Server-only features do not appear in Lightweight Mode; Full Mode can be installed with Docker or a native package. The Live Demo only shows fictional data and cannot configure a real CPA instance or validate its runtime state.
+Before saving source edits, check indentation, arrays, and quoted strings. If a saved change does not take effect immediately, check whether CPA supports hot reload or inspect gateway state on [Runtime Status (`/system/runtime`)](./runtime-status.md).
 
-## Manager Server configuration
+## Lightweight Panel (Panel Lite) `/config`
 
-Most users only need to confirm three fields:
+In Panel Lite (served by CPA at `:8317/management.html`), `/config` provides the classic visual and source CPA config editor, plus a **Manager Server** tab only when connected to a Manager Server (in Full Web mode those controls live in [System Config (`/system`)](./system.md)). The Live Demo only shows fictional data and cannot configure a real CPA instance or validate its runtime state.
+
+On the Manager Server side (Full Web `/system` or Panel Lite's Manager Server tab), most users only need to confirm three fields:
 
 - **CPA URL**: the address Manager Server uses to reach CPA. In Docker this is often a service name on the Docker network, not the browser URL.
 - **CPA Management Key**: used by CPAMP to call CPA management APIs. It is not a client model API key.
@@ -42,17 +45,6 @@ Keep automatic mode and default values unless your network has a known restricti
 
 :::
 
-## Visual and source configuration
-
-Use the visual editor for normal operations. Use source mode when you need to:
-
-- Change several sections at once.
-- Paste an existing `config.yaml`.
-- Edit a field that is not exposed visually.
-- Compare the runtime configuration with your deployment file.
-
-Before saving source configuration, check indentation, arrays, and quoted strings. If a saved change does not appear to take effect, check whether CPA supports hot reload or needs a restart.
-
 ## Saving semantics on the gateway page
 
 The gateway page edits CPA's own `config.yaml` and always saves one group at a time:
@@ -68,7 +60,7 @@ The proxy URL accepts standard `http`, `https`, `socks5`, and `socks5h` URLs, in
 
 The read-only ownership area lists configuration owned by the API key, provider, account, log and system workspaces. Do not re-edit those fields here. Manage Client API Keys, gateway activation verification, recovery, and verified protocol endpoints in the **API Keys** workspace (see [Client Configuration](../gateway/clients.md)); committed Control and Managed Inference access prefixes persist across ordinary updates and have no generic editor here or environment-variable override.
 
-In a default managed installation, the global plugin runtime switch (`plugins.enabled`) is also managed on the gateway configuration page using the same baseline-checked save, read-back confirmation, and separate persisted-vs-running readout; the switch governs CPA host-privileged plugin binaries, and enabled plugin pages share the Console origin (able to read `localStorage['cli-proxy-auth']`), so enable only trusted plugins. See [Plugins](./plugins.md) for installing and managing individual plugins.
+In a default managed installation, the global plugin runtime switch (`plugins.enabled`) is also managed on the gateway configuration page using the same baseline-checked save, read-back confirmation, and separate persisted-vs-running readout; the switch governs CPA host-privileged plugin binaries, and enabled plugin pages share the Console origin (Full Web defaults to `rememberPassword = false`, keeping the Admin Key in memory rather than `localStorage['cli-proxy-auth']` unless the user opts in, and never exposing a raw CPA Management Key), so enable only trusted plugins. See [Plugins](./plugins.md) for installing and managing individual plugins.
 
 ## Weighted round-robin routing
 

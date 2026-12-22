@@ -27,7 +27,7 @@ description: 使用 CPAMP 仪表盘查看 CPA/Manager Server 连接、请求量�
 2. 如果请求数为 0，先确认客户端请求是否经过 CPA，再进入 [请求监控排障](../troubleshooting/request-monitoring.md)。
 3. 如果成功率下降，进入 [请求监控](./monitoring.md)，按状态码、模型、账号或 API Key 过滤。
 4. 如果成本上升，进入 [用量分析](./usage-analytics.md)，按模型、账号和调用方拆分。
-5. 如果健康提醒指向日志或系统状态，进入 [日志查看](./logs.md) 和 [系统信息](./system.md) 保留证据。
+5. 如果健康提醒指向日志、系统配置或运行状态，进入 [日志查看](./logs.md)、[系统配置（`/system`）](./system.md) 和 [运行状态（`/system/runtime`）](./runtime-status.md) 保留证据。
 
 ## 页面为空时先查什么
 
@@ -47,4 +47,4 @@ description: 使用 CPAMP 仪表盘查看 CPA/Manager Server 连接、请求量�
 - 成本突然升高：进入 [用量分析](./usage-analytics.md)，看模型和账号拆解。
 - 某个账号异常：进入 [凭证管理](./accounts.md) 或 [Codex 账号巡检](./codex-inspection.md)。
 - 登录或授权异常：进入 [OAuth 登录](./oauth.md) 重新授权，再回到凭证管理确认状态。
-- 系统状态异常：进入 [日志查看](./logs.md) 和 [系统信息](./system.md)，保留版本和日志线索。
+- 系统状态异常：进入 [日志查看](./logs.md) 和 [运行状态（`/system/runtime`）](./runtime-status.md)，保留版本、采集流与日志线索（配置项调整见 [系统配置（`/system`）](./system.md)）。

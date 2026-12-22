@@ -31,7 +31,7 @@ Common client interfaces include:
 - `/backend-api/codex/...` for Codex CLI.
 - Provider callback paths for OAuth login.
 
-Model requests must go to CPA, not CPAMP. For same-domain routing, see [Reverse Proxy](../deployment/reverse-proxy.md).
+Routing depends on deployment mode: in **v2 Managed mode**, model requests go through CPAMP Ingress (`:18317<inference-prefix>`, or via a reverse proxy forwarding that prefix unchanged to `:18317`) rather than exposing internal `8317`; in **v2 External mode** and **1.x Legacy**, model requests go directly to CPA rather than CPAMP. For same-domain routing, see [Reverse Proxy](../deployment/reverse-proxy.md).
 
 Model prices affect CPAMP local cost estimates only. They do not change CPA routing or provider billing.
 

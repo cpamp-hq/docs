@@ -1,8 +1,63 @@
 <script setup lang="ts">
+import { onMounted } from 'vue';
 import DefaultTheme from 'vitepress/theme';
 import { useData } from 'vitepress';
 import { channel } from '../channel';
+
 const { lang } = useData();
+
+function resolveSafeNextRedirect(pathname: string): { candidate: string; fallback: string } | null {
+  if (pathname !== '/next' && !pathname.startsWith('/next/')) {
+    return null;
+  }
+  let stripped = pathname.slice('/next'.length);
+  while (stripped === '/next' || stripped.startsWith('/next/')) {
+    stripped = stripped.slice('/next'.length);
+  }
+  const fallback = stripped === '/en' || stripped.startsWith('/en/') ? '/en/' : '/';
+  if (!stripped || stripped === '/' || stripped === '/en' || stripped === '/en/') {
+    return { candidate: fallback, fallback };
+  }
+  if (
+    !stripped.startsWith('/') ||
+    stripped.startsWith('//') ||
+    /[\\\r\n\t\0]/.test(stripped) ||
+    stripped.includes('://') ||
+    stripped.split('/').some((seg) => seg === '..' || seg === '.')
+  ) {
+    return { candidate: fallback, fallback };
+  }
+  const normalized = stripped.length > 1 && stripped.endsWith('/') ? stripped.slice(0, -1) : stripped;
+  if (!normalized.startsWith('/') || normalized.startsWith('//')) {
+    return { candidate: fallback, fallback };
+  }
+  return { candidate: normalized, fallback };
+}
+
+onMounted(async () => {
+  if (typeof window === 'undefined') return;
+  const resolved = resolveSafeNextRedirect(window.location.pathname);
+  if (!resolved) return;
+  const { candidate, fallback } = resolved;
+  const suffix = `${window.location.search}${window.location.hash}`;
+  if (candidate === fallback) {
+    window.location.replace(`${fallback}${suffix}`);
+    return;
+  }
+  const candidates = candidate.endsWith('.html') ? [candidate] : [candidate, `${candidate}.html`];
+  for (const target of candidates) {
+    try {
+      const probe = await fetch(target, { method: 'HEAD', redirect: 'manual' });
+      if (probe.ok || (probe.status >= 300 && probe.status < 400)) {
+        window.location.replace(`${target}${suffix}`);
+        return;
+      }
+    } catch {
+      // Try next candidate or fall back to site root
+    }
+  }
+  window.location.replace(fallback);
+});
 </script>
 
 <template>

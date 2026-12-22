@@ -31,7 +31,7 @@
 - `/backend-api/codex/...`：Codex CLI。
 - Provider 回调路径：OAuth 登录。
 
-模型请求应转发到 CPA，不应转发到 CPAMP。需要同域名分流时查看[反向代理](../deployment/reverse-proxy.md)。
+路由入口按部署形态区分：**v2 Managed 模式**中，模型请求经由 CPAMP Ingress（`:18317<inference-prefix>`，或经反代原样保留该前缀转发至 `:18317`）再送往内置 CPA，不要绕过 Ingress 暴露内部 `8317`；**v2 External 模式**与 **1.x 历史版本**中，模型请求直接发往外部 CPA，而不发往 CPAMP。需要同域名分流时查看[反向代理](../deployment/reverse-proxy.md)。
 
 模型价格只影响 CPAMP 的本地成本估算，不会改变 CPA 路由或 Provider 账单。
 
