@@ -228,25 +228,27 @@ const renderPageListLine = (page) =>
 const buildEnglishIndex = (pages) => {
   const homePage = pages.find((page) => page.section === 'home');
   const lines = [
-    '# CPA Manager Plus Docs',
+    '# CPAMP Docs',
     '',
-    '> Official 1.x Stable documentation index for CPA Manager Plus (CPAMP), the self-hosted CPA / CLIProxyAPI management panel for gateway administration, request monitoring, cost analytics, quotas, account health, plugins, deployment, and operations.',
+    '> Official v2 documentation index for CPAMP (CPA Manager Plus), the self-hosted CPA / CLIProxyAPI management panel for gateway administration, request monitoring, cost analytics, quotas, account health, plugins, deployment, and operations.',
     '',
     '## Product Boundary',
     '',
-    '- **CPAMP Lightweight Panel**: Single-file UI hosted directly by CPA on `:8317/management.html` by setting `panel-github-repository` to `https://github.com/seakee/CPA-Manager-Plus`. Requires no Manager Server, SQLite database, extra container, or new port.',
-    '- **CPAMP Full Mode**: Manager Server with local SQLite (`usage.sqlite` and `data.key`) on `:18317/management.html`, installed via Docker or native package. Adds persistent request history, cost analytics, model pricing, server-side Codex/xAI inspection, quota cooldowns, and account action queues.',
+    '- **CPAMP Lightweight Panel**: Single-file UI hosted directly by CPA on `:8317/management.html` by setting `panel-github-repository` to `https://github.com/cpamp-hq/cpamp`. Requires no Manager Server, SQLite database, extra container, or new port.',
+    '- **CPAMP Full Mode**: Deployed via Docker (recommended; `full` image bundling pinned CPA `v8.1.29` or `slim` image for external CPA v8 `>= v8.0.55`) or native packages (Linux, macOS, Windows) on port `18317` with local SQLite (`usage.sqlite` and `data.key`). Serves the console and `<control-prefix>/api/v2/*` under the Control Base Path committed at setup or upgrade (existing `/console` installs keep `/console`; `/management.html` returns `404`). Adds persistent request history, cost analytics, model pricing, server-side Codex/xAI inspection, quota cooldowns, and account action queues.',
     '- **Live Demo**: `https://cpamp-demo.seakee.dev/` previews the UI with fictional data only. It is not a deployment or runtime mode and cannot connect to a real CPA instance.',
-    '- **v2 Beta / RC**: For CPAMP v2 Beta/RC automated deployment and controlled 1.x upgrades, use the dedicated runbook at `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md` (Chinese: `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`).',
+    '- **AI Agent Runbook**: For automated CPAMP v2 deployments and controlled 1.x-to-v2 upgrades, use the canonical runbook at `https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md` (Chinese: `https://cpamp-docs.seakee.dev/agent-deploy-v2.md`). Legacy `/next/agent-deploy-v2*.md` paths remain mirrored for compatibility.',
+    '- **1.x Legacy Archive**: Archived 1.x documentation lives at `https://cpamp-docs.seakee.dev/v1/en/` (Chinese: `https://cpamp-docs.seakee.dev/v1/`).',
     '',
     '## Machine-Readable Resources',
     '',
     `- [Complete English documentation](${SITE_ORIGIN}/llms-full.txt): All ${pages.length} English documentation pages concatenated in Markdown.`,
     `- [Chinese documentation index](${SITE_ORIGIN}/llms-zh.txt): Curated Chinese index of all ${pages.length} documentation pages.`,
     `- [Complete Chinese documentation](${SITE_ORIGIN}/llms-full-zh.txt): All ${pages.length} Chinese documentation pages concatenated in Markdown.`,
-    `- [Agent Skills Discovery](${SITE_ORIGIN}/.well-known/agent-skills/index.json): RFC v0.2.0 skill manifest for CPAMP 1.x documentation.`,
+    `- [Agent Skills Discovery](${SITE_ORIGIN}/.well-known/agent-skills/index.json): RFC v0.2.0 skill manifest for CPAMP v2 documentation.`,
     '- [CPAMP Website AI index](https://cpamp.seakee.dev/llms.txt): Product overview and ecosystem links.',
-    `- [v2 Beta AI Agent Runbook (EN)](${SITE_ORIGIN}/next/agent-deploy-v2.en.md): Deployment and upgrade runbook for v2 Beta/RC.`,
+    `- [v2 AI Agent Runbook (EN)](${SITE_ORIGIN}/agent-deploy-v2.en.md): Deployment and 1.x-to-v2 upgrade runbook for Linux Docker and systemd Native.`,
+    `- [1.x Legacy Archive (EN)](${SITE_ORIGIN}/v1/en/): Archived CPAMP 1.x documentation (noindex, follow).`,
     `- [Sitemap](${SITE_ORIGIN}/sitemap.xml): XML sitemap of indexed documentation pages.`,
     '',
     '## Home',
@@ -269,16 +271,17 @@ const buildEnglishIndex = (pages) => {
 const buildChineseIndex = (pages) => {
   const homePage = pages.find((page) => page.section === 'home');
   const lines = [
-    '# CPA Manager Plus 使用文档',
+    '# CPAMP 使用文档',
     '',
-    '> CPA Manager Plus（CPAMP）1.x 稳定版官方使用文档索引：覆盖自托管 CPA / CLIProxyAPI 管理面板的安装部署、网关配置、请求监控、成本分析、配额、账号健康、插件与运维排障。',
+    '> CPAMP（CPA Manager Plus）v2 官方使用文档索引：覆盖自托管 CPA / CLIProxyAPI 管理面板的安装部署、网关配置、请求监控、成本分析、配额、账号健康、插件与运维排障。',
     '',
     '## 产品模式边界',
     '',
-    '- **CPAMP 轻量面板**：通过 CPA 的 `panel-github-repository` 指向 `https://github.com/seakee/CPA-Manager-Plus`，直接由 CPA 在 `:8317/management.html` 托管单文件界面；无需 Manager Server、SQLite、额外容器或新端口。',
-    '- **CPAMP 完整模式**：通过 Docker 或原生包运行 Manager Server + 本地 SQLite（`usage.sqlite` 与 `data.key`），访问入口为 `:18317/management.html`，提供请求历史、成本分析、模型价格、服务端 Codex/xAI 巡检、配额冷却和账号处理队列。',
+    '- **CPAMP 轻量面板**：通过 CPA 的 `panel-github-repository` 指向 `https://github.com/cpamp-hq/cpamp`，直接由 CPA 在 `:8317/management.html` 托管单文件界面；无需 Manager Server、SQLite、额外容器或新端口。',
+    '- **CPAMP 完整模式**：通过 Docker（推荐，`full` 镜像内置固定 CPA `v8.1.29`；`slim` 镜像对接外部 CPA v8 `>= v8.0.55`）或原生包（Linux、macOS、Windows）在端口 `18317` 上运行本地 SQLite（`usage.sqlite` 与 `data.key`）；控制台与 `<control-prefix>/api/v2/*` 统一走安装/升级时提交的访问前缀（既有 `/console` 安装保留 `/console`，`/management.html` 返回 `404`），提供请求历史、成本分析、模型价格、服务端 Codex/xAI 巡检、配额冷却和账号处理队列。',
     '- **在线演示**：`https://cpamp-demo.seakee.dev/` 仅用于浏览虚构数据界面，不是部署或运行模式，不能连接或管理真实 CPA。',
-    '- **v2 Beta / RC**：如需部署 v2 Beta/RC 或受控升级 1.x，请阅读 `https://cpamp-docs.seakee.dev/next/agent-deploy-v2.md`（英文版：`https://cpamp-docs.seakee.dev/next/agent-deploy-v2.en.md`）。',
+    '- **AI Agent 运行手册**：如需自动化部署 CPAMP v2 或受控升级 1.x，请阅读规范地址 `https://cpamp-docs.seakee.dev/agent-deploy-v2.md`（英文版：`https://cpamp-docs.seakee.dev/agent-deploy-v2.en.md`）。旧 `/next/agent-deploy-v2*.md` 路径继续镜像保留以兼容存量引用。',
+    '- **1.x 历史归档**：1.x 文档已归档至 `https://cpamp-docs.seakee.dev/v1/`（英文版：`https://cpamp-docs.seakee.dev/v1/en/`）。',
     '',
     '## 机器可读索引与资源',
     '',
@@ -287,7 +290,8 @@ const buildChineseIndex = (pages) => {
     `- [完整英文文档](${SITE_ORIGIN}/llms-full.txt)：汇总全部 ${pages.length} 篇英文文档全文。`,
     `- [Agent Skills Discovery](${SITE_ORIGIN}/.well-known/agent-skills/index.json)：RFC v0.2.0 技能发现清单。`,
     '- [CPAMP 官网索引](https://cpamp.seakee.dev/llms.txt)：产品概览与生态入口。',
-    `- [v2 Beta AI Agent 运行手册（中文）](${SITE_ORIGIN}/next/agent-deploy-v2.md)：v2 Beta/RC 部署与升级手册。`,
+    `- [v2 AI Agent 运行手册（中文）](${SITE_ORIGIN}/agent-deploy-v2.md)：Linux Docker 与 systemd 原生包部署及 1.x 升级手册。`,
+    `- [1.x 历史文档归档（中文）](${SITE_ORIGIN}/v1/)：CPAMP 1.x 归档文档（noindex, follow）。`,
     `- [站点地图](${SITE_ORIGIN}/sitemap.xml)：已收录文档页面 XML 站点地图。`,
     '',
     '## 首页',
@@ -311,14 +315,14 @@ const buildFullDocument = (pages, locale) => {
   const header =
     locale === 'en'
       ? [
-          '# CPA Manager Plus Docs — Full English Documentation',
+          '# CPAMP Docs — Full English Documentation',
           '',
-          `> Complete 1.x Stable English documentation (${pages.length} pages). Index: ${SITE_ORIGIN}/llms.txt`,
+          `> Complete CPAMP v2 (CPA Manager Plus) English documentation (${pages.length} pages). Index: ${SITE_ORIGIN}/llms.txt`,
         ]
       : [
-          '# CPA Manager Plus 使用文档 — 完整中文文档',
+          '# CPAMP 使用文档 — 完整中文文档',
           '',
-          `> 1.x 稳定版完整中文文档汇总（共 ${pages.length} 篇）。索引：${SITE_ORIGIN}/llms-zh.txt`,
+          `> CPAMP v2（CPA Manager Plus）完整中文文档汇总（共 ${pages.length} 篇）。索引：${SITE_ORIGIN}/llms-zh.txt`,
         ];
 
   const blocks = [header.join('\n')];

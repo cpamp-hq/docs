@@ -1,13 +1,13 @@
 ---
 title: AI provider management
-description: Manage Gemini, Codex, Claude, Vertex, xAI, Meta / Muse, and OpenAI-compatible CPA providers with priorities, weights, models, proxies, headers, and key testing.
+description: Manage Gemini, Interactions, Codex, Claude, Vertex, xAI, and OpenAI-compatible CPA providers with priorities, weights, models, proxies, headers, and key testing.
 ---
 
 # AI provider management
 
 The AI Providers page controls how CPA routes client requests to upstream model services. These are CPA provider settings, not the CPAMP admin login or CPA Management Key.
 
-Open the [AI Providers Demo](https://cpamp-demo.seakee.dev/#/demo/ai-providers) to inspect fictional configuration without contacting a real provider.
+Open the [AI Providers Demo](https://cpamp-demo.seakee.dev/ai-providers) to inspect fictional configuration without contacting a real provider.
 
 ## Most common workflow
 
@@ -20,11 +20,11 @@ Open the [AI Providers Demo](https://cpamp-demo.seakee.dev/#/demo/ai-providers) 
 ## Supported configuration types
 
 - Gemini / AI Studio
+- Interactions (Gemini Interactions API)
 - Codex API Key
 - Claude API Key
 - Vertex
 - xAI API Key
-- Meta API Key (`meta-api-key`)
 - OpenAI-compatible
 - Other compatible configuration exposed by the current CPA version
 
@@ -39,6 +39,8 @@ Fields vary by provider, but they generally cover the base URL, credential, mode
 5. Save, then run a low-cost key test or real request.
 6. Confirm the provider, model, and account in [Monitoring](./monitoring.md).
 
+OpenAI-compatible upstreams can operate without an API key. Keyless entries loaded from CPA are preserved. Clearing a previously non-empty key removes that entry even if its proxy or weight (including `0`) remains; it does not automatically convert the entry to keyless. To add a keyless entry with a proxy or weight, add a new row and leave its key empty. Completely blank new rows are not saved. Deleting, clearing, or reordering mixed entries keeps the remaining entries' connection-pool and other configuration associated with their original entries.
+
 ## xAI API keys
 
 The panel manages CPA `xai-api-key` entries, including:
@@ -49,19 +51,6 @@ The panel manages CPA `xai-api-key` entries, including:
 - Provider test actions for credential and model access.
 
 An xAI API key is different from an xAI/Grok OAuth credential. See [OAuth Login](./oauth.md), [Accounts](./accounts.md), and [Account Inspection](./codex-inspection.md) for OAuth, billing evidence, and account health.
-
-## Meta / Muse API keys
-
-The panel manages CPA `meta-api-key` entries for Meta model inference:
-
-- The default base URL is `https://api.meta.ai/v1`.
-- Model discovery and connectivity checks use `GET /v1/models`.
-- Existing provider controls cover API keys, proxy, custom headers, model mapping/exclusions, priority, weight, enablement, cooldown, and retries.
-- Muse / Meta OAuth DCA credentials remain strictly separate from inference API keys.
-
-Do not place a `dca:` or `Bearer dca:` credential in the API key field or a custom `Authorization` header. CPAMP rejects that credential mix before network access. Use [OAuth Login](./oauth.md) and [Accounts](./accounts.md) for account login and quota.
-
-Full Muse / Meta provider management requires CPA `v7.3.4+`.
 
 ## Priority, weight, and concurrent saves
 
@@ -76,6 +65,7 @@ CPAMP uses targeted update APIs where available and refreshes configuration cach
 ## Model and key testing
 
 - Model discovery uses the provider base URL, API key, headers, and proxy.
+- When upstream `/models` discovery succeeds with a non-empty list, the panel highlights configured models not returned in that upstream list; you can select individual entries or select all to remove stale models from the draft in one click while preserving aliases and modality settings on all remaining models, then save to apply (if upstream does not confirm list completeness, verify the models are truly retired before removing them).
 - OpenAI-compatible, Codex, Claude, and xAI entries can expose key or model testing depending on the current panel and CPA capability.
 - A successful test proves only that test request; it does not guarantee every model, region, account state, or future quota window.
 - Inspect failures only in the authenticated local panel. Never paste API keys or raw credentials into an issue.

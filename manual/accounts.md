@@ -9,11 +9,11 @@ description: 在统一 Accounts 工作区管理 CPA 凭证、账号健康、配�
 
 添加 OAuth 账号请使用 [OAuth 登录](./oauth.md)。账号保存后的导入、编辑、状态判断和排障都在凭证管理中完成。
 
-打开统一的[凭证管理演示](https://cpamp-demo.seakee.dev/#/demo/accounts)可以查看虚构账号、配额、巡检和自动化状态。
+打开统一的[凭证管理演示](https://cpamp-demo.seakee.dev/accounts)可以查看虚构账号、配额、巡检和自动化状态。
 
 ## 先看哪些信息
 
-- **凭证和 Provider**：确认账号属于 Codex、Claude、Vertex、Antigravity、Kimi、xAI、Devin 或其他来源。
+- **凭证和 Provider**：确认账号属于 Codex、Claude、Vertex、Antigravity、Kimi、xAI 或其他来源。
 - **`auth_index`**：账号的稳定索引。用量、配额、巡检和账号处理都依赖它做关联。
 - **启用状态**：手动禁用的账号不会被自动恢复流程覆盖。
 - **备注、优先级和项目 ID**：用于区分账号用途和路由偏好。
@@ -24,12 +24,14 @@ description: 在统一 Accounts 工作区管理 CPA 凭证、账号健康、配�
 
 ## 常用操作
 
+- 通过顶部工作区标签页在 **凭证列表**、**健康巡检**（`/accounts?view=health`）与 **OAuth 配置**（`/accounts?view=oauth`，统一管理 OAuth 排除模型、回调等规则）之间切换。
 - 刷新凭证列表，或对单个凭证显式刷新 Provider 配额。
 - 粘贴 JSON、上传、下载、编辑、禁用、恢复或删除凭证。
-- 使用搜索、Provider、状态、计划、配额窗口和运行状态筛选账号。
-- 通过每行或每张卡片左上角的按钮钉住需要关注的凭证。钉住的凭证按钉住先后排在最前，可跨 Provider 和套餐，但仍受筛选条件约束；钉住状态只保存在当前浏览器，选择模式下隐藏。
+- 使用搜索、Provider、状态、套餐（支持多选**套餐筛选**以 OR 条件同时匹配多个套餐、单项取消及一键**恢复全部套餐**）、配额窗口和运行状态筛选账号；列表支持按**套餐剩余时间**（付费订阅剩余有效期，无到期信息的账号排在末尾）、剩余额度、恢复时间、优先级、近期请求或创建时间排序。
+- 通过凭据名称旁的内联按钮钉住需要关注的凭证。钉住的凭证按钉住先后排在最前，可跨 Provider 和套餐，但仍受筛选条件约束；钉住状态只保存在当前浏览器，选择模式下隐藏。
 - 批量修改优先级或启用状态，并为选中的 Codex 凭证切换 WebSockets。
-- 查看账号概览、配置、支持模型、配额历史和诊断证据。
+- 查看账号概览、配置、支持模型、配额历史和诊断证据；当启用了扩展 Manifest（`CPA >= v8.1.29`）的第三方插件拥有该账号所属的外部 Provider 时，还会同步呈现插件提供的品牌名称与图标（含暗色 `logoDark`）及按需懒加载的 `account-detail` 扩展标签页（严格隔离于内置提供商，且不向插件暴露敏感凭证或管理密钥，详见 [第三方插件开发与开放接入](../reference/plugin-development.md)）。
+- 在凭证详情的**配置**（模型区域）中查看、添加、编辑或清空单凭证**模型别名**（`model_aliases`，兼容读取旧键 `model-aliases` 及 `models` 中的别名项并按 CPA 优先级合并）：支持配置原始模型 `name`、别名 `alias`（同一凭证内不重复且不能与原模型相同）、可选显示名称 `display-name`、`fork`（在 `/v1/models` 中保留原模型）与 `force-mapping`（将响应 `model` 字段改写为别名）。所有变更严格通过 CPA v8 `/v8/management/credentials` 写回并在保存后立即刷新 `Attributes["model_aliases"]` 与 `/v1/models`，同时保留非别名 `models` 条目与含自定义属性的 Vertex `openapi` 规则，编辑其他凭证字段时也不会清空已有 `model_aliases`。
 - 在健康工作区运行本地或服务端 Codex/xAI 巡检。
 
 不确定账号是否还要使用时，优先禁用，不要直接删除。禁用会保留历史关联；删除会降低后续巡检、配额和账号动作的可追踪性。
@@ -54,7 +56,7 @@ description: 在统一 Accounts 工作区管理 CPA 凭证、账号健康、配�
 - 请求失败摘要中的 `usage_limit_reached`、HTTP `401`、`402` 或 `429` 等信号。
 - Manager Server 保存的配额冷却和账号处理候选项。
 
-Provider 配额刷新始终由用户显式触发；打开页面、读取历史或被动加载 Header 不会自动轮询上游配额接口。Muse / Meta 配额刷新会读取当前物理认证文件中的 DCA，并通过 CPA 请求 Meta 配额接口；DCA 不会作为推理 API Key 使用。
+Provider 配额刷新始终由用户显式触发；打开页面、读取历史或被动加载 Header 不会自动轮询上游配额接口。
 
 CPAMP 按凭证身份和观察时间合并这些证据。较新的健康结果可以淘汰更旧的重新登录、限额、冷却和候选动作；较新的 `401` 或明确额度耗尽仍保持权威。重新登录完成后，旧凭证的巡检和配额证据不会重新附着到替换后的凭证。
 
@@ -63,9 +65,8 @@ xAI OAuth 配额刷新成功后，会在后台通过 CPA 查询 `/user?include=s
 | Provider       | 可能显示的证据                                         | 边界                                                           |
 | -------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
 | Codex          | 5 小时/周窗口、reset、Header、workspace 和巡检状态     | 字段取决于账号计划和接口返回。                                 |
-| Claude         | 基础额度、周额度、模型级 scoped limits                 | scoped limits 可能重复、缺失或停用，CPAMP 按身份和新鲜度归并。 |
+| Claude         | 基础额度、周额度、模型级 scoped limits 及预测状态（含 `校准中` / `证据不足`） | scoped limits 可能重复、缺失或停用，CPAMP 按身份和新鲜度归并；提前重置后会进入 **校准中**（暂停百分比预测），观测证据不足或未对齐时显示 **证据不足**（不展示预测）。 |
 | xAI/Grok OAuth | CLI billing 周/月数据、官方 API 身份、请求事件耗尽信号 | 官方 API 身份不等于可查询费用或剩余百分比。                    |
-| Muse / Meta    | `meta:window`、`meta:weekly`、reset/周期元数据           | 缺少用量比例时保持 unknown，不把缺失字段解释成 `0%`；DCA 仅用于账号/配额流程。 |
 | 其他 Provider  | CPA 凭证元数据或最近响应 Header                        | 不假设存在统一主动额度接口。                                   |
 
 ## 配额冷却与账号处理
@@ -73,6 +74,8 @@ xAI OAuth 配额刷新成功后，会在后台通过 CPA 查询 `/user?include=s
 启用配额冷却后，受支持账号出现明确耗尽信号时，CPAMP 可以临时禁用对应凭证，并在恢复时间后重新启用。自动恢复只处理由同一冷却记录禁用的账号，不会覆盖手动禁用、巡检禁用或认证故障禁用。
 
 配额冷却适合处理明确的额度耗尽，不适合登录失效、上游封禁或配置错误。后几类问题应通过 [账号处理队列](./account-actions.md) 或 [OAuth 登录](./oauth.md) 处理。
+
+当 CPA 报告非 Codex 凭证处于活跃的本地路由冷却时，可在凭证详情抽屉或**配额**标签页的**代理冷却**卡片中执行**清除代理冷却**。该操作先通过 CPA v8 `GET /v8/management/credentials` 进行实时凭证与身份核验，再调用 `POST /v8/management/routing/cooldown/reset`，仅清除 CLIProxyAPI 本地路由冷却状态，不会重置上游 Provider 限额，也不会消耗任何服务商重置额度，并与上游重置限额入口严格分离。Codex 凭证继续使用其统一冷却卡片，不重复展示代理冷却清除入口；已禁用、`runtime_only` 及认证、策略或计费故障（如 `auth_failure`、`invalid_grant`、`unauthorized`、`forbidden`、`payment_required` 或 `401`/`402`/`403`）账号会被排除且绝不会自动重新启用；若后端 CPA 版本不支持该 v8 接口，页面会直接提示升级 CPA 而不会回退到旧接口。
 
 ## 排障顺序
 

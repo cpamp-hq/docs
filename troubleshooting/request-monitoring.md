@@ -3,8 +3,11 @@
 先确认你打开的是 CPAMP 完整模式：
 
 ```text
-http://<cpamp-host>:18317/management.html
+v2:           https://<cpamp-host>/<control-prefix>   （安装或升级时提交；旧 /console 实例保持不变）
+1.x Legacy:   http://<cpamp-host>:18317/management.html
 ```
+
+v2 的入口是安装或升级时提交的控制入口前缀（新安装不再固定默认 `/console`；此前已提交 `/console` 的旧实例保持不变；前端 API 也位于该路径下）。v2 不提供 `/management.html`，访问返回 404，它不是 v2 入口。
 
 CPA `:8317/management.html` 上的轻量面板不保存请求历史，因此看不到请求监控属于正常现象。
 
@@ -12,7 +15,7 @@ CPA `:8317/management.html` 上的轻量面板不保存请求历史，因此看�
 
 1. **发送一条真实请求**：确认 Codex、Claude Code 或其他客户端确实通过 CPA 请求了模型。
 2. **检查 CPA 连接**：仪表盘应显示 CPA 已连接，没有认证错误。
-3. **开启请求监控**：在配置中心的 Manager Server 配置中确认请求监控已启用。
+3. **开启请求监控**：在 [系统配置（`/system`）](../manual/system.md) 中确认请求监控已启用（Panel Lite 下在配置中心的 Manager Server 配置中查看）。
 4. **等待新的请求**：请求监控只能显示启用并采集之后的新事件，已经过期的数据不能补回。
 5. **确认只有一个完整模式实例**：不要让多个 Manager Server 同时读取同一个 CPA 请求队列。
 
@@ -28,26 +31,27 @@ CPA `:8317/management.html` 上的轻量面板不保存请求历史，因此看�
 
 ## 最常见的修复方法
 
-1. 确认客户端 Base URL 指向 CPA，而不是 CPAMP。
+1. 按部署形态核对客户端 Base URL：v2 Managed 使用接入信息中的 `<origin><inference-prefix>`，不要绕过 Ingress 或公开内部 `8317`；1.x 历史版本与 v2 External 使用实际 CPA 地址。
 2. 在 CPA 配置中启用 `usage-statistics-enabled`。
-3. 在 CPAMP 配置中心启用请求监控，并保持自动采集模式。
+3. 在 CPAMP [系统配置（`/system`）](../manual/system.md) 中启用请求监控，并保持自动采集模式（Embedded 模式固定为 `subscribe`）。
 4. 让 Manager Server 直接访问 CPA API 端口。
 5. 重启后发送一条新请求，再刷新请求监控。
 
-仍然没有数据时，保存同一时间段的 CPA 日志、Manager Server 日志和系统信息页版本信息。不要分享真实 API Key、Management Key 或认证文件。
+仍然没有数据时，保存同一时间段的 CPA 日志、Manager Server 日志和 [运行状态（`/system/runtime`）](../manual/runtime-status.md) 的版本与诊断信息。不要分享真实 API Key、Management Key 或认证文件。
 
 ::: details 高级诊断：状态字段和采集协议
 
-打开经过认证的 Manager Server `/status`，重点查看：
+v2 在已认证控制台的 [运行状态（`/system/runtime`）](../manual/runtime-status.md) 核对用量采集流、网关状态与数据库状态；需要接口诊断时使用 `<control-prefix>/api/v2/cpamp/status`，不要访问根路径 `/status`。1.x 历史版本则打开经过认证的 Manager Server `/status`。重点查看：
 
-| 字段             | 含义                                |
-| ---------------- | ----------------------------------- |
-| `lastConsumedAt` | 最近一次从 CPA 读取到请求事件的时间 |
-| `lastInsertedAt` | 最近一次写入本地请求历史的时间      |
-| `lastError`      | 最近的网络、认证或数据处理错误      |
-| `totalInserted`  | 已保存的请求事件总数                |
+| 字段                       | 含义                                |
+| -------------------------- | ----------------------------------- |
+| `events`                   | SQLite 中已保存的请求事件总数       |
+| `collector.lastConsumedAt` | 最近一次从 CPA 读取到请求事件的时间 |
+| `collector.lastInsertedAt` | 最近一次写入本地请求历史的时间      |
+| `collector.lastError`      | 最近的网络、认证或数据处理错误      |
+| `collector.totalInserted`  | 采集器累计写入的请求事件总数        |
 
-如果 `lastConsumedAt` 为空，优先检查 CPA 用量发布、地址和采集网络。如果有读取时间但没有写入时间，检查 `lastError` 和数据目录权限。
+如果 `collector.lastConsumedAt` 为空，优先检查 CPA 用量发布、地址和采集网络。如果有读取时间但没有写入时间，检查 `collector.lastError` 和数据目录权限。
 
 自动采集模式会选择可用路径。RESP 模式必须直连 CPA API 端口，普通 HTTP 反向代理无法代理 RESP；HTTP 队列可以经过 HTTP 代理。
 

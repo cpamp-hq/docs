@@ -2,188 +2,160 @@
 
 CPAMP keeps request history, configuration, and encrypted credentials on the host. The common mistake is backing up only `usage.sqlite` and missing WAL/SHM files, `data.key`, or secret files in the install directory.
 
-## Required backup files
+## Persistent layout and required backup set
 
-Back up these files as a set:
+All Docker v2 persistent state lives under `/data` in the container. The default is the `cpamp-data` named volume; [single-directory host bind storage](../deployment/host-bind-storage.md) is optional. Backups do not replace [upgrade preflight and reconciliation](./update.md) for 1.x sources. Back up this complete set:
 
-- `usage.sqlite`
-- `usage.sqlite-wal`
-- `usage.sqlite-shm`
-- `data.key`
-- `usage-archives/` when historical archiving has been used
+`cpamp-data` is a Compose logical volume key, not a fixed Docker volume name. Without an explicit name override, Docker uses `<project>_cpamp-data`. The commands below reuse the same Compose project to avoid creating an empty volume with plain `docker run -v cpamp-data:/data`; inspect the running container's actual `.Mounts` with `docker inspect` before mounting a volume directly.
 
-If your deployment directory contains custom configuration files, back them up too. With the one-click installer, also back up `secrets/` and `data/` under the install directory; after a successful import, `secrets/cpa-management-key` is normally gone, but it may remain after a failed upgrade or with `CPAMP_SKIP_EXECUTE=1` for retry. Manual env/secret deployments should back up their matching secret files.
+- **Manager state (`10002:10002`)**: `/data/usage.sqlite`, `/data/usage.sqlite-wal`, `/data/usage.sqlite-shm`, `/data/usage.sqlite-journal` when present, `/data/usage.sqlite.manager.lock`, `/data/data.key` (`0600`), `/data/usage-archives/` when present (including raw request archives and manifests; SQLite alone is insufficient), automatic slot/schema snapshot directories under `/data/backups/` when present, and `/data/upgrade-backup/` when upgraded from 1.x.
+- **Embedded Runtime and control-plane slot state (`/data/runtime`, root `0:0`)**: `/data/runtime/.cpamp-v8-bootstrap` (`0:0`), `/data/runtime/cpamp/` when present (`0:0`, holding Ed25519-verified control-plane `slots/<ver>/` and `slot-state.json`), `/data/runtime/supervisor/` (`0:10001`, including `operations.sqlite`, WAL/SHM, Managed `destination/`, verified CPA artifacts under `artifacts/cpa/`, and `active/cpa/selection-provenance.json`), and `/data/runtime/gateway/` (`10001:10001`, including `config.yaml`, singular `auth/`, `logs/`, and `plugins/` when present). Copying CPA `config.yaml` alone is insufficient.
+- **Runtime transport secret (`0:10002`)**: `/data/runtime-secret/token` (`0640`).
+- **Deployment configuration**: the digest-pinned `docker-compose.yml` (`seakee/cpamp:<tag>@sha256:<digest>`), `CPAMP_PUBLIC_ORIGIN`, custom environment settings, and reverse-proxy configuration. Encrypt backup archives and restrict access.
 
 ## Why data.key is required
 
-CPA connections saved through setup or the panel encrypt the CPA Management Key with `data.key` before saving it to SQLite.
+CPA Management Keys stored by Manager are encrypted with `data.key` before being written to SQLite:
 
-- If only `usage.sqlite` leaks, an attacker cannot directly read the CPA Management Key.
-- If both `usage.sqlite` and `data.key` leak, the CPA Management Key can be decrypted.
-- If `data.key` is lost, the saved CPA Management Key cannot be recovered. You must save the CPA connection configuration again.
+- If only `usage.sqlite` leaks, the plaintext CPA Management Key cannot be read directly.
+- If both `usage.sqlite` and `data.key` leak, the stored key can be decrypted, so treat backup archives as secrets.
+- If `data.key` is lost, the encrypted CPA connection key cannot be recovered, and resetting the CPAMP Admin Key cannot repair a missing `data.key`.
+- On v2 Managed (built-in CPA) deployments, as long as `usage.sqlite` and `data.key` are preserved together, you can recover the built-in CPA Management Key offline while stopped via [Export CPA Management Key](./export-cpa-management-key.md).
 
-If a CPA connection is managed by manual environment variables or secret files, the CPA Management Key may not be written to SQLite. Back up the related secret files together with the data directory. The installer's env input is migrated into SQLite after success, so do not rely on the one-time input file alone.
+## Full offline Docker backup
 
-Archive files may contain event-level `fail_body` and `raw_json`, so protect them as sensitive data. SQLite, WAL/SHM, `data.key`, and `usage-archives/` must come from the same consistent backup point. With custom `dataDir` or `dbPath` settings, confirm the resolved archive location in the [Manager Server Guide](./manager-server.md); it can be separate from the SQLite directory. Never delete WAL manually or restore only selected archive runs.
-
-The Usage Maintenance “Export usage” action is a complete JSONL snapshot of the current raw `usage_events`. It is independent of `USAGE_QUERY_LIMIT`, streams bounded batches from a stable snapshot boundary, and excludes events written after the export began. It is not a complete CPAMP backup and does not automatically merge raw events already deleted from SQLite back out of `usage-archives/` segments; back up the complete data set above for migration or disaster recovery.
-
-## Docker backup example
-
-If you use a named volume, stop the container first, then export through a temporary container:
+From the `docker-compose.yml` directory and the same project, run the following complete subshell block as one operation. `docker compose stop` drains and stops all in-container processes within `stop_grace_period: 150s` (at least `CPAMP_DRAIN_TIMEOUT` + `60s`); `mktemp -d` creates a private unique directory, container-side `-u 0:0` with `--numeric-owner` preserves all numeric UIDs/GIDs and permissions inside `/data`, `set -C` refuses existing archive destinations, and `set -eu` stops on any failure without restarting services. Record the printed backup path:
 
 ```bash
-docker stop cpa-manager-plus
-docker run --rm \
-  -v cpa-manager-plus-data:/data:ro \
-  -v "$PWD":/backup \
-  alpine \
-  tar czf /backup/cpa-manager-plus-data.tgz -C /data .
-docker start cpa-manager-plus
+(
+  set -eu
+  umask 077
+  BACKUP_DIR="$(mktemp -d "$PWD/cpampd-backup.XXXXXX")"
+  printf 'Backup directory: %s\n' "$BACKUP_DIR"
+  docker compose stop
+  docker compose run --rm --no-deps -u 0:0 \
+    -v "$BACKUP_DIR":/backup --entrypoint sh cpamp -ec '
+      set -C
+      tar --numeric-owner -czpf - -C /data . > /backup/cpamp-data.tgz
+      gzip -t /backup/cpamp-data.tgz
+      tar -tzf /backup/cpamp-data.tgz > /dev/null
+    '
+  docker compose up -d
+)
 ```
 
-If you use a host directory mount:
+The final `up -d` runs only after the archive write, gzip integrity check, and tar directory read all succeed. On any failure, retain the directory/error, leave services stopped, resolve the cause, and use a fresh backup directory rather than overwriting a partial archive. The commands reuse the Digest-pinned single image; no other process may write the original volume while offline.
+
+For bind storage, use the original deployment’s `-f docker-compose.bind.yml`, `--env-file`, project name, and handoff override (if any) with every `docker compose` command above. Alternatively, stop all writers and archive the entire `CPAMP_DATA_DIR` directly on the Docker host. Preserve hidden files, including `.cpamp-storage-id`, numeric UID/GID, and permissions; save the Compose configuration and its matching env file separately. Do not copy individual SQLite files while the service is running.
+
+
+## Restore into a new volume proven empty
+
+Prepare the backup's `docker-compose.yml` (retaining the same digest-pinned image) and restore the saved public origin/environment without changing the original volume. Replace `BACKUP_DIR` below with the actual absolute directory of a successful backup. Other `RESTORE_*` variables are local shell/Compose override values, not new CPAMP settings. The script first generates and validates a legal restore project name, the merged Compose configuration, and the new volume name. Only after those checks pass does it stop the original project, create one new `cpamp-data` volume, bind it explicitly through the override, verify `/data` is empty, and extract with numeric ownership preserved. Do not delete the original project's volume to make it empty.
 
 ```bash
-docker stop cpa-manager-plus
-cp -a /srv/cpa-manager-plus-data /srv/cpa-manager-plus-data.backup
-docker start cpa-manager-plus
+(
+  set -eu
+  umask 077
+  BACKUP_DIR='/absolute/path/to/successful/cpampd-backup.XXXXXX'
+  test -d "$BACKUP_DIR"
+  RESTORE_DIR="$(mktemp -d "$PWD/cpampd-restore.XXXXXX")"
+  RESTORE_PROJECT="$(basename "$RESTORE_DIR" | tr '[:upper:].' '[:lower:]-')"
+  case "$RESTORE_PROJECT" in
+    ''|[!a-z0-9]*|*[!a-z0-9_-]*)
+      printf 'Invalid restore project name: %s\n' "$RESTORE_PROJECT" >&2
+      exit 1 ;;
+  esac
+  RESTORE_DATA_VOLUME="$RESTORE_PROJECT-data"
+  printf 'Restore project: %s\nRestore directory: %s\n' "$RESTORE_PROJECT" "$RESTORE_DIR"
+  cat > "$RESTORE_DIR/volumes.yml" <<YAML
+volumes:
+  cpamp-data:
+    external: true
+    name: "$RESTORE_DATA_VOLUME"
+YAML
+  restore_compose() {
+    docker compose -p "$RESTORE_PROJECT" -f docker-compose.yml \
+      -f "$RESTORE_DIR/volumes.yml" "$@"
+  }
+  restore_compose config > /dev/null
+  if docker volume inspect "$RESTORE_DATA_VOLUME" > /dev/null 2>&1; then
+    printf 'Refusing existing volume: %s\n' "$RESTORE_DATA_VOLUME" >&2
+    exit 1
+  fi
+  docker compose stop
+  docker volume create "$RESTORE_DATA_VOLUME"
+  restore_compose run --rm --no-deps -u 0:0 --entrypoint sh cpamp -ec '
+    entries="$(find /data -mindepth 1 -maxdepth 1 -print -quit)"
+    test -z "$entries"
+  '
+  restore_compose run --rm --no-deps -u 0:0 -v "$BACKUP_DIR":/backup:ro \
+    --entrypoint sh cpamp -ec '
+      gzip -t /backup/cpamp-data.tgz
+      tar -tzf /backup/cpamp-data.tgz > /dev/null
+    '
+  restore_compose run --rm --no-deps -u 0:0 -v "$BACKUP_DIR":/backup:ro \
+    --entrypoint tar cpamp --numeric-owner -xzpf /backup/cpamp-data.tgz -C /data
+  restore_compose up -d
+)
 ```
 
-## Native package backup
+The restore project starts only after the empty-volume check, archive validation, and extraction succeed. On failure, do not start it; retain the original volume and restore records, then retry with another new empty volume. Keep the printed restore project name and `volumes.yml`, always using the same `-p` and both `-f` arguments to manage this instance. Original-project commands address the original volume, not the restored one. Both projects cannot publish the same host port simultaneously.
 
-Stop the process, then copy the data directory:
+Preserve archived numeric owners, permissions, and directory isolation (`/data/runtime` root `0:0`, Manager files `10002:10002`, Gateway `10001:10001`); never run `chown -R` across `/data` to a single UID. Verify Admin login, CPA connection, Client Key, history/coverage, and Gateway; `/health` alone is insufficient. A 1.x rollback uses the original pre-migration 1.x volume, never v2 archives or restored volumes.
+
+## Restore into a new host directory
+
+Stop the original instance but retain its directory. Choose a different, empty directory and verify it with `cpamp-launcher storage-check --require-empty` as described in [host bind preflight](../deployment/host-bind-storage.md), without initializing a new identity. Extract the validated full `/data` archive offline, preserving numeric UID/GID, permissions, and `.cpamp-storage-id`. Point `CPAMP_DATA_DIR` at the restored directory. If identity was pinned, verify the backup’s `CPAMP_STORAGE_ID` using `storage-check --expect-storage-id` before starting. Start with the saved image digest, Compose configuration, and env file; verify login, CPA, history, and Gateway as for a named-volume restore. Do not let the original and restored instances consume the same CPA queue.
+
+## Scope of offline Manager snapshots (`manager-data-snapshot`)
+
+With the service stopped, `manager-data-snapshot` snapshots the database, WAL/SHM, rollback journal, and `data.key`, with an integrity manifest. It **does not include `usage.sqlite.manager.lock`, `usage-archives/`, custom configuration, `/data/runtime`, `/data/runtime-secret`, or external CPA**, so it does not replace a full backup. Fresh's non-empty `usage.sqlite.manager.lock` holds an admission receipt bound to the database identity; never remove it, empty it, or substitute a different installation's file. Restoring only a Manager snapshot into a new directory cannot restore a Fresh instance. For whole-instance recovery, use the same full-volume archive described above to restore that receipt, archive shards, and Runtime state together. The following commands are only offline database snapshots while retaining the original instance's other state. Run from the v2 native package root (the snapshot directory must not already exist):
 
 ```bash
-cp -a ./data ./data.backup
+sudo ./bin/cpamp manager-data-snapshot create \
+  --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" \
+  --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-Windows PowerShell:
-
-```powershell
-Copy-Item -Recurse .\data .\data.backup
-```
-
-## Restore
-
-1. Stop CPAMP.
-2. Restore the full data directory.
-3. Confirm that `usage.sqlite` and `data.key` come from the same backup.
-4. When historical archiving has been used, restore the matching `usage-archives/` directory.
-5. If the CPA connection is env/secret-managed, also restore `secrets/` from the install directory.
-6. Start CPAMP.
-7. Log in and check configuration, monitoring data, Usage Maintenance status, and collector status.
-
-If restore produces decryption errors, first check whether `data.key` matches the SQLite database.
-
-## Restore raw request history from a verified archive
-
-Prefer a complete restore from SQLite, WAL/SHM, `data.key`, and `usage-archives/` captured at the same point in time. The segment-import procedure below is for recovering archived request history into an isolated environment when the original database is unavailable. It is not a table-level merge procedure for a live production database.
-
-Archive segments are `.jsonl.gz` files, while usage import reads decompressed JSONL. Renaming the file is not sufficient: neither the panel file picker nor the import endpoint transparently decompresses gzip. Recover as follows:
-
-1. Use only a run whose status is `verified` or `completed`. Preserve its manifest and original segments; do not edit the archive files in place.
-2. Start an isolated recovery instance with an empty data directory and therefore an empty `usage.sqlite`. Do not import the segments into the source database that still contains the original identity ledger. That database intentionally skips the archived identities, which validates idempotency but does not restore raw rows.
-3. Copy the segments to a restricted scratch directory and decompress them in filename sequence. For example:
+Only when restoring:
 
 ```bash
-mkdir -p ./archive-restore
-chmod 700 ./archive-restore
-gzip -dc -- "./usage-archives/<run-id>/<segment-name>.jsonl.gz" \
-  > "./archive-restore/<segment-name>.jsonl"
-chmod 600 "./archive-restore/<segment-name>.jsonl"
+sudo ./bin/cpamp manager-data-snapshot restore \
+  --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" \
+  --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-On Windows, use a trusted gzip tool to produce the same `.jsonl` file. The decompressed file can still contain `fail_body` and `raw_json`, so continue to handle it as sensitive data.
+A held lock refuses the command: stop the actual service first (on macOS/Windows, omit `sudo`, stop first via `./cpampctl stop` or `.\cpampctl.ps1 stop`, and invoke `./bin/cpamp` or `.\bin\cpamp.exe`). After `docker compose stop`, Docker can run `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpamp cpamp manager-data-snapshot ...` (with a host directory writable by UID `10002`), naming `/data/usage.sqlite`, `/data/data.key`, and a non-existent snapshot subdirectory. A full Native backup/restore also includes the same backup's `data/runtime/` and secrets in `run/`, preserving ownership/permissions.
 
-4. Sign in to the isolated recovery instance and import each decompressed `.jsonl` through Request Monitoring in segment-number order. Do not select the `.jsonl.gz` file directly.
-5. On an empty recovery instance, each segment's `added` count should equal its manifest `event_count`, and `skipped` should be `0`. The sum across all segments should equal the manifest event total. Then verify Request Monitoring, Usage Analytics, and sampled event fields.
-6. Keep the original archive and complete backup until validation is finished. Do not overwrite a live production data directory with the recovery instance's SQLite file, and do not merge tables manually. A complete production rollback must restore the consistent backup set.
+For External, the operator separately backs up/restores CPA configuration, OAuth credentials, and process state. Manager snapshots do not back up the remote host. Configuration-only export is not a complete v2 upgrade path.
 
-If importing the same decompressed segment into the source database reports every event as `skipped`, the identity ledger is correctly preventing archived events from being resurrected. That is an idempotency check, not a failed recovery.
+## Automatic pre-upgrade snapshots and manual post-commit restore (`restore-pre-migrate`)
 
-When a browser resumes an import session with an uploaded prefix, it computes the selected file's prefix SHA-256 incrementally and the server compares it with the persisted digest. The selected file must have the same content, not merely the same filename, size, or `lastModified`; a mismatch stops resumable upload and requires a new session. Legacy sessions whose uploaded prefix has no digest are not treated as safe resume targets.
+Before activating a signed control-plane slot or running a cross-generation SQLite schema migration, Manager automatically writes a manifest-verified snapshot directory under `<dataDir>/backups/` (`pre-slot-*` via online `VACUUM INTO` before slot activation, and `pre-migrate-gen*` before schema-generation boundaries), capturing `usage.sqlite`, WAL/SHM/journal, `data.key`, and `snapshot-manifest.json`.
 
-The archive “Abandon task” action is allowed for `previewed` runs without published segments and for `failed` runs whose resume stage is `archiving` or `verifying` and which have never started raw deletion. A failed pre-delete run may already have published segments: cancellation first confirms that its raw records remain intact, then releases the run's archive-event references so those records can be archived again. Published files, segment metadata, and identity-ledger entries remain. Active stages, stable `archived` or `verified` runs, and any run that has started raw deletion cannot be cancelled; cleanup must be resumed or completed.
-
-Note: A complete backup taken strictly before the first raw deletion (consisting of `usage.sqlite`, `usage.sqlite-wal`, `usage.sqlite-shm`, `data.key`, and `usage-archives/`) serves as the recovery boundary if a future upgrade requires complete historical raw events to rebuild derived data. After raw events are deleted, pricing model sets and context-tier thresholds are frozen, and a full historical rebuild may require restoring that pre-deletion backup or using a dedicated migration path provided by that version.
-
-## Reclaim physical space after logical deletion
-
-Deletion in the Usage Maintenance page removes only archived and verified raw rows. It does not immediately shrink the SQLite file. After completing the stopped backup above, run:
+Run `restore-pre-migrate` (which requires an explicit `--confirm` flag) only when a slot enters the `recovery_required` lockout state or when an administrator deliberately chooses to **discard business writes recorded after the upgrade committed** and revert the database after stopping the entire stack:
 
 ```bash
-cpa-manager-plus compact-usage --db-path ./data/usage.sqlite
+docker compose stop
+docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
+  cpamp restore-pre-migrate --latest --db-path /data/usage.sqlite \
+  --data-key-path /data/data.key --confirm
 ```
 
-For a Docker named volume, run the offline command through the same image:
+For the Linux native package (`linux/amd64` and `linux/arm64`), stop the `systemd` service first (replace `--latest` with `--snapshot-dir <absolute-path>` to target a specific snapshot directory, and start again with `sudo systemctl start cpamp.service` once matched to the database schema generation):
 
 ```bash
-docker compose stop cpa-manager-plus
-docker compose run --rm --no-deps cpa-manager-plus \
-  compact-usage --db-path /data/usage.sqlite
-docker compose up -d cpa-manager-plus
+sudo systemctl stop cpamp.service
+sudo ./bin/cpamp restore-pre-migrate --latest \
+  --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm
 ```
 
-Stop every Manager Server connected to the database before running the command. The process-level database lock rejects a running Manager Server, and SQLite exclusive access rejects conflicting transactions. Any recorded maintenance lock or active `archiving`/`verifying`/`deleting` stage also blocks compaction; static `previewed`, `archived`, `verified`, and `failed` run can be compacted. Pending derived-data migrations are preserved exactly and continue after the server restarts; `compact-usage` does not advance, reset, or rewrite their checkpoints. If a lock belongs to a resumable active or failed run, start Manager Server and resume that run before retrying. If a lock remains for an inactive or terminal run, preserve the backup and logs and stop for diagnosis; never delete the lock or WAL manually. Keep the complete backup. Because VACUUM rebuilds the database file, conservatively reserve temporary free space of up to about twice the current usage.sqlite size to prevent compaction failures from running out of disk space. During execution, compact-usage outputs the current stage and periodic heartbeat status for long-running stages to stderr; the final CompactResult JSON is written strictly to stdout so that stdout can be safely redirected for machine-readable consumption. After compaction, start the server and verify `/health`, `/status`, Dashboard, Usage Analytics, and Usage Maintenance. After decompressing one archive sample as described above, re-importing it into the source database should remain an idempotent skip, while importing it into an empty isolated recovery instance should add the event.
+- **macOS (`darwin/amd64`, `darwin/arm64`)**: single-user non-root runtime (no `sudo` required). Run `./cpampctl stop` (or unload the LaunchAgent if installed via `cpampctl install`), run `./bin/cpamp restore-pre-migrate --latest --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm` (or `--snapshot-dir <absolute-path>`), and once matched to the database generation start with `./cpampctl start` (or reload the LaunchAgent).
+- **Windows (`windows/amd64`, `windows/arm64`)**: single-user runtime. In PowerShell, run `.\cpampctl.ps1 stop`, run `.\bin\cpamp.exe restore-pre-migrate --latest --db-path .\data\usage.sqlite --data-key-path .\data\data.key --confirm` (or `--snapshot-dir <absolute-path>`), and once matched to the database generation start with `.\cpampctl.ps1 start`.
 
-## Move Manager configuration without request history
+If the reverted upgrade had crossed a SQLite `schema_generation` boundary, switch the container image or native installation back to the matching earlier release before starting the service again; otherwise starting the newer binary will re-apply forward migrations. Like `manager-data-snapshot`, this command covers SQLite and `data.key` only and does not replace a full offline volume backup.
 
-If the old `usage.sqlite` is large and request history is no longer needed, start the replacement instance with an empty data directory and use the existing Manager configuration API to move the non-sensitive CPA URL, collector, Codex inspection, and External Usage Service settings. This does not copy `usage_events`, rollups, inspection run history, model prices, API Key aliases, or account-processing policy, and it does not export the CPA Management Key.
+## 1.x Legacy (before upgrading)
 
-Export while the old instance is still reachable:
-
-```bash
-export OLD_CPAMP_URL='http://old-host:18317'
-export OLD_CPAMP_ADMIN_KEY='cpamp_...'
-
-curl -fsS \
-  -H "Authorization: Bearer ${OLD_CPAMP_ADMIN_KEY}" \
-  "${OLD_CPAMP_URL}/usage-service/config" \
-  | jq '{config: .config}' \
-  > manager-config.json
-chmod 600 manager-config.json
-```
-
-The new `manager-config.json` does not contain the CPA Management Key; still treat the configuration file as sensitive and do not commit or attach it to an issue. An export from an older version may contain the plaintext key, so handle it as a secret and delete it after migration.
-
-Stop the old instance and prepare an empty data directory for the replacement. While Manager Server is not running, provide the CPA Management Key with the offline command:
-
-```bash
-cpa-manager-plus store-cpa-connection \
-  --cpa-base-url 'http://cpa:8317' \
-  --management-key-file '/secure/cpa-management-key' \
-  --db-path './data/usage.sqlite' \
-  --data-key-path './data/data.key'
-```
-
-Stop Manager Server before running this command. It encrypts the key into SQLite and never echoes it.
-
-Connection records follow these authority rules: a complete `manager_config_v1` is authoritative; if it coexists with stale or conflicting legacy `setup` data, startup and import keep the manager connection and canonicalize setup without repair. If manager data is partial and legacy setup is complete and compatible with its existing fields, setup completes manager. The command above refuses the write and explains the repair path only when no complete authority exists and partial records conflict, or when the persisted state cannot be resolved. After confirming this explicit connection is correct, append `--repair-conflict` to repair explicitly:
-
-```bash
-cpa-manager-plus store-cpa-connection \
-  --repair-conflict \
-  --cpa-base-url 'http://cpa:8317' \
-  --management-key-file '/secure/cpa-management-key' \
-  --db-path './data/usage.sqlite' \
-  --data-key-path './data/data.key'
-```
-
-`--repair-conflict` exists only for persisted state the resolver cannot trust: `manager_config_v1`/`setup` rows that conflict with each other, or authority-less partial rows that conflict with the request. It writes the connection you explicitly provide into both `manager_config_v1` and the legacy `setup` mirror in a single transaction (the key stays encrypted at rest) while preserving collector settings and other data. A complete and consistent stored connection still requires exactly matching input; repair never rebinds silently. After repairing, start normally and the connection-storage migration completes as usual. Start the new instance, then import the remaining configuration:
-
-```bash
-export NEW_CPAMP_URL='http://new-host:18317'
-export NEW_CPAMP_ADMIN_KEY='cpamp_...'
-
-curl -fsS \
-  -X PUT \
-  -H "Authorization: Bearer ${NEW_CPAMP_ADMIN_KEY}" \
-  -H 'Content-Type: application/json' \
-  --data-binary @manager-config.json \
-  "${NEW_CPAMP_URL}/usage-service/config"
-```
-
-The import validates the CPA Management API. After it succeeds, verify collector status and the related settings, then securely delete the exported file and temporary key file.
-
-If the old connection is managed through environment variables or secret files, the API reports `source` as `env` and an API import cannot override the connection fields. Use the offline command above to write the CPA connection into the new SQLite database, or enter it again during setup. Administrator credentials are also outside the Manager configuration export; the new instance uses its newly generated or explicitly configured `CPA_MANAGER_ADMIN_KEY`.
+Before running an offline upgrade from `v1.14.10` to v2, stop the 1.x service and back up the full 1.x data volume/directory (`usage.sqlite`, WAL/SHM, `data.key`, `usage-archives/` when present, configuration, and `secrets/`). For ongoing 1.x (`maint/1.14`) backup, restore, and offline `store-cpa-connection` procedures, see the archived 1.x docs at [Backup and Restore (1.x Legacy)](https://cpamp-docs.seakee.dev/v1/en/operations/backup.html).

@@ -2,13 +2,26 @@
 
 如果你想用同一个域名访问 CPAMP 面板和 CPA API，就需要明确分流规则。HTTP 面板和 HTTP API 可以走反向代理；RESP Pub/Sub / RESP pop 不能走普通 HTTP 反向代理。
 
-本文按同域名部署来说明：
+::: warning v2 的入口、前缀与反代规则不同于 1.x
+v2 在单镜像与原生包中只对外公开 `18317` 一个 Ingress 端口，**新安装不再使用固定的 `/console` 默认路径或无前缀 `/v1/*`**：
 
-- CPA Manager Plus 面板：`https://your-domain.com/management.html`
-- CPA / CLI Proxy API：`https://your-domain.com/v1/...`
+- 控制台位于安装或升级时提交的 **Control Base Path**（例如 `/<随机16字符>`，前端 API 位于 `<control-prefix>/api/v2/*`；先前已提交 `/console` 的旧 v2 实例继续保留 `/console`）。
+- Managed（New Managed / Adopt / Upgrade Managed）模型流量位于独立的 **Inference Base Path**（或显式确认的共用前缀），格式为 `<origin><inference-prefix>` + 原始协议路径。
+- **External 模式**不分配 Manager 推理前缀：模型客户端直连外部 CPA 的真实 URL（由外部 CPA 自管反代与入口），CPAMP 只提供 `<control-prefix>` 控制台。
+- 反向代理**必须完整透传带前缀路径到 `18317`**，**禁止在反代层剥离前缀**（CPAMP Ingress 会在内部剥离一次，反代先剥离会导致二次剥离或 404），也**禁止添加根路径 `/` 跳转到控制台或把根路径回退到无前缀 `/v1`**；同时须保留 **SSE 流式**（关闭 `proxy_buffering`、长读超时）与 **WebSocket**（`Upgrade` / `Connection`）支持。
+
+下文路径分流表、1.x Nginx 拆分示例与 `/management.html` 排障项面向 **1.x 历史版本**（以及需要代理外部 CPA 时参考）。
+:::
+
+本文按 1.x 历史版本的同域名部署来说明（v2 规则见下文「v2 反向代理说明」与末尾验证）：
+
+- CPAMP 1.x 面板：`https://your-domain.com/management.html`
+- CPAMP v2 控制台：`https://your-domain.com/<control-prefix>`（先前已提交 `/console` 的旧实例继续为 `/console`）
+- CPAMP v2 Managed 推理入口：`https://your-domain.com/<inference-prefix>/...`（External 模式使用外部 CPA 自身真实域名/路径）
+- CPA / CLI Proxy API（1.x 或 External 直连）：`https://your-domain.com/v1/...`
 - CPA OAuth 回调、Codex API、Amp 路由等 CPA 侧接口
 
-本文适用于 Full Docker / Manager Server 模式。CPAMP 轻量面板由 CPA 自己托管 `/management.html`，通常不需要这套混合分流。
+本文适用于 1.x 历史版本的 Full Docker / Manager Server 模式。CPAMP 轻量面板由 CPA 自己托管 `/management.html`，通常不需要这套混合分流。
 
 ## 先选场景
 
@@ -22,32 +35,35 @@
 
 ## 路径边界
 
-| 流量                                         | 推荐后端         | 说明                                                                                                                                              |
-| -------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/management.html`                           | CPAMP `:18317`   | Manager Server 托管的管理面板。                                                                                                                   |
-| `/favicon.ico`、`/apple-touch-icon.png`      | CPAMP `:18317`   | 旧版 Safari / iOS 的站点图标根路径 fallback；现代 Safari 可直接使用面板内嵌图标。                                                                 |
-| `/usage-service/*`                           | CPAMP `:18317`   | Manager Server 模式探测和配置接口。                                                                                                               |
-| `/v0/management/*`                           | CPAMP `:18317`   | CPAMP 先处理用量、模型价格、别名、仪表盘、请求监控、Codex 账号巡检；其他管理接口再由 CPAMP 代理到 CPA。                                           |
-| `/v0/resource/plugins/*`                     | CPAMP `:18317`   | CPAMP 面板中的插件页面资源；CPAMP 会按需代理到 CPA。                                                                                              |
-| `/v8/management/config/api-keys[/*]`         | CPAMP `:18317`   | 插件页面读取 CPA v8 provider Key 分组（含分组名称和 `auth_index`）。CPAMP 只转发 `GET`，且只接受管理员密钥；CPAMP 不转发其他 `/v8/management/*`。 |
-| `/models`                                    | CPAMP `:18317`   | setup 后由 CPAMP 兼容代理到 CPA。                                                                                                                 |
-| `/v1/*`、`/v1beta/*`、`/backend-api/codex/*` | CPA `:8317`      | 实际模型 API、Codex API 和提供商请求。                                                                                                            |
-| OAuth 回调                                   | CPA `:8317`      | 例如 `/anthropic/callback`、`/codex/callback`。                                                                                                   |
-| 未明确归属的新路径                           | CPA `:8317`      | 避免阻断 CPA 未来新增接口。                                                                                                                       |
-| RESP Pub/Sub / RESP pop                      | 直连 CPA `:8317` | 不能经过 HTTP 反向代理。                                                                                                                          |
+下表是 **1.x 历史版本**的分流规则（v2 把带前缀请求或整个 origin 原样透传给 `18317` Ingress，不要按此表拆分或剥离前缀）：
 
-推荐架构：
+| 流量                                         | 推荐后端         | 说明                                                                                                    |
+| -------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `/management.html`（1.x）                    | CPAMP `:18317`   | Manager Server 托管的管理面板。                                                                         |
+| `/usage-service/*`                           | CPAMP `:18317`   | Manager Server 模式探测和配置接口。                                                                     |
+| `/v0/management/*`                           | CPAMP `:18317`   | CPAMP 先处理用量、模型价格、别名、仪表盘、请求监控、Codex 账号巡检；其他管理接口再由 CPAMP 代理到 CPA。 |
+| `/v0/resource/plugins/*`                     | CPAMP `:18317`   | CPAMP 面板中的插件页面资源；CPAMP 会按需代理到 CPA。                                                    |
+| `/v8/management/config/api-keys[/*]`         | CPAMP `:18317`   | 只读 CPA v8 provider Key 分组（含分组名称和 `auth_index`）。CPAMP 只转发 `GET` 且只接受 CPAMP 管理员密钥，使用服务端保存的 CPA Management Key；其他 `/v8/management/*` 不转发。 |
+| `/v8/management/*`（上述之外的其余路径）      | 直接 404         | CPAMP 与公开 Ingress 都拒绝；反向代理必须显式 404，不能落到 CPA，否则会绕过 CPAMP 管理员鉴权 |
+| `/models`                                    | CPAMP `:18317`   | setup 后由 CPAMP 兼容代理到 CPA。                                                                       |
+| `/v1/*`、`/v1beta/*`、`/backend-api/codex/*` | CPA `:8317`      | 实际模型 API、Codex API 和提供商请求。                                                                  |
+| OAuth 回调                                   | CPA `:8317`      | 例如 `/anthropic/callback`、`/codex/callback`。                                                         |
+| 未明确归属的新路径                           | CPA `:8317`      | 避免阻断 CPA 未来新增接口（`/v8/management/*` 除外，见上）。                                            |
+| RESP Pub/Sub / RESP pop                      | 直连 CPA `:8317` | 不能经过 HTTP 反向代理。                                                                                |
+
+上述 `/v8/management/config/api-keys[/*]` 只读路由属于 1.x 历史版本的 `/management.html` 管理面。v2 不提供 `/management.html`，公开 Ingress 也拒绝整个 `/v8/management/*`（即使在共用前缀模式下也不放行 `/v8` 与 `/v0`）；CPA `v8.1.29` 的插件管理路由 `/v8/management/plugin-routes/<插件 id>/*subpath` 与注册在 `/v0/management/<插件路由>` 的插件管理接口只在 CPAMP 内部由 Manager 代理给已认证管理员（使用服务端保存的 CPA 管理密钥），公开 Ingress 对其同样返回 `404`。插件页面本身与 Console 同源，这是受信任的插件信任边界，详见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
+
+1.x Stable 推荐架构：
 
 ```text
 Browser
   -> https://your-domain.com
-      -> /management.html       -> CPA Manager Plus :18317
-      -> /favicon.ico            -> CPA Manager Plus :18317
-      -> /apple-touch-icon.png   -> CPA Manager Plus :18317
-      -> /usage-service/*       -> CPA Manager Plus :18317
-      -> /v0/management/*       -> CPA Manager Plus :18317
-      -> /v0/resource/plugins/* -> CPA Manager Plus :18317
-      -> /v8/management/config/api-keys[/*] -> CPA Manager Plus :18317
+      -> /management.html       -> CPAMP :18317
+      -> /usage-service/*       -> CPAMP :18317
+      -> /v0/management/*       -> CPAMP :18317
+      -> /v0/resource/plugins/* -> CPAMP :18317
+      -> /v8/management/config/api-keys[/*] -> CPAMP :18317
+      -> /v8/management/*（其余）             -> 404（不转发）
       -> /v1/*, /backend-api/*  -> CPA :8317
       -> fallback               -> CPA :8317
 ```
@@ -60,7 +76,7 @@ CPA 与 CPAMP 是两个服务。常见端口：
 
 ```text
 CPA / CLI Proxy API: 8317
-CPA Manager Plus:    18317
+CPAMP:    18317
 ```
 
 CPA 配置中至少需要开启：
@@ -73,7 +89,7 @@ remote-management:
 
 两个容器即使在同一个 Docker network 内，CPA 看到的访问来源也通常不是 `localhost`，所以 `allow-remote: true` 是必要的。
 
-推荐 CPA 版本：
+1.x 历史版本推荐 CPA 版本（仅限 1.x 历史兼容范围；v2 仅支持 CPA v8，当前 `v2` 内置固定 `v8.1.29`（历史 `v2.0.0-beta.1` / `beta.2` 为 `v8.0.55`、`v2.0.0-beta.3`–`v2.0.0-beta.7` 为 `v8.1.12`），External 要求 CPA v8 且最低 `v8.0.55` 并通过真实资格检查，拒绝 `< 8` 与 `9+` 且不承诺未来主版本）：
 
 ```text
 v7.1.39+
@@ -85,7 +101,7 @@ HTTP 用量队列最低要求：
 v6.10.8+
 ```
 
-## Docker Compose 示例
+## Docker Compose 示例（1.x Stable 双容器）
 
 下面示例假设：
 
@@ -139,6 +155,84 @@ services:
 
 ## Nginx HTTP 示例
 
+以下完整拆分示例面向 **1.x 历史版本**的 `/management.html` 面板。若部署 **v2**，请勿复用这里的 `location = / { return 302 /management.html; }` 或 1.x 路径拆分——下面是一份可直接作为最小 `nginx.conf` 使用的 **v2 自包含完整示例**（`events` + `http` 作用域内的 `map $http_upgrade $connection_upgrade`、`upstream cpamp` 与 `server` 均在同一配置中定义，不会出现未定义变量 `$connection_upgrade`；若采用 `conf.d/*.conf` 拆分目录，请把 `map` 留在 `nginx.conf` 的 `http {}` 块，并把 `upstream` 与 `server` 放入 `conf.d/`；若 Nginx 与 CPAMP 在同一 Docker Compose 网络中，将 `127.0.0.1:18317` 改为 `cpamp:18317`）：
+
+```nginx
+# v2 最小完整 nginx.conf（map 位于 http 作用域，支持 SSE 与 WebSocket，保留原始编码 URI）
+events {
+    worker_connections 1024;
+}
+
+http {
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ''      close;
+    }
+
+    upstream cpamp {
+        server 127.0.0.1:18317; # Docker Compose 同网络部署请改为 cpamp:18317
+    }
+
+    server {
+        listen 80;
+        server_name your-domain.com;
+
+        client_max_body_size 64m;
+        merge_slashes off; # 保留重复斜杠与原始编码 URI，交由 CPAMP Ingress 严格校验
+
+        location / {
+            proxy_http_version 1.1;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_cache off;
+            proxy_read_timeout 3600s;
+            proxy_send_timeout 3600s;
+            proxy_set_header Host              $http_host;
+            proxy_set_header X-Real-IP         $remote_addr;
+            proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header Upgrade           $http_upgrade;
+            proxy_set_header Connection        $connection_upgrade;
+            proxy_pass http://cpamp; # 保持无 URI 形式（不要加末尾 /，也不要用 rewrite），确保原始编码 URI 完整透传
+        }
+    }
+}
+```
+
+关键边界说明：
+
+- **无 URI `proxy_pass` 与原始编码 URI**：`proxy_pass http://cpamp;` 必须保持不带任何 URI/末尾 `/` 的形式，并且不要配合 `rewrite` 或 `$uri` 改写路径，再叠加 `merge_slashes off;` 避免 Nginx 合并 `//` 或先解码再重编码 `%XX`，从而把客户端发送的原始编码 URI 完整透传给 CPAMP Ingress（`18317`）校验与剥离前缀。
+- **SSE 与 WebSocket**：`proxy_http_version 1.1;`、`proxy_buffering off;`、`proxy_request_buffering off;`、`proxy_cache off;`、长超时（`3600s`）以及 `Upgrade` / `Connection $connection_upgrade` 共同保障 `<inference-prefix>` 下的流式 SSE 与 WebSocket（如 `/v1/responses`、`/openai/v1/...`、`/backend-api/codex/...`）稳定工作。
+- **路径与白名单**：CPAMP Ingress 会自行校验 `<control-prefix>`、`<inference-prefix>`、首次认领阶段的 `/.well-known/cpamp-bootstrap`、`/health`、`/v0/resource/plugins/`，并自动拒绝无前缀 `/v1/*`、`/management.html`、`/v8/management/*`。若在反代层追加白名单，也必须完整放行这些前缀与引导/健康检查路径，且严禁剥离前缀。
+- **External 模式边界**：在 External 模式下，CPAMP 不分配 `<inference-prefix>`，也不经 `18317` 代理模型推理流量；这里的反代只服务于 CPAMP 控制面，客户端模型请求直接发往外部 CPA 自己的域名与反代（不要在 CPAMP 虚拟主机下补充无前缀 `/v1/*` 或回退到 `:8317`，若外部 CPA 另有反代也应阻止公网访问 `/v8/management/*`）。
+
+### 前置认证反代（Cloudflare Access 等）与同源 Cookie 透传 {#edge-auth-same-origin-cookies}
+
+如果 CPAMP v2 前方部署了 Cloudflare Access 或其他同源前置认证反向代理，需显式开启同源 Cookie 透传，使浏览器在访问同一 origin 下的 CPAMP 页面和 `/api/v2/*` 时附带前置认证会话 Cookie（如 `CF_Authorization`）。未配置前置认证反代时请保持默认关闭：
+
+```dotenv
+CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true
+```
+
+也可以在 `config.json` 中配置同名字段（若同时设置了环境变量 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES`，环境变量优先级更高，且能一并覆盖初始化引导与升级向导页面）：
+
+```json
+{
+  "edgeAuthSameOriginCookies": true
+}
+```
+
+安全边界与生效要求：
+
+- **默认关闭（`false`）**：未开启时，Full Web 前端请求统一使用 `credentials: 'omit'`，默认不携带任何浏览器 Cookie。
+- **仅限精确同源请求**：开启后，仅当请求目标与当前页面为**精确同源**（same-origin）时才切换为 `credentials: 'same-origin'` 附带前置认证 Cookie；任何跨源请求仍保持 `credentials: 'omit'`。
+- **强制保留 `redirect: 'error'` 与 CPAMP 显式鉴权**：Full Web `fetch` 始终携带 `redirect: 'error'`——若前置认证会话过期并触发跳转到 IdP 登录页，前端会显式报错而不静默跟随跨源跳转（此时请刷新页面重新完成前置登录）。前置 Cookie **永不**赋予 CPAMP 权限，也不会作为会话回退：所有 CPAMP 管理接口仍强制要求显式 Bearer / Admin Key（或升级凭据）认证。
+- **Manager 与 Ingress 均向上游 CPA 剥离 `Cookie`**：无论是 Manager（代理 CPA 管理与模型列表接口）还是 Ingress（Gateway 向 CPA 转发模型推理请求，同时剥离 `Cookie` 与 `Cookie2`），在转发至 Managed 或 External CPA 前都会移除请求中的 `Cookie` 头，防止前置认证 Cookie 泄露到上游 CPA。
+- **切换后必须重新加载页面**：服务端在开启该选项后会在 HTML 文档中注入 `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">`；每次开启或关闭后除了重启 CPAMP 服务，还必须在浏览器**刷新重新加载页面**以读取最新的 `<meta>` 标签。
+- **同源插件页面**：已启用的插件页面与 Console 同源（Full Web 默认 `rememberPassword = false`，仅将管理员密钥留在内存中，勾选记住登录后才会写入 `localStorage['cli-proxy-auth']`，且浏览器永不接触明文 CPA Management Key），会共享 Console 源的 Cookie 与同源存储，因此只应启用可信插件；前置认证 Cookie 只影响浏览器到 CPAMP 的同源请求，仍不赋予 CPAMP 权限。插件信任边界见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
+
+下方是 **1.x 历史版本** 的 `nginx.conf` 拆分示例：
+
 在 `nginx.conf` 的 `http {}` 块中加入：
 
 ```nginx
@@ -182,12 +276,10 @@ server {
         return 302 /management.html;
     }
 
-    # ===== CPA Manager Plus =====
+    # ===== CPAMP =====
 
-    location = /management.html       { proxy_pass http://cpamp; }
-    location = /favicon.ico            { proxy_pass http://cpamp; }
-    location = /apple-touch-icon.png   { proxy_pass http://cpamp; }
-    location = /health                 { proxy_pass http://cpamp; }
+    location = /management.html { proxy_pass http://cpamp; }
+    location = /health          { proxy_pass http://cpamp; }
     location = /status          { proxy_pass http://cpamp; }
     location = /setup           { proxy_pass http://cpamp; }
 
@@ -206,13 +298,26 @@ server {
     # CPAMP 插件页面资源。缺少此规则时，插件页面可能打开空白或资源 404。
     location ^~ /v0/resource/plugins/ { proxy_pass http://cpamp; }
 
-    # CPA v8 provider Key 分组只读接口（插件页面使用）。CPAMP 只转发 GET，并且只接受管理员密钥。
-    # 其他 /v8/management/* 保持走 CPA 兜底规则。
+    # CPA v8 provider Key 分组只读接口。CPAMP 只转发 GET，只接受 CPAMP 管理员密钥，
+    # 并使用服务端保存的 CPA Management Key。
+    # Nginx 默认会把请求行开头的 // 合并成单个 / 再转发给上游，原始的前导重复斜杠
+    # 到不了 CPAMP 的路径守卫；因此在进入 location 匹配前先按原始 $request_uri 拒绝。
+    if ($request_uri ~* "^(?:https?://[^/]+)?//+v8/management(?:/|\?|$)") {
+        return 404;
+    }
     location = /v8/management/config/api-keys   { proxy_pass http://cpamp; }
     location ^~ /v8/management/config/api-keys/ { proxy_pass http://cpamp; }
 
+    # 其余 /v8/management/* 一律 404：
+    # - 不能转发到 CPA：CPA 的 /v8/management/config/* 支持 GET/PUT/PATCH/DELETE，
+    #   直接过去会绕过 CPAMP 管理员鉴权，也绕过公开 Ingress 的拒绝；
+    # - 也不能转发到 CPAMP：它不转发这些路径。
+    # Nginx 里精确匹配优先，其次是更长的 ^~ 前缀，所以上面两条允许规则仍然生效。
+    location = /v8/management  { return 404; }
+    location ^~ /v8/management/ { return 404; }
+
     # /models 由 CPAMP 提供兼容代理
-    # 如果 CPAMP 尚未完成 setup，访问此路径可能返回 412
+    # 如果 CPAMP 尚未完成 setup，访问此路径返回 428（usage service is not configured）
     location = /models          { proxy_pass http://cpamp; }
 
     # ===== CPA / CLI Proxy API =====
@@ -289,7 +394,9 @@ ports:
   - '18317:18317'
 ```
 
-## CPAMP 首次 setup
+## CPAMP 首次 setup（1.x Stable）
+
+v2 请勿使用本节的 `/management.html` 首次 setup 流程；请按[v2 Docker 部署](./docker.md)运行宿主 `cpamp initialize` 并完成浏览器 Handoff 初始化。
 
 访问：
 
@@ -328,40 +435,58 @@ Linux Docker 环境则建议把 CPA 和 CPAMP 放到同一个 Docker network，�
 
 ## 验证
 
-配置完成后按顺序验证：
+配置完成后按顺序验证。下方前半部分面向 **v2**，后半部分命令面向 **1.x 历史版本**的 `/management.html` 面板。
+
+v2 控制台位于安装或升级时提交的 `<control-prefix>`（先前已提交 `/console` 的旧实例保持不变），只在浏览器式导航（`Accept: text/html`）下返回页面，因此验证时必须声明 `Accept: text/html`：
+
+```bash
+# 1. v2 控制台在携带 Accept: text/html 时应返回 200（请替换为实际提交的 <control-prefix>）
+curl -sI -H 'Accept: text/html' https://your-domain.com/<control-prefix>
+
+# 2. Managed 模式模型推理接口应带 <inference-prefix>，使用普通 Client Key（不剥离前缀）
+curl -i https://your-domain.com/<inference-prefix>/v1/models \
+  -H "Authorization: Bearer 你的 Client API 密钥"
+
+# 3. 未加前缀的 /v1/models 在 Managed v2 下不应回退放行（应返回 404，或未补全前返回 503）
+curl -i https://your-domain.com/v1/models
+```
+
+不带 `Accept: text/html` 的 `curl -I https://your-domain.com/<control-prefix>`（curl 默认发送 `Accept: */*`）返回 404 属于预期行为，不代表控制台不可用。External 模式下请直接向外部 CPA 的真实地址验证 `/v1/models`。其余公开路径与端口状态以控制台“接入信息 / 密钥工作区”显示为准。
+
+以下是 **1.x Stable** 验证命令：
 
 ```bash
 # 1. CPAMP 面板能打开
 curl -I https://your-domain.com/management.html
 
-# 2. 旧版 Safari / iOS 图标 fallback 应进入 CPAMP
-curl -I https://your-domain.com/favicon.ico
-curl -I https://your-domain.com/apple-touch-icon.png
-
-# 3. CPAMP 健康检查
+# 2. CPAMP 健康检查
 curl -i https://your-domain.com/health
 
-# 4. CPA 健康检查
+# 3. CPA 健康检查
 curl -i https://your-domain.com/healthz
 
-# 5. CPAMP 运行时信息
+# 4. CPAMP 运行时信息
 curl -i https://your-domain.com/usage-service/info
 
-# 6. CPA API 请求，应该命中 CPA
+# 5. CPA API 请求，应该命中 CPA
 curl -i https://your-domain.com/v1/models \
   -H "Authorization: Bearer 你的 API 密钥"
 
-# 7. CPAMP 代理的管理接口，应该先命中 CPAMP，再由 CPAMP 访问 CPA
+# 6. CPAMP 代理的管理接口，应该先命中 CPAMP，再由 CPAMP 访问 CPA
 curl -i https://your-domain.com/v0/management/config \
   -H "Authorization: Bearer 你的 CPAMP 管理员密钥"
 
-# 8. 插件资源路径应该命中 CPAMP；不存在的资源可以返回 404，但不应被 Nginx 转到错误后端
+# 7. 插件资源路径应该命中 CPAMP；不存在的资源可以返回 404，但不应被 Nginx 转到错误后端
 curl -i https://your-domain.com/v0/resource/plugins/
+
+# 8. CPA v8 provider Key 分组只读接口，需要 CPAMP 管理员密钥；公开 Ingress 会拒绝该命名空间
+curl -i https://your-domain.com/v8/management/config/api-keys \
+  -H "Authorization: Bearer 你的 CPAMP 管理员密钥"
 ```
 
 ## 排障
 
-### `/management.html` 能打开，但 setup 保存 CPA 地址失败
+### `/management.html` 能打开，但 setup 保存 CPA 地址失败（1.x Stable）
 
 优先检查 CPAMP 容器是否能访问 CPA：
 
@@ -390,9 +515,9 @@ CPAMP Full Docker / Manager Server 模式下：
 
 不要混用这三个密钥。
 
-### `/models` 返回 412
+### `/models` 返回 428
 
-通常说明 CPAMP 尚未完成首次 setup。先访问：
+通常说明 CPAMP 尚未完成首次 setup（没有可用的用量服务配置）。先访问：
 
 ```text
 https://your-domain.com/management.html
@@ -446,6 +571,8 @@ location / {
 
 这样 CPA 新增的普通接口不会因为 Nginx 未显式配置 location 而被拦截。
 
+`/v8/management/*` 是唯一例外：它必须保持在兜底规则之外（除 `/v8/management/config/api-keys[/*]` 进 CPAMP 外一律 404），否则 CPA 的 v8 管理写接口会被直接暴露。
+
 ### 插件页面空白或资源 404
 
 确认插件资源路径进入 CPAMP：
@@ -454,7 +581,7 @@ location / {
 location ^~ /v0/resource/plugins/ { proxy_pass http://cpamp; }
 ```
 
-这个路径由 CPAMP 面板加载插件页面资源时使用。不要把它交给普通 CPA API 兜底规则，否则插件页面可能能显示菜单但内容加载失败。
+这个路径由 CPAMP 面板加载插件页面资源时使用。不要把它交给普通 CPA API 兜底规则，否则插件页面可能能显示菜单但内容加载失败。CPA `v8.1.29` 的插件管理路由 `/v8/management/plugin-routes/<插件 id>/*subpath` 只在 CPAMP 内部代理，不应在反向代理上公开；公开 Ingress 仍对 `/v8/management/*` 返回 `404`。插件页面与 Console 同源，相关信任边界见[同源插件页面与信任边界](../manual/plugins.md#同源插件页面与信任边界)。
 
 ### 是否需要把 `/config`、`/logs`、`/auth-files` 也转给 CPAMP
 
@@ -469,3 +596,11 @@ location ^~ /usage-service/ { proxy_pass http://cpamp; }
 如果实际使用中发现 CPAMP 面板中的配置、日志或凭证管理出现 401 / 404，再根据具体路径补充精确规则。
 
 不建议一开始就把所有不确定路径都转给 CPAMP，否则可能影响 CPA 原生接口或未来新增路由。
+
+### Cloudflare Access 等前置认证反代导致页面接口跳转或被拦截（v2）
+
+如果 CPAMP v2 部署在 Cloudflare Access 或同类同源前置认证反代后面，且页面请求因未附带 Edge Cookie 被拦截或触发 `redirect: 'error'` 报错：
+
+1. 在容器环境变量或 `/opt/cpamp/cpamp.env` 中设置 `CPAMP_EDGE_AUTH_SAME_ORIGIN_COOKIES=true`（或在 `config.json` 中设置 `"edgeAuthSameOriginCookies": true`；默认 `false`）。
+2. 重启 CPAMP 服务，并在浏览器**刷新重新加载页面**以获取服务端注入的 `<meta name="cpamp-edge-auth-same-origin-cookies" content="true">` 标记（如果前置认证会话已过期，刷新会先触发代理登录页完成重新认证）。
+3. 注意开启后仍需正常提供 CPAMP Admin Key（Bearer）完成后台鉴权；具体边界见 [前置认证反代与同源 Cookie 透传](#edge-auth-same-origin-cookies)。

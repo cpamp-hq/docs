@@ -1,6 +1,6 @@
 ---
 title: CPA management and observability dashboard
-description: Use the CPA Manager Plus dashboard to inspect CPA/Manager Server connectivity, requests, success rate, cost, tokens, collector state, providers, and health alerts.
+description: Use the CPAMP dashboard to inspect CPA/Manager Server connectivity, requests, success rate, cost, tokens, collector state, providers, and health alerts.
 ---
 
 # CPA management and observability dashboard
@@ -9,7 +9,7 @@ The dashboard is the first page to check after opening CPAMP. It does not replac
 
 If you already know which account or request is involved, go directly to [Monitoring](./monitoring.md), [Accounts](./accounts.md), or [Codex Inspection](./codex-inspection.md).
 
-Open the [Dashboard Demo](https://cpamp-demo.seakee.dev/#/demo) to inspect fictional request, cost, failure, and provider state generated for the current date.
+Open the [Dashboard Demo](https://cpamp-demo.seakee.dev/dashboard) to inspect fictional request, cost, failure, and provider state generated for the current date.
 
 ## What to check first
 
@@ -27,7 +27,7 @@ Dashboard data comes from Manager Server's local SQLite database and the CPA usa
 2. If request count is zero, confirm that clients are actually sending traffic through CPA, then open [Request Monitoring Troubleshooting](../troubleshooting/request-monitoring.md).
 3. If success rate dropped, open [Monitoring](./monitoring.md) and filter by status, model, account, or API key.
 4. If cost increased, open [Usage Analytics](./usage-analytics.md) and break it down by model, account, and caller.
-5. If an alert points to logs or runtime state, open [Logs](./logs.md) and [System](./system.md) before changing configuration.
+5. If an alert points to logs, system settings, or runtime state, open [Logs](./logs.md), [System Config (`/system`)](./system.md), and [Runtime Status (`/system/runtime`)](./runtime-status.md) before changing configuration.
 
 ## If dashboard is empty
 
@@ -47,4 +47,4 @@ For the full sequence, see [Request Monitoring Troubleshooting](../troubleshooti
 - If cost spikes, open [Usage Analytics](./usage-analytics.md) and compare model and account breakdowns.
 - If one account looks unhealthy, open [Accounts](./accounts.md) or [Codex Inspection](./codex-inspection.md).
 - If login or authorization looks wrong, open [OAuth Login](./oauth.md), then return to Accounts.
-- If system state looks wrong, open [Logs](./logs.md) and [System](./system.md) and collect version and log context.
+- If system state looks wrong, open [Logs](./logs.md) and [Runtime Status (`/system/runtime`)](./runtime-status.md) to collect version, collector, and log context (and use [System Config (`/system`)](./system.md) for settings).

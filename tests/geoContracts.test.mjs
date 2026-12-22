@@ -45,15 +45,16 @@ test('deploy workflow uploads hidden files for .well-known and .nojekyll', () =>
   );
 });
 
-test('robots.txt advertises Content-Signal and leaves /next/ crawlable for noindex', { skip: channel.beta }, () => {
+test('robots.txt advertises Content-Signal and leaves /next/ and /v1/ crawlable for noindex', { skip: channel.beta || channel.legacy }, () => {
   const robots = fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf8');
   assert.match(robots, /^User-agent:\s*\*\r?\nContent-Signal:\s*ai-train=yes, search=yes, ai-input=yes\b/m);
   assert.match(robots, /^Allow:\s*\/$/m);
   assert.match(robots, /^Sitemap:\s*https:\/\/cpamp-docs\.seakee\.dev\/sitemap\.xml$/m);
   assert(!/^Disallow:\s*\/next\//m.test(robots));
+  assert(!/^Disallow:\s*\/v1\//m.test(robots));
 });
 
-test('Agent Skills Discovery manifest follows RFC v0.2.0 with matching SHA-256 digests', { skip: channel.beta }, () => {
+test('Agent Skills Discovery manifest follows RFC v0.2.0 with matching SHA-256 digests', { skip: channel.beta || channel.legacy }, () => {
   const manifestPath = path.join(ROOT, 'public/.well-known/agent-skills/index.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
@@ -79,10 +80,15 @@ test('Agent Skills Discovery manifest follows RFC v0.2.0 with matching SHA-256 d
     assert(nameMatch && descMatch, `${skill.url} frontmatter must define name and description`);
     assert.equal(nameMatch[1].trim(), skill.name);
     assert.equal(descMatch[1].trim(), skill.description);
+    assert(text.includes('https://github.com/cpamp-hq/cpamp'), `${skill.url} must reference cpamp-hq/cpamp`);
+    assert(text.includes(`${SITE_ORIGIN}/agent-deploy-v2.en.md`), `${skill.url} must reference canonical runbook URL`);
+    assert(!text.includes('1.x Stable'), `${skill.url} must not reference stale 1.x Stable target`);
+    assert(!text.includes('cpamp-docs.seakee.dev/next/'), `${skill.url} must not point to /next/ runbook`);
+    assert(!text.includes('github.com/seakee/CPA-Manager-Plus'), `${skill.url} must not reference old repo URL`);
   }
 });
 
-test('VitePress config sets English x-default, describedby, JSON-LD, and llms build hook', { skip: channel.beta }, () => {
+test('VitePress config sets English x-default, describedby, JSON-LD, and llms build hook', { skip: channel.beta || channel.legacy }, () => {
   const config = fs.readFileSync(path.join(ROOT, '.vitepress/config.ts'), 'utf8');
   assert(config.includes("['x-default', toUrl(`en/${zhPath}`)]"));
   assert(config.includes("rel: 'describedby'"));
@@ -92,7 +98,7 @@ test('VitePress config sets English x-default, describedby, JSON-LD, and llms bu
   assert(config.includes('buildEnd('));
 });
 
-test('generateLlmsArtifacts emits all four llms files covering every EN and ZH page', { skip: channel.beta }, async () => {
+test('generateLlmsArtifacts emits all four llms files covering every EN and ZH page', { skip: channel.beta || channel.legacy }, async () => {
   const { generateLlmsArtifacts } = await import('../scripts/generate-llms.mjs');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpamp-docs-llms-'));
   try {
@@ -101,8 +107,8 @@ test('generateLlmsArtifacts emits all four llms files covering every EN and ZH p
     const zhPages = listSectionMarkdown('');
     assert.equal(result.enCount, enPages.length);
     assert.equal(result.zhCount, zhPages.length);
-    assert.equal(enPages.length, 37);
-    assert.equal(zhPages.length, 37);
+    assert.equal(enPages.length, 43);
+    assert.equal(zhPages.length, 43);
 
     const outputs = Object.fromEntries(
       ['llms.txt', 'llms-full.txt', 'llms-zh.txt', 'llms-full-zh.txt'].map((name) => {
@@ -132,20 +138,27 @@ test('generateLlmsArtifacts emits all four llms files covering every EN and ZH p
       assert(outputs['llms-full-zh.txt'].includes(`URL: ${url}`), `llms-full-zh.txt missing URL: ${url}`);
     }
 
+    for (const stale of ['1.x Stable', '1.x 稳定版', 'v2 Beta / RC', 'github.com/seakee/CPA-Manager-Plus']) {
+      assert(!outputs['llms.txt'].includes(stale), `llms.txt must not contain "${stale}"`);
+      assert(!outputs['llms-zh.txt'].includes(stale), `llms-zh.txt must not contain "${stale}"`);
+    }
+
     for (const link of [
       `${SITE_ORIGIN}/llms-full.txt`,
       `${SITE_ORIGIN}/llms-zh.txt`,
       `${SITE_ORIGIN}/llms-full-zh.txt`,
       `${SITE_ORIGIN}/.well-known/agent-skills/index.json`,
       'https://cpamp.seakee.dev/llms.txt',
-      `${SITE_ORIGIN}/next/agent-deploy-v2.en.md`,
+      `${SITE_ORIGIN}/agent-deploy-v2.en.md`,
+      `${SITE_ORIGIN}/v1/en/`,
     ]) {
       assert(outputs['llms.txt'].includes(link), `llms.txt missing ${link}`);
     }
     for (const link of [
       `${SITE_ORIGIN}/llms-full-zh.txt`,
       `${SITE_ORIGIN}/llms.txt`,
-      `${SITE_ORIGIN}/next/agent-deploy-v2.md`,
+      `${SITE_ORIGIN}/agent-deploy-v2.md`,
+      `${SITE_ORIGIN}/v1/`,
     ]) {
       assert(outputs['llms-zh.txt'].includes(link), `llms-zh.txt missing ${link}`);
     }

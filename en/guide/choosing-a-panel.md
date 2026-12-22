@@ -33,7 +33,7 @@ Official project: [`router-for-me/Cli-Proxy-API-Management-Center`](https://gith
 The CPAMP Lightweight Panel uses the same CPA port and Management API while replacing the official interface with CPAMP navigation, forms, cards, and information hierarchy.
 
 - It does not require Manager Server, SQLite, or another container.
-- Point CPA `panel-github-repository` at CPA Manager Plus.
+- Point CPA `panel-github-repository` at CPAMP.
 - Keep the native CPA configuration, auth file, OAuth, quota, log, and plugin workflows.
 - Use it when you want a clearer interface while preserving a single-process, single-port deployment.
 
@@ -51,13 +51,14 @@ Full Mode adds Manager Server and local SQLite for server-backed capabilities th
 
 ## Entry points and capability boundary
 
-| Usage option               | Panel entry                                 | Best for                                     |
-| -------------------------- | ------------------------------------------- | -------------------------------------------- |
-| Official Management Center | `http://<cpa-host>:8317/management.html`    | Keeping the upstream default UI              |
-| CPAMP Lightweight Panel    | `http://<cpa-host>:8317/management.html`    | Replacing only the UI with no extra service  |
-| CPAMP Full Mode            | `http://<cpamp-host>:18317/management.html` | Monitoring, cost, inspection, and automation |
+| Usage option                     | Panel entry                                 | Best for                                     |
+| -------------------------------- | ------------------------------------------- | -------------------------------------------- |
+| Official Management Center       | `http://<cpa-host>:8317/management.html`    | Keeping the upstream default UI              |
+| CPAMP Lightweight Panel          | `http://<cpa-host>:8317/management.html`    | Replacing only the UI with no extra service  |
+| CPAMP Full Mode (v2)             | `https://<cpamp-host>/<control-prefix>` (committed at setup/upgrade) | Monitoring, cost, inspection, and automation |
+| CPAMP Full Mode (1.x Legacy)     | `http://<cpamp-host>:18317/management.html` | Monitoring, cost, inspection, and automation |
 
-The CPA-hosted `:8317` panel does not connect to or read Manager Server. Even when Manager Server runs separately, open its own `:18317/management.html` entry to use request history, cost analytics, model prices, and server-side inspection.
+The Full Mode entry depends on the version: v2 uses the Control Base Path committed at setup or upgrade under the public origin (new installations pre-fill a 16-character CSPRNG prefix instead of defaulting to `/console`, while existing `/console` installs keep `/console`; the console and its frontend API `<control-prefix>/api/v2/*` move together) and does not serve `/management.html`, which returns 404; 1.x Legacy still uses `:18317/management.html`. The CPA-hosted `:8317` panel does not connect to or read Manager Server. Even when Manager Server runs separately, open its own Full Mode entry to use request history, cost analytics, model prices, and server-side inspection.
 
 ## Full Mode installation options
 
@@ -66,7 +67,7 @@ Full Mode has one product capability set with two installation choices:
 - **Docker deployment (recommended)**: for most new users and server deployments.
 - **Native package deployment**: for Linux, macOS, or Windows hosts without Docker.
 
-Both use the `:18317/management.html` entry and the CPAMP Admin Key.
+Both use the CPAMP Admin Key. The entry depends on the version: v2 uses the control prefix committed at setup or upgrade (existing `/console` deployments keep `/console`), while 1.x Legacy uses `:18317/management.html`.
 
 ## Preview before choosing
 
@@ -76,7 +77,7 @@ The [Live Demo](https://cpamp-demo.seakee.dev/) lets you preview the interface a
 
 1. Already run CPA and only want a different UI: install the CPAMP Lightweight Panel.
 2. Need historical monitoring or cost analytics: deploy Manager Server.
-3. Switch to `:18317/management.html` and configure the CPA connection and collector.
+3. Switch to the Full Mode entry (the control prefix committed at setup or upgrade for v2, with existing `/console` kept; `:18317/management.html` for 1.x Legacy) and configure the CPA connection and collector.
 4. The lightweight panel may remain on the CPA port, but the two entry points have independent capabilities.
 
 ## Next steps

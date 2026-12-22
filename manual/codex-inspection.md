@@ -1,13 +1,13 @@
 ---
 title: 账号巡检（Codex / xAI）
-description: 使用 CPA Manager Plus 在本地或 Manager Server 定时巡检 Codex 和 xAI 账号，查看配额、凭证、workspace、billing 证据与安全动作。
+description: 使用 CPAMP 在本地或 Manager Server 定时巡检 Codex 和 xAI 账号，查看配额、凭证、workspace、billing 证据与安全动作。
 ---
 
 # 账号巡检（Codex / xAI）
 
-账号巡检用于判断账号为什么不能稳定服务请求。当前页面路由和部分 UI 仍保留 `Codex Inspection` 名称，但巡检目标已经覆盖 Codex 和 xAI。
+账号巡检用于判断账号为什么不能稳定服务请求。主入口位于凭证管理工作区的 **健康巡检** 标签页（`/accounts?view=health`）；旧版路径 `/codex-inspection`（本机）与 `/codex-inspection/server`（服务端）会自动重定向到 `/accounts?view=health`。虽然部分底层标识仍保留 `Codex Inspection` 名称，但巡检目标已经覆盖 Codex 和 xAI。
 
-打开[账号巡检演示](https://cpamp-demo.seakee.dev/#/demo/codex-inspection)可以查看虚构结果，不会向 Provider 发送请求。
+打开[账号巡检演示](https://cpamp-demo.seakee.dev/codex-inspection)可以查看虚构结果，不会向 Provider 发送请求。
 
 如果只是排查某一条请求，先看[请求监控](./monitoring.md)；确认问题集中在账号、凭证或额度后再进入巡检。
 
@@ -27,6 +27,16 @@ description: 使用 CPA Manager Plus 在本地或 Manager Server 定时巡检 Co
 - 是否建议保留、重新授权、禁用、启用或删除。
 
 缺失字段保持未知，不会被当作健康或异常。
+
+### 额度判定窗口（`quotaWindowMode`）
+
+Codex 巡检（本机与服务端设置中的 **额度判定窗口** / `quotaWindowMode`）用于控制哪些配额窗口参与自动禁用与恢复判定：
+
+- `either`（默认）：**任一窗口达阈值即触发（5 小时或周/月）**。只要 5 小时窗口或长期（周/月）窗口任一达到设定阈值即判定禁用；已观测窗口均回落到阈值以下时才触发恢复。
+- `five_hour`：**仅按 5 小时窗口判定**。仅评估 5 小时额度窗口以决定禁用或恢复（缺少 5 小时窗口数据时按信息不完整保留）。
+- `long`：**仅按长期窗口判定（周/月）**。仅评估周或月长期额度窗口以决定禁用或恢复（缺少长期窗口数据时按信息不完整保留）。
+
+未设置 `quotaWindowMode` 或值为空/无效的既有配置会自动兼容回退为 `either`。
 
 ## xAI 检查内容
 
