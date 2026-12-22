@@ -104,7 +104,7 @@ docker exec -u 10002:10002 <容器名> cpamp access show
 
 命令打印控制台根地址、管理 API 基址，以及 Managed 推理基址或已配置的外部 CPA 直连地址（若升级后在控制台中变更了外部 CPA 地址，命令会省略升级时的旧地址，改为输出通用的直连外部 CPA 提示 `External CPA: use the directly reachable CPA address; no local inference prefix.`，请在控制台设置中查看当前连接）。`active in Ingress` 表示私有 Ingress 路由与已提交配置一致，不代表推理后端健康；`saved; not confirmed active` 仅表示已保存，不要当作已生效地址。若未配置 `CPAMP_PUBLIC_ORIGIN`，命令会输出相对路径，也可以加 `--origin 'https://cpamp.example.com'` 指定公开 origin。
 
-查询不输出密钥、不修改数据库或路由，也不重启服务。它使用系统临时目录中的私有 SQLite 快照，需要可用的临时空间。无需对外暴露 Ingress 私有端口；如果只有管理员密钥、没有 Docker 权限，请向部署者索取原地址。
+查询不输出密钥、不修改数据库或路由，也不重启服务。它使用系统临时目录中的私有 SQLite 快照，需要可用的临时空间。`cpamp access show` 默认依次探测 Docker（`127.0.0.1:9082`）与 Native（`127.0.0.1:18320`）回环控制监听以确认路由是否生效，也可通过 `--ingress-control-url URL` 或 `CPAMP_INGRESS_CONTROL_URL` / `CPAMP_INGRESS_CONTROL_ADDR` 显式指定控制地址（显式指定时不回退到其他地址）。无需对外暴露 Ingress 私有端口；如果只有管理员密钥、没有 Docker 权限，请向部署者索取原地址。
 
 ## 1.x Stable：手动部署参考
 

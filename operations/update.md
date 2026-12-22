@@ -113,7 +113,8 @@ bash bin/upgrade-cpamp-v2.sh --state-dir /srv/cpamp/upgrade-state --rollback
 Linux（`linux/amd64` 与 `linux/arm64`）原生包部署（`v1.14.x`）同样不需要手动拼接多条底层 CLI。校验并解压与宿主机同架构的 `cpamp-native-v2_<ver>_linux_amd64.tar.gz` 或 `cpamp-native-v2_<ver>_linux_arm64.tar.gz`（`linux_arm64` 自 `v2.0.0-beta.3+` 起提供）到 `/opt/cpamp`（或先解压在 `/opt/cpamp` 之外再运行 `./cpampctl migrate-from-v1 --home /opt/cpamp` 自动发布包文件）后，使用内置 `cpampctl migrate-from-v1` 完成引导迁移；包布局与服务细节见 [原生包部署](../deployment/native.md#migrate-from-v1)。
 
 - **root 与 `ProtectHome=true` 约束**：`--confirm` 与 `--rollback` 必须通过 `sudo` 以 root 运行（dry-run 也建议加 `sudo`）。由于 `cpamp.service` 设置了 `ProtectHome=true`，1.x 数据目录（`--from-data-dir` 或自动探测）、可选 1.x CPA 目录（`--from-cpa-dir` 或 `<from-home>/cpa`）、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均**不得**位于 `/home`、`/root` 或 `/run/user` 下；命中任一路径时命令会在停止 1.x 前直接拒绝。
-- **空目标与 CPA v8 要求**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空且不与 1.x 目录或 `--state-dir` 重叠，路径与祖先目录不得含符号链接；若原 1.x 托管了 CPA，停机前须已升级至 **CPA v8**（不在 `<from-home>/cpa` 时显式传入 `--from-cpa-dir <v1-cpa-dir>`）。
+- **空目标与 CPA v8 要求**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空且不与 1.x 目录或 `--state-dir` 重叠，路径与祖先目录不得含符号链接；若原 1.x 托管了 CPA，停机前须已升级至 **CPA v8**（推荐 `v8.1.29`；不在 `<from-home>/cpa` 时显式传入 `--from-cpa-dir <v1-cpa-dir>`）。若 1.x CPA 的 `config.yaml` 为未声明 `config-version: 8` 的 v7 布局，须传 `--from-cpa-version <8.x>`（别名 `--cpa-version`）确认 CPA v8 发行版（`v8.0.0+`），该值写入 `<home>/cpamp.env` 的 `CPAMP_UPGRADE_CPA_VERSION`；其他 `config-version` 值直接拒绝。若 1.x CPA 由独立 systemd 单元运行，传 `--from-cpa-service <unit>` 让迁移停止并禁用该服务、并在失败或 `--rollback` 时恢复；否则检测到仍引用 `--from-cpa-dir` 的在运行 1.x CPA 进程时会在暂存迁移前拒绝。
+- **监听地址与常用选项**：`--http-addr <ADDR>` 设置公开 Ingress 监听地址（默认 `0.0.0.0:18317`），并同时持久化到 systemd unit 与 `<home>/cpamp.env` 的 `HTTP_ADDR`；前置本地反向代理时推荐 `--http-addr 127.0.0.1:18317`。其余常用选项包括 `--source-version <v1.14.x>`（默认 `v1.14.10`）、`--state-dir <dir>`（默认 `/var/lib/cpamp-v2-upgrade`）、`--service-name <unit>`（默认 `cpamp.service`）与 `--scratch-dir <dir>`（大库临时 scratch 分流）。
 
 ```bash
 # 1. 只读 dry-run：检查 1.x unit/env/data/CPA 并打印完整计划（不停止 1.x，不写入文件）
@@ -130,10 +131,11 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 \
   --confirm
 ```
 
-1. `--confirm` 会停止原 1.x 服务，依次执行 `upgrade preflight` → `upgrade run` → `upgrade reconcile`，**字节级只读保留原 1.x 数据**，在 `--state-dir`（默认 `/var/lib/cpamp-v2-upgrade`）写入 `0600` 迁移清单并在 `<home>/cpamp.env`（`0600`）写入 `CPAMP_UPGRADE_*`，随后安装并启动启用了 `upgrade-worker` 的 `cpamp.service`（切勿执行 `cpamp initialize`）。
+1. `--confirm` 会停止原 1.x 服务，依次执行 `upgrade preflight` → `upgrade run` → `upgrade reconcile`，**字节级只读保留原 1.x 数据**，在 `--state-dir`（默认 `/var/lib/cpamp-v2-upgrade`）写入 `0600` 迁移清单并在 `<home>/cpamp.env`（`0600`）写入 `CPAMP_UPGRADE_*`（含按需 `CPAMP_UPGRADE_CPA_VERSION`、`CPAMP_PUBLIC_ORIGIN` 与 `HTTP_ADDR`），随后安装并启动启用了 `upgrade-worker` 的 `cpamp.service`（切勿执行 `cpamp initialize`）。
 2. 如需后续修改 `CPAMP_PUBLIC_ORIGIN`，在保留 `/opt/cpamp/cpamp.env` 的 `0600` 权限与现有变量后执行 `sudo systemctl restart cpamp.service`。随后打开 `https://<public-origin>/.well-known/cpamp-bootstrap/ui`，使用**原 1.x Manager 管理员密钥**登录并完成对账确认、CPA 与前缀配置和验证，再点击 **激活（Activate）**。
 3. **Linux Native 原地激活切换**：点击激活时，`upgrade-worker` 向 `cpamp-launcher` 发送 `SIGUSR1`，触发有序排空与**同 PID 原地 `unix.Exec`**，直接在 `cpamp.service`（`Restart=on-failure`）下切换至正常 v2 服务并自动剥离 `CPAMP_UPGRADE_*`。此后始终使用 `sudo systemctl stop/start/restart cpamp.service` 管理服务，不要用 `cpampctl start/stop/restart` 绕过 `systemd`。
-4. **显式回滚**：激活前或需要中止迁移时运行以下命令，将停止并禁用 `cpamp.service`、恢复并启动原 1.x 服务且不触碰原 1.x 数据（保留 v2 目录与备份归档供排查；若使用过自定义 `--state-dir` 请一并传入）：
+4. **激活后验收**：`sudo /opt/cpamp/cpampctl access show` 会读取实例 unit 与 `<home>/cpamp.env` 并自动提供 `CPAMP_INGRESS_CONTROL_URL`（默认 `http://127.0.0.1:18320`）；也可直接用 `bin/cpamp access show --ingress-control-url URL` 或设置 `CPAMP_INGRESS_CONTROL_ADDR`。`cpamp access show` 默认依次探测 Docker（`127.0.0.1:9082`）与 Native（`127.0.0.1:18320`）回环控制监听（显式指定控制地址时不回退）。控制台验证需携带 `Accept: text/html`（例如 `curl -sI -H 'Accept: text/html' https://<public-origin>/<control-prefix>`）；不带该头返回 404 属于预期。迁移完成输出亦会打印监听地址、设置 `--public-origin` 时的 Nginx 参考片段与该验证提示。
+5. **显式回滚**：激活前或需要中止迁移时运行以下命令，将停止并禁用 `cpamp.service`、恢复并启动原 1.x 服务及 `--from-cpa-service` 记录的 1.x CPA 服务且不触碰原 1.x 数据（保留 v2 目录与备份归档供排查；若使用过自定义 `--state-dir` 请一并传入）：
 
 ```bash
 sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
@@ -143,7 +145,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 
 自 `v2.0.0-beta.6+` 起，macOS（`darwin/amd64`、`darwin/arm64`）与 Windows（`windows/amd64`、`windows/arm64`）原生包也内置了 `migrate-from-v1`，采用单用户非 root 模型运行（无需 `sudo`，也不受 Linux `ProtectHome=true` 限制），但具有以下明确边界：
 
-- **仅迁移 1.x Manager 数据**：macOS 与 Windows 上的 `migrate-from-v1` 当前仅迁移 1.x Manager 数据，传入 `--from-cpa-dir` 或 `--external-cpa-url` 会直接拒绝。迁移完成后，在 Upgrade UI 中初始化内置官方 CPA `v8.1.29` 或连接外部 CPA。
+- **仅迁移 1.x Manager 数据**：macOS 与 Windows 上的 `migrate-from-v1` 当前仅迁移 1.x Manager 数据，传入 `--from-cpa-dir`、CPA 版本/服务参数（`--from-cpa-version`/`--cpa-version`、`--from-cpa-service`）或 `--external-cpa-url` 会直接拒绝。迁移完成后，在 Upgrade UI 中初始化内置官方 CPA `v8.1.29` 或连接外部 CPA。
 - **macOS（`./cpampctl`）**：若 Gatekeeper 拦截，先执行 `xattr -dr com.apple.quarantine <extracted-dir>`；先执行只读 `--dry-run`（支持 `--from-home <1.x-dir>` 或 `--from-dir <1.x-dir>`），确认后再传 `--confirm`（可选 `--home <v2-dir>`、`--scratch-dir <dir>`）。
 
 ```bash

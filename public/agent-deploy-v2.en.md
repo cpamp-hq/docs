@@ -13,7 +13,7 @@ You are an operations agent deploying **CPAMP v2 Beta** (Docker and Linux `syste
   - **macOS & Windows Native (`v2.0.0-beta.6+` only; NO packages exist for `v2.0.0-beta.1`–`beta.5`)**:
     - **macOS (`darwin/amd64`, `darwin/arm64`)**: `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` (bundles CPA `v8.1.29`), single-user non-root runtime using `./cpampctl` (`start`/`stop`/`restart`/`status`/`logs`) or optional LaunchAgent via `./cpampctl install`; initial unsigned binaries lack Apple notarization, so clear quarantine with `xattr -dr com.apple.quarantine <extracted-dir>` if Gatekeeper blocks them.
     - **Windows (`windows/amd64`, `windows/arm64`)**: `cpamp-native-v2_<tag>_windows_<arch>.zip` (bundles CPA `v8.1.29`), single-user runtime using `.\cpampctl.ps1` (`start`/`stop`/`restart`/`status`/`logs`, no built-in Windows service); initial unsigned binaries lack Authenticode signatures, so run `Unblock-File` first if SmartScreen / Mark-of-the-Web blocks them; `windows/arm64` is currently cross-compiled and verified via PE header + SHA-256 checks without native ARM64 hardware verification yet.
-    - **Shared non-Linux limits**: `migrate-from-v1` on macOS and Windows migrates 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` are rejected), and online slot self-update / online CPA updates are disabled (upgrade by stopping, backing up `data/`, and replacing binaries/scripts).
+    - **Shared non-Linux limits**: `migrate-from-v1` on macOS and Windows migrates 1.x Manager data only (`--from-cpa-dir`, CPA version/service options `--from-cpa-version`/`--cpa-version` and `--from-cpa-service`, and `--external-cpa-url` are rejected), and online slot self-update / online CPA updates are disabled (upgrade by stopping, backing up `data/`, and replacing binaries/scripts).
 - **OCI image tags and platform matrix (no leading `v`; Beta does NOT publish `:latest`)**:
   - Current `v2` / `v2.0.0-beta.3+` (dual-arch `linux/amd64` + `linux/arm64` multi-arch Index):
     - `full` (recommended; bundles pinned official CPA `v8.1.29`): `seakee/cpamp:<semver>-full` / `ghcr.io/cpamp-hq/cpamp:<semver>-full`
@@ -181,7 +181,7 @@ sudo systemctl start cpamp.service
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 ```
 
-- If remote or reverse-proxy access is required, write `CPAMP_PUBLIC_ORIGIN=<confirmed-origin>` to `/opt/cpamp/cpamp.env` (`root:root`, `0600`) and run `sudo systemctl restart cpamp.service` BEFORE running `initialize`.
+- If remote or reverse-proxy access is required, write `CPAMP_PUBLIC_ORIGIN=<confirmed-origin>` to `/opt/cpamp/cpamp.env` (`root:root`, `0600`) and run `sudo systemctl restart cpamp.service` BEFORE running `initialize`. Behind a local reverse proxy, add `--http-addr 127.0.0.1:18317` to `cpampctl install` (default `0.0.0.0:18317`; persists `HTTP_ADDR` to both the systemd unit and `<home>/cpamp.env`).
 - Stop immediately after `cpamp initialize` and output Section 7 Template A.
 
 To **migrate an existing 1.x Native (`v1.14.x`) installation to v2 Native**, after verifying and extracting into `/opt/cpamp`, use `cpampctl migrate-from-v1` instead of `cpampctl install` or `cpamp initialize`: verify that 1.x data, optional `--from-cpa-dir`, target `--home`, target `USAGE_DATA_DIR`, and `CPAMP_RUN_DIR` are all outside `/home`, `/root`, and `/run/user` (`ProtectHome=true`), run the read-only dry-run without `--confirm` first, execute `--confirm` only after Gate G3 approval (run `sudo systemctl restart cpamp.service` if editing `/opt/cpamp/cpamp.env` afterward), then pause at Gate G4 using Section 7 Template B (`https://<public-origin>/.well-known/cpamp-bootstrap/ui`; clicking Activate sends `SIGUSR1` for same-PID `unix.Exec` into `cpamp.service`; always manage via `systemctl`, never `cpampctl start/stop/restart`):
@@ -194,7 +194,9 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.c
 sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.com --confirm
 ```
 
-- **macOS / Windows Native (`v2.0.0-beta.6+` only; do NOT run Linux commands above)**: macOS (`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`) uses `./cpampctl` (or `./cpampctl install` LaunchAgent) with `xattr -dr com.apple.quarantine <extracted-dir>` if blocked; Windows (`cpamp-native-v2_<tag>_windows_<arch>.zip`) uses `.\cpampctl.ps1` (no built-in Windows service; `windows/arm64` cross-compiled + PE/SHA-256 verified without native ARM64 hardware verification yet) with `Unblock-File` if blocked. Both restrict `migrate-from-v1` to 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` rejected) and disable online slot/CPA updates. See [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html).
+- Migration options: if the managed 1.x CPA `config.yaml` lacks `config-version: 8`, pass `--from-cpa-version <8.x>` (alias `--cpa-version`); for a separate 1.x CPA systemd unit pass `--from-cpa-service <unit>` (stopped and disabled during migration and restored on failure or rollback; otherwise a live 1.x CPA process causes refusal before staging); behind a local reverse proxy pass `--http-addr 127.0.0.1:18317` (persisted to both the systemd unit and `<home>/cpamp.env` `HTTP_ADDR`). The completion summary prints the listen address, an Nginx reference snippet when `--public-origin` is set, the `cpampctl access show` command, and the console `Accept: text/html` verification note.
+
+- **macOS / Windows Native (`v2.0.0-beta.6+` only; do NOT run Linux commands above)**: macOS (`cpamp-native-v2_<tag>_darwin_<arch>.tar.gz`) uses `./cpampctl` (or `./cpampctl install` LaunchAgent) with `xattr -dr com.apple.quarantine <extracted-dir>` if blocked; Windows (`cpamp-native-v2_<tag>_windows_<arch>.zip`) uses `.\cpampctl.ps1` (no built-in Windows service; `windows/arm64` cross-compiled + PE/SHA-256 verified without native ARM64 hardware verification yet) with `Unblock-File` if blocked. Both restrict `migrate-from-v1` to 1.x Manager data only (`--from-cpa-dir`, CPA version/service options, and `--external-cpa-url` rejected) and disable online slot/CPA updates. See [Native Packages](https://cpamp-docs.seakee.dev/next/en/deployment/native.html).
 
 ## 7. Human Handoff Protocol (Required Output Templates)
 
@@ -235,17 +237,23 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 # Option B (Host Bind Compose):
 docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp access show
 
-# Option D (Linux Native Package; on macOS / Windows run bin/cpamp as the current user inside the extracted dir):
-sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp access show
+# Option D (Linux Native Package):
+sudo /opt/cpamp/cpampctl access show
 ```
+
+`cpampctl access show` reads the instance unit and `<home>/cpamp.env` and supplies `CPAMP_INGRESS_CONTROL_URL` automatically (default `http://127.0.0.1:18320`); on macOS / Windows run `bin/cpamp access show` as the current user inside the extracted dir. `cpamp access show` supports `--ingress-control-url URL` or `CPAMP_INGRESS_CONTROL_ADDR`, and probes the Docker (`127.0.0.1:9082`) and Native (`127.0.0.1:18320`) loopback control listeners by default.
 
 2. Acceptance criteria:
    - `/management.html` returning **`404`** is expected on v2 Full Mode.
    - `/health` returning **`503`** during an unfinished upgrade is expected; it turns `200` after activation.
+   - **Console entry**: the console returns HTML only when `Accept: text/html` is sent (`curl -sI -H 'Accept: text/html' <origin><control-prefix>` returns **`200`**; a probe without it returns `404` by design).
    - **Managed mode**: requesting `<origin><inference-prefix>/v1/models` with a valid Client Key must return **`200`**; with a wrong key it must return **`401`**.
    - **External mode**: test `<cpa-host>/v1/models` directly.
 
 ```bash
+# Console entry check: include Accept: text/html (a probe without it returns 404 by design)
+curl -sI -H 'Accept: text/html' "<origin><control-prefix>"
+
 # Managed mode check (never echo real Client Keys into logs)
 curl -sS -o /dev/null -w '%{http_code}\n' \
   -H "Authorization: Bearer <client-key>" \

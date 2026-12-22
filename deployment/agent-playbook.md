@@ -199,7 +199,7 @@ sudo systemctl start cpamp.service
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 ```
 
-如需远程或经反向代理访问，请在运行 `initialize` 之前将 `CPAMP_PUBLIC_ORIGIN` 写入 `/opt/cpamp/cpamp.env`（属主 `root:root`、权限 `0600`）并执行 `sudo systemctl restart cpamp.service`。随后同样暂停并将完整的 `/.well-known/cpamp-bootstrap/ui#handoff=...` 认领地址交给用户。
+如需远程或经反向代理访问，请在运行 `initialize` 之前将 `CPAMP_PUBLIC_ORIGIN` 写入 `/opt/cpamp/cpamp.env`（属主 `root:root`、权限 `0600`）并执行 `sudo systemctl restart cpamp.service`。若是本地反向代理前置，可在 `cpampctl install` 追加 `--http-addr 127.0.0.1:18317`（默认 `0.0.0.0:18317`，同时持久化到 systemd unit 与 `<home>/cpamp.env` 的 `HTTP_ADDR`）。随后同样暂停并将完整的 `/.well-known/cpamp-bootstrap/ui#handoff=...` 认领地址交给用户。
 
 若目标主机需要从 **1.x Native（`v1.14.x`）引导迁移到 v2 Native**，在完成以上下载、校验与解压后，**不要**执行 `cpampctl install` 或 `cpamp initialize`：先确认 1.x 数据目录、可选 `--from-cpa-dir`、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均不在 `/home`、`/root` 或 `/run/user` 下（受 `cpamp.service` `ProtectHome=true` 约束，命中的话命令会在停止 1.x 前直接拒绝），再先运行只读 dry-run 预览计划、获人工确认后执行 `--confirm`，最后转交 `https://<public-origin>/.well-known/cpamp-bootstrap/ui` 完成激活（激活会通过 `SIGUSR1` 触发同 PID 原地 `unix.Exec` 切入正常 `cpamp.service`；始终使用 `systemctl`，禁止用 `cpampctl start/stop/restart` 绕过 `systemd`）：
 
@@ -214,11 +214,13 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.c
 sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 ```
 
+迁移选项提示：若 1.x 托管 CPA 的 `config.yaml` 未声明 `config-version: 8`，须传 `--from-cpa-version <8.x>`（别名 `--cpa-version`）；独立 1.x CPA systemd 服务传 `--from-cpa-service <unit>`（迁移时停止并禁用，失败或回滚时恢复；否则检测到在运行 1.x CPA 进程会在暂存前拒绝）；本地反向代理前置可传 `--http-addr 127.0.0.1:18317`（同时持久化到 systemd unit 与 `<home>/cpamp.env` 的 `HTTP_ADDR`）。迁移完成输出会打印监听地址、设置 `--public-origin` 时的 Nginx 参考片段、`cpampctl access show` 命令，以及控制台 `Accept: text/html` 验证提示。
+
 **macOS / Windows 原生包（仅 `v2.0.0-beta.6+`，不走上方 Linux 命令）**：
 
 - **macOS（`darwin/amd64`、`darwin/arm64`）**：下载 `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` 并校验 SHA-256；首版尚未苹果公证，若被 Gatekeeper 拦截需先执行 `xattr -dr com.apple.quarantine <extracted-dir>`；单用户非 root 运行，用 `./cpampctl start|stop|restart|status|logs` 控制，或用 `./cpampctl install` 注册可选 LaunchAgent（`~/Library/LaunchAgents/io.cpamp.native.plist`）。
 - **Windows（`windows/amd64`、`windows/arm64`）**：下载 `cpamp-native-v2_<tag>_windows_<arch>.zip` 并校验 SHA-256；首版尚未签名，若被 SmartScreen / Mark-of-the-Web 拦截需先执行 `Unblock-File <archive.zip>`（或对解压目录递归执行 `Unblock-File`）；单用户运行，使用 `.\cpampctl.ps1 start|stop|restart|status|logs`（无内置 Windows 服务注册；`windows/arm64` 当前为交叉编译并通过 PE 头与 SHA-256 校验，尚无 ARM64 实机验证）。
-- **非 Linux 共同约束**：macOS 与 Windows 上的 `migrate-from-v1` 当前仅迁移 1.x Manager 数据（拒绝 `--from-cpa-dir` 与 `--external-cpa-url`），且不启用在线 slot 自更新与在线 CPA 更新（升级须停服、备份 `data/` 并整包替换二进制与脚本）。完整步骤请引导用户阅读 [原生包部署](./native.md)。
+- **非 Linux 共同约束**：macOS 与 Windows 上的 `migrate-from-v1` 当前仅迁移 1.x Manager 数据（拒绝 `--from-cpa-dir`、CPA 版本/服务参数 `--from-cpa-version`/`--cpa-version` 与 `--from-cpa-service`、以及 `--external-cpa-url`），且不启用在线 slot 自更新与在线 CPA 更新（升级须停服、备份 `data/` 并整包替换二进制与脚本）。完整步骤请引导用户阅读 [原生包部署](./native.md)。
 
 ## 人工交接检查点与部署后验收
 
@@ -229,7 +231,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 | 全新部署 `initialize` 认领 | 启动容器或服务、运行 `cpamp initialize` 并将完整认领链接私密转交 | 在浏览器打开链接，设置 Admin Key、提交访问前缀、选择 CPA 模式并保存一次性 Client Key |
 | 1.x 升级浏览器向导 | 运行升级第 1 步并转交 `/.well-known/cpamp-bootstrap/ui` 地址 | 使用原 1.x Manager Admin Key 登录、确认历史差异、选择 CPA 与前缀、运行验证并点击激活 |
 | Compose 交接或回滚 | 仅在收到明确指令后运行 `--handoff-compose`、`--rollback` 或 `migrate-from-v1 --rollback` | 确认激活完成或决定回滚，并核实容器/服务与数据留存状态 |
-| 部署后只读验收 | 运行 `cpamp access show` 与只读状态核对，不输出任何密钥 | 登录控制前缀验证后台可用，并使用 Client Key 完成首次模型请求验收 |
+| 部署后只读验收 | 运行 `cpampctl access show`（Docker 为 `cpamp access show`）与只读状态核对，不输出任何密钥 | 登录控制前缀验证后台可用，并使用 Client Key 完成首次模型请求验收 |
 
 ### 找回或核对访问前缀
 
@@ -242,17 +244,23 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 # 方案 B（宿主目录 Compose）：
 docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp access show
 
-# 方案 D（Linux Native 原生包；macOS / Windows 在解压目录内以当前用户运行 bin/cpamp）：
-sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp access show
+# 方案 D（Linux Native 原生包）：
+sudo /opt/cpamp/cpampctl access show
 ```
+
+`cpampctl access show` 会读取实例 unit 与 `<home>/cpamp.env` 并自动提供 `CPAMP_INGRESS_CONTROL_URL`（默认 `http://127.0.0.1:18320`）；macOS / Windows 在解压目录内以当前用户运行 `bin/cpamp access show`。`cpamp access show` 支持 `--ingress-control-url URL` 或 `CPAMP_INGRESS_CONTROL_ADDR`，默认依次探测 Docker（`127.0.0.1:9082`）与 Native（`127.0.0.1:18320`）回环控制监听。
 
 ### 验收判定标准
 
 - **旧路径行为**：v2 完整模式不再提供 `/management.html`，访问返回 **`404`** 属于预期行为。
 - **升级中健康状态**：1.x → v2 升级尚未在浏览器完成激活前，`/health` 返回 **`503`** 属于预期行为；激活完成后才转为 `200`。
+- **控制台入口验收**：控制台页面仅在携带 `Accept: text/html` 时返回（`curl -sI -H 'Accept: text/html' <origin><control-prefix>` 返回 **`200`**；不带该头返回 `404` 属于预期）。
 - **模型入口验收**：Managed 模式使用有效 Client Key 请求 `<origin><inference-prefix>/v1/models` 必须返回 **`200`**，使用错误 Key 必须返回 **`401`**；External 模式直接验证外部 CPA 的 `<cpa-host>/v1/models`。
 
 ```bash
+# 控制台入口：携带 Accept: text/html（不带该头返回 404 属于预期）
+curl -sI -H 'Accept: text/html' "<origin><control-prefix>"
+
 # Managed 模式：正确 Client Key 返回 200，错误 Key 返回 401
 curl -sS -o /dev/null -w '%{http_code}\n' \
   -H "Authorization: Bearer <client-key>" \

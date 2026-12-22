@@ -199,7 +199,7 @@ sudo systemctl start cpamp.service
 sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp initialize
 ```
 
-If remote or reverse-proxy access is required, set `CPAMP_PUBLIC_ORIGIN` in `/opt/cpamp/cpamp.env` (`root:root`, `0600`) and run `sudo systemctl restart cpamp.service` before running `initialize`. Then pause and hand the full `/.well-known/cpamp-bootstrap/ui#handoff=...` claim URL to the operator.
+If remote or reverse-proxy access is required, set `CPAMP_PUBLIC_ORIGIN` in `/opt/cpamp/cpamp.env` (`root:root`, `0600`) and run `sudo systemctl restart cpamp.service` before running `initialize`. Behind a local reverse proxy, add `--http-addr 127.0.0.1:18317` to `cpampctl install` (default `0.0.0.0:18317`; persists `HTTP_ADDR` to both the systemd unit and `<home>/cpamp.env`). Then pause and hand the full `/.well-known/cpamp-bootstrap/ui#handoff=...` claim URL to the operator.
 
 To **migrate an existing 1.x Native (`v1.14.x`) installation to v2 Native**, after downloading, verifying, and extracting the archive, do **not** run `cpampctl install` or `cpamp initialize`. Verify that 1.x data, optional `--from-cpa-dir`, target `--home`, target `USAGE_DATA_DIR`, and `CPAMP_RUN_DIR` are all outside `/home`, `/root`, and `/run/user` (`cpamp.service` enforces `ProtectHome=true`, so `migrate-from-v1` fails closed before stopping 1.x if any match). Run the read-only dry-run first, execute `--confirm` only after human plan and backup approval, then hand off `https://<public-origin>/.well-known/cpamp-bootstrap/ui` for browser activation (which sends `SIGUSR1` for same-PID `unix.Exec` into normal `cpamp.service`; always manage with `systemctl`, never `cpampctl start/stop/restart`):
 
@@ -214,11 +214,13 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --public-origin https://cpamp.example.c
 sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 ```
 
+Migration option notes: if the managed 1.x CPA `config.yaml` lacks `config-version: 8`, pass `--from-cpa-version <8.x>` (alias `--cpa-version`); for a separate 1.x CPA systemd unit pass `--from-cpa-service <unit>` (stopped and disabled during migration and restored on failure or rollback; otherwise a live 1.x CPA process causes refusal before staging); behind a local reverse proxy pass `--http-addr 127.0.0.1:18317` (persisted to both the systemd unit and `<home>/cpamp.env` `HTTP_ADDR`). The completion summary prints the listen address, an Nginx reference snippet when `--public-origin` is set, the `cpampctl access show` command, and the console `Accept: text/html` verification note.
+
 **macOS / Windows Native packages (`v2.0.0-beta.6+` only; do NOT run the Linux commands above)**:
 
 - **macOS (`darwin/amd64`, `darwin/arm64`)**: download `cpamp-native-v2_<tag>_darwin_<arch>.tar.gz` and verify SHA-256; initial unsigned binaries have no Apple notarization yet, so clear Gatekeeper quarantine first if blocked (`xattr -dr com.apple.quarantine <extracted-dir>`); runs single-user non-root via `./cpampctl start|stop|restart|status|logs` or optional LaunchAgent via `./cpampctl install` (`~/Library/LaunchAgents/io.cpamp.native.plist`).
 - **Windows (`windows/amd64`, `windows/arm64`)**: download `cpamp-native-v2_<tag>_windows_<arch>.zip` and verify SHA-256; initial unsigned binaries have no Authenticode signature yet, so clear SmartScreen / Mark-of-the-Web first if blocked (`Unblock-File <archive.zip>` or recursively on the extracted directory); runs single-user via `.\cpampctl.ps1 start|stop|restart|status|logs` (no built-in Windows service registration; `windows/arm64` is cross-compiled and verified via PE header + SHA-256 checks without native ARM64 hardware verification yet).
-- **Shared non-Linux limits**: `migrate-from-v1` on macOS and Windows currently migrates 1.x Manager data only (`--from-cpa-dir` and `--external-cpa-url` are rejected), and online slot self-update / online CPA updates are disabled (upgrade by stopping CPAMP, backing up `data/`, and replacing binaries/scripts from the new archive). Direct the operator to [Native Packages](./native.md).
+- **Shared non-Linux limits**: `migrate-from-v1` on macOS and Windows currently migrates 1.x Manager data only (`--from-cpa-dir`, CPA version/service options `--from-cpa-version`/`--cpa-version` and `--from-cpa-service`, and `--external-cpa-url` are rejected), and online slot self-update / online CPA updates are disabled (upgrade by stopping CPAMP, backing up `data/`, and replacing binaries/scripts from the new archive). Direct the operator to [Native Packages](./native.md).
 
 ## Human Handoff Checkpoints & Post-Setup Verification
 
@@ -229,7 +231,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 | Fresh `initialize` handoff | Start the container/service, run `cpamp initialize`, and pass the full claim URL privately | Open the URL in a browser, set Admin Key, commit prefixes, select CPA mode, and save the one-time Client Key |
 | 1.x upgrade browser wizard | Complete upgrade Step 1 and deliver the `/.well-known/cpamp-bootstrap/ui` URL | Sign in with the original 1.x Manager Admin Key, confirm history gaps, choose CPA mode/prefixes, verify, and click Activate |
 | Compose handoff or rollback | Run `--handoff-compose`, `--rollback`, or `migrate-from-v1 --rollback` only after explicit authorization | Confirm browser activation succeeded (or authorize rollback) and review retained state |
-| Post-setup read-only verification | Run `cpamp access show` and status checks without printing secrets | Verify console login at the control prefix and test a model request with the Client Key |
+| Post-setup read-only verification | Run `cpampctl access show` (Docker: `cpamp access show`) and status checks without printing secrets | Verify console login at the control prefix and test a model request with the Client Key |
 
 ### Recovering or Inspecting Committed Prefixes
 
@@ -242,17 +244,23 @@ docker compose -f docker-compose.v2-embedded.yml exec -u 10002:10002 cpamp cpamp
 # Option B (Host Bind Compose):
 docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:10002 cpamp cpamp access show
 
-# Option D (Linux Native Package; on macOS / Windows run bin/cpamp as the current user inside the extracted dir):
-sudo env USAGE_DATA_DIR=/opt/cpamp/data /opt/cpamp/bin/cpamp access show
+# Option D (Linux Native Package):
+sudo /opt/cpamp/cpampctl access show
 ```
+
+`cpampctl access show` reads the instance unit and `<home>/cpamp.env` and supplies `CPAMP_INGRESS_CONTROL_URL` automatically (default `http://127.0.0.1:18320`); on macOS / Windows run `bin/cpamp access show` as the current user inside the extracted dir. `cpamp access show` supports `--ingress-control-url URL` or `CPAMP_INGRESS_CONTROL_ADDR`, and probes the Docker (`127.0.0.1:9082`) and Native (`127.0.0.1:18320`) loopback control listeners by default.
 
 ### Acceptance Criteria
 
 - **Legacy path behavior**: `/management.html` returning **`404`** is expected on v2 Full Mode (v2 serves the console only at the committed control prefix).
 - **Health endpoint during upgrade**: Before browser activation finishes on a 1.x → v2 upgrade, `/health` returning **`503`** is expected; it turns `200` after activation.
+- **Console entry verification**: the console returns HTML only when `Accept: text/html` is sent (`curl -sI -H 'Accept: text/html' <origin><control-prefix>` returns **`200`**; a probe without it returns `404` by design).
 - **Model endpoint verification**: For Managed mode, requesting `<origin><inference-prefix>/v1/models` with a valid Client Key must return **`200`**, and an invalid key must return **`401`**. For External mode, verify `<cpa-host>/v1/models` directly.
 
 ```bash
+# Console entry: include Accept: text/html (a probe without it returns 404 by design)
+curl -sI -H 'Accept: text/html' "<origin><control-prefix>"
+
 # Managed mode: valid Client Key -> 200; invalid key -> 401
 curl -sS -o /dev/null -w '%{http_code}\n' \
   -H "Authorization: Bearer <client-key>" \
