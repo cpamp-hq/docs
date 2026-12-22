@@ -4,15 +4,21 @@ import { defineConfig, type DefaultTheme } from 'vitepress';
 import { channel } from './channel';
 
 const versionNav = (english: boolean): DefaultTheme.NavItem => ({
-  text: channel.beta ? 'v2 Beta' : english ? '1.x Stable' : '1.x 稳定版',
+  text: channel.legacy
+    ? english
+      ? '1.x (Legacy)'
+      : '1.x（历史版本）'
+    : english
+      ? 'v2'
+      : 'v2 稳定版',
   items: [
-    { text: english ? '1.x Stable' : '1.x 稳定版', link: `https://cpamp-docs.seakee.dev/${english ? 'en/' : ''}` },
-    { text: 'v2 Beta', link: `https://cpamp-docs.seakee.dev/next/${english ? 'en/' : ''}` },
+    { text: english ? 'v2' : 'v2 稳定版', link: `https://cpamp-docs.seakee.dev/${english ? 'en/' : ''}` },
+    { text: english ? '1.x (Legacy)' : '1.x（历史版本）', link: `https://cpamp-docs.seakee.dev/v1/${english ? 'en/' : ''}` },
   ],
 });
 
 const homeUrl = (english: boolean) => (english ? 'https://cpamp.seakee.dev/' : 'https://cpamp.seakee.dev/zh/');
-const demoUrl = 'https://cpamp-demo.seakee.dev/';
+const demoUrl = 'https://cpamp-demo.seakee.dev/v1/';
 
 const zhNav: DefaultTheme.NavItem[] = [
   { text: '指南', link: '/guide/getting-started', activeMatch: '^/(guide|deployment)/' },
@@ -235,9 +241,9 @@ export default defineConfig({
     ['link', { rel: 'apple-touch-icon', href: `${channel.base}apple-touch-icon.png`, sizes: '180x180' }],
     ['meta', { name: 'theme-color', content: '#005cff' }],
     ['meta', { property: 'og:site_name', content: 'CPA Manager Plus Docs' }],
-    ...(channel.beta ? ([['meta', { name: 'robots', content: 'noindex' }]] as const) : []),
+    ...(channel.legacy ? ([['meta', { name: 'robots', content: 'noindex, follow' }]] as const) : []),
   ],
-  sitemap: channel.beta ? undefined : { hostname: 'https://cpamp-docs.seakee.dev/' },
+  sitemap: channel.legacy ? undefined : { hostname: 'https://cpamp-docs.seakee.dev/' },
   transformPageData(pageData, { siteConfig }) {
     const isEnglish = pageData.relativePath.startsWith('en/');
     const siteTitle = 'CPA Manager Plus';
@@ -304,7 +310,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/">在线演示</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · 基于 MIT 许可证发布',
+            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/v1/">在线演示（1.x）</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · 基于 MIT 许可证发布',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {
@@ -341,7 +347,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/">Live demo</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · Released under the MIT License',
+            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/v1/">Live demo (1.x)</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · Released under the MIT License',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {

@@ -11,24 +11,24 @@
 
 ## 版本通道与镜像标签
 
-Stable 1.x 是唯一的生产发布通道。Docker Hub `seakee/cpa-manager-plus` 当前发布以下标签：
+1.x（`maint/1.14`）已进入历史维护分支，自 `v2.0.0` GA 起提供 **90 天有限维护窗口**，主线版本已切换至 **CPAMP v2**（[v2 文档](https://cpamp-docs.seakee.dev/) · [v2 升级指南](https://cpamp-docs.seakee.dev/operations/update.html)）。Docker Hub `seakee/cpa-manager-plus` 的 1.x 维护标签如下：
 
 | 标签 | 指向 |
 | --- | --- |
-| `latest` | 最新的 Stable 版本 |
+| `1` | 最新的 1.x 维护版本 |
 | `1.14` | 最新的 1.14.x 版本 |
 | `1.14.10`、`v1.14.10` | 该确切版本，两种写法都可用 |
 | `preview` | 预览构建，不用于生产 |
 
-生产环境请固定确切版本，避免重启后未经确认就换镜像。`latest` 跟随每个 Stable 版本自动前移。
+生产环境请固定确切版本，避免重启后未经确认就换镜像。v2 GA 发布后，新部署请使用 `seakee/cpamp` / `ghcr.io/cpamp-hq/cpamp`（`:latest` / `:slim` / `:full` / `:2` / `:2.0`）。
 
-v2 属于预发布通道，文档位于 https://cpamp-docs.seakee.dev/next/，与本文档的 Stable 内容分开维护。`latest` 与应用内更新都不会提供 v2，因此除非主动切换通道，Stable 部署始终停留在 1.x。
+v2 文档已迁至根路径 https://cpamp-docs.seakee.dev/ ；本归档文档位于 https://cpamp-docs.seakee.dev/v1/ 。1.x 应用内更新仅读取 1.x 索引，不会自动跨主版本升级到 v2；迁移至 v2 请遵循[v2 升级指南](https://cpamp-docs.seakee.dev/operations/update.html)。
 
 ## 上游 CPA `/v0/management` 移除兼容说明（2027-01-01 UTC）
 
 - **上游移除计划**：上游 CLIProxyAPI 已宣布将于 **2027-01-01 00:00 UTC** 移除内置 `/v0/management/*` 管理端点，并由 `/v8/management/*` 替代。
-- **1.x 稳定版范围**：**CPAMP 1.x Stable**（`maint/1.14`，仅维护）继续使用 `/v0/management/*`，不会移植到 `/v8/management/*`。
-- **1.x 部署应对方式**：在将 CPA 升级至 **2027-01-01 UTC** 节点之后的版本前，请继续使用仍提供 `/v0/management/*` 的 CPA 版本，或规划迁移至 **CPAMP v2**（参见 [CPAMP v2 文档](https://cpamp-docs.seakee.dev/next/)），v2 已将管理调用迁移至 `/v8/management/*`。
+- **1.x 历史版本范围**：**CPAMP 1.x**（`maint/1.14`，自 `v2.0.0` GA 起 90 天有限维护）继续使用 `/v0/management/*`，不会移植到 `/v8/management/*`。
+- **1.x 部署应对方式**：在将 CPA 升级至 **2027-01-01 UTC** 节点之后的版本前，请继续使用仍提供 `/v0/management/*` 的 CPA 版本，或按 [v2 升级指南](https://cpamp-docs.seakee.dev/operations/update.html)迁移至 **CPAMP v2**（参见 [CPAMP v2 文档](https://cpamp-docs.seakee.dev/)），v2 已将管理调用迁移至 `/v8/management/*`。
 
 ## 升级前
 
