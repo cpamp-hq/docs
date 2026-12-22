@@ -40,7 +40,7 @@ v6.10.8+
 
 ## Download
 
-Download the package for your platform from [GitHub Releases](https://github.com/seakee/CPA-Manager-Plus/releases/latest).
+Download the package for your platform from [GitHub Releases](https://github.com/cpamp-hq/cpamp/releases) by selecting a `v1.14.x` release tag (do not use `releases/latest`, which points to v2 after GA).
 
 Common package names:
 

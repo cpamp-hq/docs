@@ -5,8 +5,8 @@
 ::: warning 上游 CPA `/v0/management` 移除兼容说明（2027-01-01 UTC）
 
 - **上游移除计划**：上游 CLIProxyAPI 已宣布将于 **2027-01-01 00:00 UTC** 移除内置 `/v0/management/*` 管理端点，并由 `/v8/management/*` 替代。
-- **1.x 稳定版范围**：**CPAMP 1.x Stable**（`maint/1.14`，仅维护）继续使用 `/v0/management/*`，不会移植到 `/v8/management/*`。
-- **1.x 部署应对方式**：在将 CPA 升级至 **2027-01-01 UTC** 节点之后的版本前，请继续使用仍提供 `/v0/management/*` 的 CPA 版本，或规划迁移至 **CPAMP v2**（参见 [CPAMP v2 文档](https://cpamp-docs.seakee.dev/next/)），v2 已将管理调用迁移至 `/v8/management/*`。
+- **1.x 历史版本范围**：**CPAMP 1.x**（`maint/1.14`，自 `v2.0.0` GA 起 90 天有限维护）继续使用 `/v0/management/*`，不会移植到 `/v8/management/*`。
+- **1.x 部署应对方式**：在将 CPA 升级至 **2027-01-01 UTC** 节点之后的版本前，请继续使用仍提供 `/v0/management/*` 的 CPA 版本，或按 [v2 升级指南](https://cpamp-docs.seakee.dev/operations/update.html)迁移至 **CPAMP v2**（参见 [CPAMP v2 文档](https://cpamp-docs.seakee.dev/)），v2 已将管理调用迁移至 `/v8/management/*`。
 
 :::
 
