@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "cpamp-docs",
+      "type": "skill-md",
+      "description": "Install, configure, operate, and troubleshoot CPAMP v2 (CPA Manager Plus) using the official documentation, runbooks, and LLM indexes.",
+      "url": "/.well-known/agent-skills/cpamp-docs/SKILL.md",
+      "digest": "sha256:cc0a954e12ec9ef7716874190e26129e9ce59f7ef72672c4c9d9832151dfdaeb"
+    }
+  ]
+}
