@@ -4,8 +4,7 @@
 
 ## 查看最新版本
 
-- [最新 GitHub Release](https://github.com/seakee/CPA-Manager-Plus/releases/latest)
-- [全部历史版本](https://github.com/seakee/CPA-Manager-Plus/releases)
+- [GitHub Releases（1.x 请手动选择 `v1.14.x` 版本标签）](https://github.com/cpamp-hq/cpamp/releases)：`releases/latest` 在 v2 GA 后指向 v2，1.x 用户请从全部版本列表中选择目标 `v1.14.x` 标签。
 
 每个 Release 会列出主要功能、修复、下载文件和必要的升级说明。
 

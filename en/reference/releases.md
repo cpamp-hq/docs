@@ -4,8 +4,7 @@ When reviewing a new version, focus on three things: what changed, whether anyth
 
 ## View the latest version
 
-- [Latest GitHub Release](https://github.com/seakee/CPA-Manager-Plus/releases/latest)
-- [All Releases](https://github.com/seakee/CPA-Manager-Plus/releases)
+- [GitHub Releases (select a `v1.14.x` release tag for 1.x)](https://github.com/cpamp-hq/cpamp/releases): `releases/latest` points to v2 after GA, so 1.x users should select a `v1.14.x` tag from the full releases list.
 
 Each Release lists major features, fixes, downloads, and any required upgrade notes.
 

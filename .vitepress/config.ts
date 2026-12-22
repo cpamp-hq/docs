@@ -224,7 +224,7 @@ const commonThemeConfig: DefaultTheme.Config = {
   },
   logo: { light: '/brand/logo.svg', dark: '/brand/logo-white.svg', alt: 'CPA Manager Plus' },
   siteTitle: 'Docs',
-  socialLinks: [{ icon: 'github', link: 'https://github.com/seakee/CPA-Manager-Plus' }],
+  socialLinks: [{ icon: 'github', link: 'https://github.com/cpamp-hq/cpamp' }],
 };
 
 export default defineConfig({
@@ -310,7 +310,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/v1/">在线演示（1.x）</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · 基于 MIT 许可证发布',
+            '<a href="https://cpamp.seakee.dev/zh/">官网</a> · <a href="https://cpamp-demo.seakee.dev/v1/">在线演示（1.x）</a> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · 基于 MIT 许可证发布',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {
@@ -347,7 +347,7 @@ export default defineConfig({
         },
         footer: {
           message:
-            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/v1/">Live demo (1.x)</a> · <a href="https://github.com/seakee/CPA-Manager-Plus">GitHub</a> · Released under the MIT License',
+            '<a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-demo.seakee.dev/v1/">Live demo (1.x)</a> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · Released under the MIT License',
           copyright: 'Copyright 2026 Seakee.',
         },
         docFooter: {

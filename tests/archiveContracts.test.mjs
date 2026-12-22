@@ -45,7 +45,7 @@ test('1.x archive docs avoid stale /next/ links and root v2 demo links', () => {
   const offenders = [];
   for (const abs of collectFiles(ROOT)) {
     const rel = path.relative(ROOT, abs).replaceAll(path.sep, '/');
-    if (rel === '.github/workflows/deploy.yml' || rel === 'tests/archiveContracts.test.mjs') continue;
+    if (rel === 'tests/archiveContracts.test.mjs') continue;
     const text = fs.readFileSync(abs, 'utf8');
     if (text.includes('cpamp-docs.seakee.dev/next/')) offenders.push(`${rel}: /next/ docs link`);
     if (/https:\/\/cpamp-demo\.seakee\.dev\/(?!v1\/)/.test(text)) {
