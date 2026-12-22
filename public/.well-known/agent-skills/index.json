@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "cpamp-docs",
+      "type": "skill-md",
+      "description": "Install, configure, operate, and troubleshoot CPA Manager Plus (CPAMP) 1.x Stable using the official documentation and LLM indexes.",
+      "url": "/.well-known/agent-skills/cpamp-docs/SKILL.md",
+      "digest": "sha256:e8ef6ab8d3cf54ed5b640d0497cc7500ca1c6314368a8cfda0dde48ed35b58cc"
+    }
+  ]
+}

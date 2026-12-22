@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type DefaultTheme } from 'vitepress';
 import { channel } from './channel';
+import { generateLlmsArtifacts } from '../scripts/generate-llms.mjs';
 
 const versionNav = (english: boolean): DefaultTheme.NavItem => ({
   text: channel.beta ? 'v2 Beta' : english ? '1.x Stable' : '1.x 稳定版',
@@ -236,6 +237,9 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#005cff' }],
     ['meta', { property: 'og:site_name', content: 'CPA Manager Plus Docs' }],
     ...(channel.beta ? ([['meta', { name: 'robots', content: 'noindex' }]] as const) : []),
+    ...(!channel.beta
+      ? ([['link', { rel: 'describedby', type: 'text/markdown', href: 'https://cpamp-docs.seakee.dev/llms.txt' }]] as const)
+      : []),
   ],
   sitemap: channel.beta ? undefined : { hostname: 'https://cpamp-docs.seakee.dev/' },
   transformPageData(pageData, { siteConfig }) {
@@ -257,7 +261,7 @@ export default defineConfig({
       ? ([
           ['zh-CN', toUrl(zhPath)],
           ['en', toUrl(`en/${zhPath}`)],
-          ['x-default', toUrl(zhPath)],
+          ['x-default', toUrl(`en/${zhPath}`)],
         ] as const)
       : [];
     const ogImage = 'https://cpamp-docs.seakee.dev/og.jpg';
@@ -280,6 +284,113 @@ export default defineConfig({
       ['meta', { name: 'twitter:image', content: ogImage }],
       ...alternates.map(([hreflang, href]) => ['link', { rel: 'alternate', hreflang, href }] as [string, Record<string, string>])
     );
+    if (!channel.beta) {
+      const sectionMeta: Record<string, { zh: string; en: string; entry: string }> = {
+        guide: { zh: '开始使用', en: 'Get started', entry: 'guide/getting-started.md' },
+        gateway: { zh: 'CPA 网关', en: 'CPA Gateway', entry: 'gateway/configuration.md' },
+        manual: { zh: '功能手册', en: 'Manual', entry: 'manual/dashboard.md' },
+        deployment: { zh: '安装部署', en: 'Deployment', entry: 'deployment/cpa-panel.md' },
+        operations: { zh: '运维', en: 'Operations', entry: 'operations/update.md' },
+        migration: { zh: '迁移', en: 'Migration', entry: 'migration/from-cpa-manager.md' },
+        troubleshooting: { zh: '排障', en: 'Troubleshooting', entry: 'troubleshooting/request-monitoring.md' },
+        reference: { zh: '参考', en: 'Reference', entry: 'reference/faq.md' },
+      };
+      const isHomepage = pageData.relativePath === 'index.md' || pageData.relativePath === 'en/index.md';
+      const inLanguage = isEnglish ? 'en' : 'zh-CN';
+      const schemaObj = isHomepage
+        ? {
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'WebSite',
+                '@id': 'https://cpamp-docs.seakee.dev/#website',
+                name: 'CPA Manager Plus Docs',
+                url: 'https://cpamp-docs.seakee.dev/',
+                publisher: { '@id': 'https://cpamp.seakee.dev/#org' },
+                inLanguage: ['zh-CN', 'en'],
+              },
+              {
+                '@type': 'SoftwareApplication',
+                '@id': 'https://cpamp.seakee.dev/#software',
+                name: 'CPAMP',
+                alternateName: 'CPA Manager Plus',
+                url: 'https://cpamp.seakee.dev/',
+                codeRepository: 'https://github.com/cpamp-hq/cpamp',
+                creator: { '@id': 'https://seakee.dev/#person' },
+                applicationCategory: 'DeveloperApplication',
+                operatingSystem: 'Linux, macOS, Windows, Docker',
+                license: 'https://opensource.org/licenses/MIT',
+              },
+              {
+                '@type': 'WebPage',
+                url: canonical,
+                name: title,
+                description,
+                inLanguage,
+                isPartOf: { '@id': 'https://cpamp-docs.seakee.dev/#website' },
+                about: { '@id': 'https://cpamp.seakee.dev/#software' },
+              },
+            ],
+          }
+        : (() => {
+            const sectionKey = zhPath.includes('/') ? zhPath.split('/')[0] : '';
+            const section = sectionMeta[sectionKey];
+            const hasSectionCrumb = Boolean(section && zhPath !== section.entry);
+            const homeHref = toUrl(isEnglish ? 'en/index.md' : 'index.md');
+            const homeLabel = isEnglish ? 'Docs home' : '文档首页';
+            const breadcrumbItems = [
+              { '@type': 'ListItem', position: 1, name: homeLabel, item: homeHref },
+              ...(hasSectionCrumb && section
+                ? [
+                    {
+                      '@type': 'ListItem',
+                      position: 2,
+                      name: isEnglish ? section.en : section.zh,
+                      item: toUrl(isEnglish ? `en/${section.entry}` : section.entry),
+                    },
+                  ]
+                : []),
+              {
+                '@type': 'ListItem',
+                position: hasSectionCrumb ? 3 : 2,
+                name: pageData.title || title,
+                item: canonical,
+              },
+            ];
+            return {
+              '@context': 'https://schema.org',
+              '@graph': [
+                {
+                  '@type': 'TechArticle',
+                  headline: pageData.title || title,
+                  description,
+                  url: canonical,
+                  inLanguage,
+                  isPartOf: { '@id': 'https://cpamp-docs.seakee.dev/#website' },
+                  about: { '@id': 'https://cpamp.seakee.dev/#software' },
+                  author: { '@id': 'https://seakee.dev/#person' },
+                  publisher: { '@id': 'https://cpamp.seakee.dev/#org' },
+                  ...(pageData.lastUpdated ? { dateModified: new Date(pageData.lastUpdated).toISOString() } : {}),
+                },
+                {
+                  '@type': 'BreadcrumbList',
+                  itemListElement: breadcrumbItems,
+                },
+              ],
+            };
+          })();
+
+      pageData.frontmatter.head.push([
+        'script',
+        { type: 'application/ld+json' },
+        JSON.stringify(schemaObj).replaceAll('<', '\\u003c'),
+      ]);
+    }
+  },
+  async buildEnd(siteConfig) {
+    if (!channel.beta) {
+      await generateLlmsArtifacts({ srcDir: siteConfig.srcDir, outDir: siteConfig.outDir });
+    }
   },
   themeConfig: commonThemeConfig,
   locales: {
