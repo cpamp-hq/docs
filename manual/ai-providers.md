@@ -48,6 +48,10 @@ OpenAI-compatible 上游可以不填写 API Key。已从 CPA 读取的无密钥�
 
 选择条目只把当前值填入编辑表单，仍需保存该表单。修改、停用或删除条目，以及关闭实验，都不会影响已保存的配置。目录中的手动连通性测试只检查公开代理端点的握手，不访问业务目标，也不代表上游模型可用。
 
+![示例：全局网关的代理快选中，含凭据的目录项不可选](../images/proxy-directory-gateway-picker.png)
+
+![示例：桌面浅色主题中的代理目录管理页](../images/proxy-directory-light.png)
+
 ## xAI API Key
 
 当前面板支持管理 CPA `xai-api-key` 配置，包括：

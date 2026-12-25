@@ -48,6 +48,10 @@ In the gateway, Claude, Codex, Gemini, Vertex, OpenAI-compatible, and credential
 
 Choosing a proxy copies its current value into the form; save the form to apply it. Editing, disabling, or deleting a directory entry, or turning off the experiment, does not change existing configurations. The manual connectivity test checks only the handshake with a public proxy endpoint. It does not contact an upstream site or prove model availability.
 
+![Example: the global gateway picker shows authenticated entries as unavailable](../../images/proxy-directory-gateway-picker.png)
+
+![Example: the Proxy Directory page in the desktop Light theme](../../images/proxy-directory-light.png)
+
 ## xAI API keys
 
 The panel manages CPA `xai-api-key` entries, including:
