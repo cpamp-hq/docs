@@ -209,6 +209,20 @@ For multi-hundred-MB to multi-GB `usage.sqlite` databases (including uncheckpoin
 - **Per-filesystem stage-peak preflight and `--scratch-dir` offload**: `upgrade preflight` groups `target`, `--bundle`, and `--scratch-dir` (or `TMPDIR`) by underlying filesystem (including conservative Linux `overlay2` pool merging) and checks concurrent stage peaks per pool rather than a single flat multiplier. When the primary disk is tight, both `bin/upgrade-cpamp-v2.sh` and `cpampctl migrate-from-v1` accept `--scratch-dir <dir>` to place temporary scratch I/O on another block device.
 - **Size-scaled snapshot budgets (up to 20s) and snapshot reuse**: source verification reads across worker entry authentication, startup prepared-store discovery, reconciliation state reads, and preserved-target status checks use a size-scaled budget (`32 MiB/s`, capped at **`20s`**), aligned with the **`25s`** frontend upgrade polling timeout. Concurrent polls are coalesced, and verified credential/status snapshots are reused while `usage.sqlite`, `-wal`, `-shm`, and `-journal` identities (`dev`, `ino`, `size`, `mtime`, `ctime`) remain unchanged; any change or read error fails closed and forces a fresh verification snapshot.
 
+## Account history after a Managed upgrade {#credential-history}
+
+If you migrated from 1.x to an early v2 Managed installation, a directory change may have split requests for one account across two credential indexes. After you update to a version with automatic history linking, **do not repeat the migration**. The server waits for historical backfill and verification, then checks old records against current bindings in batches. Fresh installations, external CPA deployments and upgrades with a captured source inventory do not use this recovery path.
+
+Automatic linking requires a one-to-one match across the migration boundary, the same provider and filename, and independent evidence of the same account. A filename, display name or shared project alone is not enough. Missing details or a current account with no requests can limit recovery. Linking changes the scope of historical queries only. It neither duplicates requests nor restores deleted records, live quota, cooldown or disabled state.
+
+Administrators can open **System → Usage Maintenance → Account links** (`/usage-maintenance?tab=account-links`). The tab counts only accounts awaiting confirmation. Filter by provider and status, or search by masked account or credential index. Expand a row to compare request counts and time ranges. Usage figures are snapshots from the scan. Only linked records show a combined total.
+
+Confirm only after checking that both records belong to the same account. Conflicts cannot be overridden. If evidence changes, select **Rescan** at the top of the page. Revoking a link separates the totals again. Restarts and rescans do not undo revocation; restoring a link requires explicit confirmation and revalidation.
+
+After you confirm, revoke, or restore a link here, the Monitoring Center updates its statistics when you return, even if auto-refresh is off. Your auto-refresh setting stays unchanged.
+
+Run `cpamp lineage history --target <v2-data-dir> --json` for a read-only online report. For offline revocation, stop Manager Server, run `cpamp lineage history --target <v2-data-dir> --revoke <ID> --revision <N>` with the current `id` and `revision`, then restart. Do not use runtime `rebind` for this purpose.
+
 ## Updating an existing v2 installation: signed-slot self-updates, manual upgrades, and CPA baselines
 
 Initialized or migrated v2 installations discover updates through the isolated `update-index-v2.json` channel index (`schema_version: 2`), leaving 1.x `update-index.json` and `releases/latest` untouched, and detect the active deployment variant (`docker-full`, `docker-slim`, or `native`) from the bundled `provenance.json`.

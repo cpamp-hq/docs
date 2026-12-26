@@ -110,6 +110,8 @@ CPA_MANAGER_ADMIN_KEY='replace-with-a-long-random-admin-key' ./cpa-manager-plus
 5. 请求 `/status`，确认采集器状态、`lastConsumedAt`、`lastInsertedAt` 和 `lastError`。
 6. 备份迁移后的 `/data`，此时必须包含新生成的 `data.key`。
 
+如果随后从 1.x 迁移到 v2 Managed，遇到账号只显示迁移后的请求，请参阅[已迁移账号的历史用量关联](../operations/update.md#credential-history)。该功能不适用于本页的第一步 1.x 迁移。
+
 ## 回滚
 
 回滚前先停止 Plus。旧 CPA-Manager 可继续读取主要用量表和旧 `settings.setup`，但无法识别 Plus 新增的管理员凭证、bootstrap 状态和加密数据密钥。建议优先回滚到迁移前备份。
