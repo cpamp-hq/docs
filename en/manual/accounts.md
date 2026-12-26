@@ -77,6 +77,8 @@ The bar shows the last remaining percentage reported by the provider. Blue figur
 
 Model limits appear together by model group. For example, **Gemini · 5-hour limit** and **Gemini · Weekly limit** are separate windows. Any countdown in the note beside the title reflects the last check, not the current time. After an early reset, the previous window shows the interval used for the usage figures. If the original schedule differs, use the info icon to see it.
 
+For Codex, Claude, and Antigravity, **Previous window** shows the latest confirmed, independently closed period. You can see the usage recorded for that period even if it ended early or there was a gap before the current period. Showing a period does not make it a forecast basis. A refill within the same period keeps both portions in that period's totals; it does not make the portion before the refill a previous window.
+
 A gray bar and **Last remaining** indicate a stale snapshot, not the current balance. The tab hides live forecasts for that window. Expand **View usage history** when records are available, or refresh quota for a new reading.
 
 ![Example: an expired Gemini five-hour window and a weekly forecast after a refill](../../images/quota-windows.webp)
