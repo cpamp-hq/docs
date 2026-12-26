@@ -75,6 +75,12 @@ After a successful xAI OAuth quota refresh, CPAMP queries `/user?include=subscri
 
 The bar shows the last remaining percentage reported by the provider. Blue figures show usage recorded by CPAMP in this period. Purple figures estimate **total capacity for the period**, not what is left. Dollar amounts use model prices, not subscription charges. Open **Quota** in credential details for the forecast basis and estimated remaining capacity.
 
+Model limits appear together by model group. For example, **Gemini · 5-hour limit** and **Gemini · Weekly limit** are separate windows. Any countdown in the note beside the title reflects the last check, not the current time. After an early reset, the previous window shows the interval used for the usage figures. If the original schedule differs, use the info icon to see it.
+
+A gray bar and **Last remaining** indicate a stale snapshot, not the current balance. The tab hides live forecasts for that window. Expand **View usage history** when records are available, or refresh quota for a new reading.
+
+![Example: an expired Gemini five-hour window and a weekly forecast after a refill](../../images/quota-windows.webp)
+
 - **New period:** Usage starts over at normal expiry or when an early Codex reset establishes a new full window. A sliding reset time from an idle inspection alone does not establish a new period.
 - **Refill within a period:** When a Claude window or an Antigravity Claude/Gemini window regains quota without changing its expiry, earlier usage still counts. After each refill, CPAMP estimates remaining capacity from new quota readings and usage over the same interval. The time shown is when CPAMP detected the refill, not necessarily when it happened. Five-hour and weekly windows are independent.
 
