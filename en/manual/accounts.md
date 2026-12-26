@@ -71,6 +71,17 @@ After a successful xAI OAuth quota refresh, CPAMP queries `/user?include=subscri
 | xAI/Grok OAuth  | CLI billing weekly/monthly data, official API identity, and request exhaustion | Official API identity does not provide queryable cost or remaining percentages.                     |
 | Other providers | CPA credential metadata or recent response Headers                             | No common active quota API is assumed.                                                              |
 
+### Reading usage and forecasts
+
+The bar shows the last remaining percentage reported by the provider. Blue figures show usage recorded by CPAMP in this period. Purple figures estimate **total capacity for the period**, not what is left. Dollar amounts use model prices, not subscription charges. Open **Quota** in credential details for the forecast basis and estimated remaining capacity.
+
+- **New period:** Usage starts over at normal expiry or when an early Codex reset establishes a new full window. A sliding reset time from an idle inspection alone does not establish a new period.
+- **Refill within a period:** When a Claude window or an Antigravity Claude/Gemini window regains quota without changing its expiry, earlier usage still counts. After each refill, CPAMP estimates remaining capacity from new quota readings and usage over the same interval. The time shown is when CPAMP detected the refill, not necessarily when it happened. Five-hour and weekly windows are independent.
+
+For example, if you used $1,200 before a refill and $200 after it, with an estimated $1,800 left, the period shows $1,400 used and $3,200 total. Dividing cumulative usage by the provider's current used percentage would give the wrong result.
+
+If requests arrive after a quota reading, CPAMP estimates capacity using usage up to that reading. Later requests still increase recorded usage and reduce the estimated remainder. After a refill, the forecast usually shows “Calibrating” until usage advances by at least one percentage point. Missing boundaries, model scope or usage history may also prevent a forecast. A missing forecast does not mean the quota is exhausted. You can refresh quota after further use.
+
 ## Quota cooldown and account actions
 
 When quota cooldown is enabled and a supported account reaches a strict exhaustion signal, CPAMP can temporarily disable the related credential and restore it after recovery. Auto-restore only affects credentials disabled by that cooldown record; it does not override manual, inspection-owned, or authentication-failure disables.
