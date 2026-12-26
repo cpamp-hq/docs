@@ -253,7 +253,18 @@ sudo ./cpampctl upgrade --home /opt/cpamp
 
 ### Cross-generation database fences and `recovery_required` manual recovery
 
-v2 maintains monotonic `upgrade_schema_meta` and `PRAGMA user_version` downgrade fences inside SQLite: an older binary refuses to start with zero writes when encountering a newer schema generation, preventing accidental downgrade corruption. Once a new release finishes migrating and reopens business writes, CPAMP **never** silently restores an older snapshot automatically, avoiding silent loss of post-upgrade usage and configuration records. If an interrupted rollback leaves the slot state locked in `recovery_required`, or if you explicitly choose to discard post-upgrade writes and revert the database, stop the service first and run `cpamp restore-pre-migrate` as documented in [Automatic pre-upgrade snapshots and manual post-commit restore](./backup.md#automatic-pre-upgrade-snapshots-and-manual-post-commit-restore-restore-pre-migrate).
+v2 tracks database generations with `upgrade_schema_meta` and `PRAGMA user_version`. Older binaries refuse to write to a newer database. Once the new version accepts writes, CPAMP does not automatically restore an old snapshot over new data. Consider a [manual post-commit database restore](./backup.md#automatic-pre-upgrade-snapshots-and-manual-post-commit-restore-restore-pre-migrate) only after the slot transaction has ended and you accept losing subsequent writes.
+
+**After an interrupted update, preserve the original installation, mounts, slot state and snapshot.** Versions with `slot-recover` use `slot-state.json` format 2 during a transaction. This is not the database generation. Older launchers may refuse to start. Do not edit or remove the state file, switch to Bash, or run `cpamp restore-pre-migrate` separately. If `Fresh admission waiting reason=source_changed` persists, check for external SQLite clients or backup jobs still connected to the database. Close them normally. Do not delete WAL files.
+
+The Bash launcher cannot take over an active slot. It requires `flock` on Linux or `python3` on macOS to lock the data directory. Set `CPAMP_RUNTIME_JOURNAL_PATH` to an absolute path if you override it.
+
+In a private Docker PID namespace or an eligible systemd service, a compatible launcher can recover automatically after verifying that previous processes have exited. If automatic recovery is unavailable, stop the service, disable automatic restarts and confirm that no other process uses the data. Offline recovery does not start services or reverse a recorded commit or rollback decision.
+
+- **Native**: use trusted, compatible tools with the original installation and service environment, including custom systemd overrides. Substitute your absolute paths in `cpampctl recover-slot --home /opt/cpamp --launcher /opt/tools/cpamp-launcher --confirm-stopped`. If the database cannot be located, provide the original absolute `USAGE_DB_PATH`.
+- **Docker**: use a one-shot container with the original image digest, data and runtime mounts, storage identity and environment. Mount a trusted compatible launcher read-only at a separate path and use it as the entrypoint (private PID namespace, PID 1, no init) with arguments `slot-recover --mode=docker --confirm-stopped`. Do not run this inside a running container.
+
+Restart the original deployment only after recovery succeeds. Investigate any remaining processes, occupied ports or database locks rather than forcing recovery.
 
 ### Managed CPA engine updates and baseline adoption
 

@@ -253,7 +253,18 @@ sudo ./cpampctl upgrade --home /opt/cpamp
 
 ### 跨代际数据库围栏与 `recovery_required` 人工恢复
 
-v2 在 SQLite 中维护单调递增的 `upgrade_schema_meta` 与 `PRAGMA user_version` 降级围栏：旧版本二进制检测到高代际数据库时会在零写入状态下拒绝启动，防止误回退损坏数据。新版本完成迁移并开放业务写入后，系统**不会**静默自动还原旧快照，以免无声丢弃升级后新产生的用量与配置记录。若自动回滚异常中断使槽位状态进入 `recovery_required` 横幅锁定态，或确需放弃升级后新增写入并人工回退数据库，请先停止服务再按[升级前自动快照与事后人工恢复](./backup.md#升级前自动快照与事后人工恢复-restore-pre-migrate)执行 `cpamp restore-pre-migrate`。
+v2 使用 `upgrade_schema_meta` 与 `PRAGMA user_version` 记录数据库代际。旧程序遇到更高代际的数据库会拒绝写入。新版本已开放写入后，不会自动恢复旧快照，以免覆盖新增数据。只有在槽位事务已经结束且明确接受丢失后续写入时，才考虑[事后人工恢复数据库](./backup.md#升级前自动快照与事后人工恢复-restore-pre-migrate)。
+
+**升级中断时先保留原安装、挂载、槽位状态和快照。** 支持 `slot-recover` 的版本在事务期间使用 `slot-state.json` 格式 2，这不是数据库代际。旧启动器可能拒绝启动。不要删改状态文件、切换到 Bash 或单独运行 `cpamp restore-pre-migrate`。若日志持续出现 `Fresh admission waiting reason=source_changed`，请检查外部 SQLite 客户端或备份任务是否仍连接数据库，正常关闭它们，不要删除 WAL 文件。
+
+Bash 启动器不能接管活动槽位。使用 Bash 时，Linux 需要 `flock`，macOS 需要 `python3` 来锁定数据目录。自定义 `CPAMP_RUNTIME_JOURNAL_PATH` 必须使用绝对路径。
+
+在具备独立 PID 空间的 Docker 或符合条件的 systemd 服务中，兼容启动器确认旧进程已退出后可自动恢复。如果不能自动恢复，请停止原服务、禁用自动重启并确认没有其他进程访问这些数据。离线恢复不会启动服务，也不会覆盖已经确定的提交或回滚决定。
+
+- **Native**：使用可信兼容版本的工具，保留原安装目录和服务环境（包括自定义 systemd 配置）。将示例路径替换为实际绝对路径：`cpampctl recover-slot --home /opt/cpamp --launcher /opt/tools/cpamp-launcher --confirm-stopped`。若无法确定数据库位置，请提供原服务的绝对 `USAGE_DB_PATH`。
+- **Docker**：使用原镜像摘要、原数据与运行时挂载、存储标识和环境创建一次性容器。将可信兼容的启动器只读挂载到独立路径并设为入口（私有 PID 空间、PID 1、不启用 init），参数为 `slot-recover --mode=docker --confirm-stopped`。不要在运行中的容器里执行该命令。
+
+仅在恢复成功后重新启动原部署。若仍提示存在活动进程、端口或数据库锁，先排查占用，不要强行解除。
 
 ### 内置 CPA 引擎更新与切回内置基线
 
