@@ -154,6 +154,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 ```bash
 xattr -dr com.apple.quarantine ./cpamp-native-v2_<tag>_darwin_arm64
 cd ./cpamp-native-v2_<tag>_darwin_arm64
+mkdir -p ./data
 USAGE_DATA_DIR="$PWD/data" ./bin/cpamp initialize
 ./cpampctl install --home "$PWD"
 ./cpampctl status
@@ -179,8 +180,9 @@ USAGE_DATA_DIR="$PWD/data" ./bin/cpamp initialize
 ```powershell
 Unblock-File .\cpamp-native-v2_<tag>_windows_amd64.zip
 Expand-Archive .\cpamp-native-v2_<tag>_windows_amd64.zip -DestinationPath .\cpamp
-cd .\cpamp
+cd .\cpamp\cpamp-native-v2_<tag>_windows_amd64
 Get-ChildItem -Recurse . | Unblock-File
+New-Item -ItemType Directory -Force .\data | Out-Null
 $env:USAGE_DATA_DIR = "$PWD\data"
 .\bin\cpamp.exe initialize
 .\cpampctl.ps1 start
