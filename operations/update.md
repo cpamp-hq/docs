@@ -113,7 +113,8 @@ bash bin/upgrade-cpamp-v2.sh --state-dir /srv/cpamp/upgrade-state --rollback
 Linux（`linux/amd64` 与 `linux/arm64`）原生包部署（`v1.14.x`）同样不需要手动拼接多条底层 CLI。校验并解压与宿主机同架构的 `cpamp-native-v2_<ver>_linux_amd64.tar.gz` 或 `cpamp-native-v2_<ver>_linux_arm64.tar.gz`（`linux_arm64` 自 `v2.0.0-beta.3+` 起提供）到 `/opt/cpamp`（或先解压在 `/opt/cpamp` 之外再运行 `./cpampctl migrate-from-v1 --home /opt/cpamp` 自动发布包文件）后，使用内置 `cpampctl migrate-from-v1` 完成引导迁移；包布局与服务细节见 [原生包部署](../deployment/native.md#migrate-from-v1)。
 
 - **root 与 `ProtectHome=true` 约束**：`--confirm` 与 `--rollback` 必须通过 `sudo` 以 root 运行（dry-run 也建议加 `sudo`）。由于 `cpamp.service` 设置了 `ProtectHome=true`，1.x 数据目录（`--from-data-dir` 或自动探测）、可选 1.x CPA 目录（`--from-cpa-dir` 或 `<from-home>/cpa`）、目标 `--home`、目标 `USAGE_DATA_DIR` 与 `CPAMP_RUN_DIR` 均**不得**位于 `/home`、`/root` 或 `/run/user` 下；命中任一路径时命令会在停止 1.x 前直接拒绝。
-- **空目标与 CPA v8 要求**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空且不与 1.x 目录或 `--state-dir` 重叠，路径与祖先目录不得含符号链接；若原 1.x 托管了 CPA，停机前须已升级至 **CPA v8**（不在 `<from-home>/cpa` 时显式传入 `--from-cpa-dir <v1-cpa-dir>`）。
+- **空目标与 CPA v8 要求**：目标 `USAGE_DATA_DIR`（默认 `<home>/data`）必须为空且不与 1.x 目录或 `--state-dir` 重叠，路径与祖先目录不得含符号链接；若原 1.x 托管了 CPA，停机前须已升级至 **CPA v8**（推荐 `v8.1.29`；不在 `<from-home>/cpa` 时显式传入 `--from-cpa-dir <v1-cpa-dir>`）。若 1.x CPA 的 `config.yaml` 为未声明 `config-version: 8` 的 v7 布局，须传 `--from-cpa-version <8.x>`（别名 `--cpa-version`）确认 CPA v8 发行版（`v8.0.0+`），该值写入 `<home>/cpamp.env` 的 `CPAMP_UPGRADE_CPA_VERSION`；其他 `config-version` 值直接拒绝。若 1.x CPA 由独立 systemd 单元运行，传 `--from-cpa-service <unit>` 让迁移停止并禁用该服务、并在失败或 `--rollback` 时恢复；否则检测到仍引用 `--from-cpa-dir` 的在运行 1.x CPA 进程时会在暂存迁移前拒绝。
+- **监听地址与常用选项**：`--http-addr <ADDR>` 设置公开 Ingress 监听地址（默认 `0.0.0.0:18317`），并同时持久化到 systemd unit 与 `<home>/cpamp.env` 的 `HTTP_ADDR`；前置本地反向代理时推荐 `--http-addr 127.0.0.1:18317`。其余常用选项包括 `--source-version <v1.14.x>`（默认 `v1.14.10`）、`--state-dir <dir>`（默认 `/var/lib/cpamp-v2-upgrade`）、`--service-name <unit>`（默认 `cpamp.service`）与 `--scratch-dir <dir>`（大库临时 scratch 分流）。
 
 ```bash
 # 1. 只读 dry-run：检查 1.x unit/env/data/CPA 并打印完整计划（不停止 1.x，不写入文件）
@@ -130,10 +131,11 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 \
   --confirm
 ```
 
-1. `--confirm` 会停止原 1.x 服务，依次执行 `upgrade preflight` → `upgrade run` → `upgrade reconcile`，**字节级只读保留原 1.x 数据**，在 `--state-dir`（默认 `/var/lib/cpamp-v2-upgrade`）写入 `0600` 迁移清单并在 `<home>/cpamp.env`（`0600`）写入 `CPAMP_UPGRADE_*`，随后安装并启动启用了 `upgrade-worker` 的 `cpamp.service`（切勿执行 `cpamp initialize`）。
+1. `--confirm` 会停止原 1.x 服务，依次执行 `upgrade preflight` → `upgrade run` → `upgrade reconcile`，**字节级只读保留原 1.x 数据**，在 `--state-dir`（默认 `/var/lib/cpamp-v2-upgrade`）写入 `0600` 迁移清单并在 `<home>/cpamp.env`（`0600`）写入 `CPAMP_UPGRADE_*`（含按需 `CPAMP_UPGRADE_CPA_VERSION`、`CPAMP_PUBLIC_ORIGIN` 与 `HTTP_ADDR`），随后安装并启动启用了 `upgrade-worker` 的 `cpamp.service`（切勿执行 `cpamp initialize`）。
 2. 如需后续修改 `CPAMP_PUBLIC_ORIGIN`，在保留 `/opt/cpamp/cpamp.env` 的 `0600` 权限与现有变量后执行 `sudo systemctl restart cpamp.service`。随后打开 `https://<public-origin>/.well-known/cpamp-bootstrap/ui`，使用**原 1.x Manager 管理员密钥**登录并完成对账确认、CPA 与前缀配置和验证，再点击 **激活（Activate）**。
 3. **Linux Native 原地激活切换**：点击激活时，`upgrade-worker` 向 `cpamp-launcher` 发送 `SIGUSR1`，触发有序排空与**同 PID 原地 `unix.Exec`**，直接在 `cpamp.service`（`Restart=on-failure`）下切换至正常 v2 服务并自动剥离 `CPAMP_UPGRADE_*`。此后始终使用 `sudo systemctl stop/start/restart cpamp.service` 管理服务，不要用 `cpampctl start/stop/restart` 绕过 `systemd`。
-4. **显式回滚**：激活前或需要中止迁移时运行以下命令，将停止并禁用 `cpamp.service`、恢复并启动原 1.x 服务且不触碰原 1.x 数据（保留 v2 目录与备份归档供排查；若使用过自定义 `--state-dir` 请一并传入）：
+4. **激活后验收**：`sudo /opt/cpamp/cpampctl access show` 会读取实例 unit 与 `<home>/cpamp.env` 并自动提供 `CPAMP_INGRESS_CONTROL_URL`（默认 `http://127.0.0.1:18320`）；也可直接用 `bin/cpamp access show --ingress-control-url URL` 或设置 `CPAMP_INGRESS_CONTROL_ADDR`。`cpamp access show` 默认依次探测 Docker（`127.0.0.1:9082`）与 Native（`127.0.0.1:18320`）回环控制监听（显式指定控制地址时不回退）。控制台验证需携带 `Accept: text/html`（例如 `curl -sI -H 'Accept: text/html' https://<public-origin>/<control-prefix>`）；不带该头返回 404 属于预期。迁移完成输出亦会打印监听地址、设置 `--public-origin` 时的 Nginx 参考片段与该验证提示。
+5. **显式回滚**：激活前或需要中止迁移时运行以下命令，将停止并禁用 `cpamp.service`、恢复并启动原 1.x 服务及 `--from-cpa-service` 记录的 1.x CPA 服务且不触碰原 1.x 数据（保留 v2 目录与备份归档供排查；若使用过自定义 `--state-dir` 请一并传入）：
 
 ```bash
 sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
@@ -143,7 +145,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 
 自 `v2.0.0-beta.6+` 起，macOS（`darwin/amd64`、`darwin/arm64`）与 Windows（`windows/amd64`、`windows/arm64`）原生包也内置了 `migrate-from-v1`，采用单用户非 root 模型运行（无需 `sudo`，也不受 Linux `ProtectHome=true` 限制），但具有以下明确边界：
 
-- **仅迁移 1.x Manager 数据**：macOS 与 Windows 上的 `migrate-from-v1` 当前仅迁移 1.x Manager 数据，传入 `--from-cpa-dir` 或 `--external-cpa-url` 会直接拒绝。迁移完成后，在 Upgrade UI 中初始化内置官方 CPA `v8.1.29` 或连接外部 CPA。
+- **仅迁移 1.x Manager 数据**：macOS 与 Windows 上的 `migrate-from-v1` 当前仅迁移 1.x Manager 数据，传入 `--from-cpa-dir`、CPA 版本/服务参数（`--from-cpa-version`/`--cpa-version`、`--from-cpa-service`）或 `--external-cpa-url` 会直接拒绝。迁移完成后，在 Upgrade UI 中初始化内置官方 CPA `v8.1.29` 或连接外部 CPA。
 - **macOS（`./cpampctl`）**：若 Gatekeeper 拦截，先执行 `xattr -dr com.apple.quarantine <extracted-dir>`；先执行只读 `--dry-run`（支持 `--from-home <1.x-dir>` 或 `--from-dir <1.x-dir>`），确认后再传 `--confirm`（可选 `--home <v2-dir>`、`--scratch-dir <dir>`）。
 
 ```bash
@@ -207,6 +209,20 @@ v2 单容器 Docker 中 `/data` 采用 `0:10002` 与 sticky + 同组可写权限
 - **按文件系统分盘的并发阶段峰值预检与 `--scratch-dir` 分流**：`upgrade preflight` 按底层文件系统（含 Linux `overlay2` 保守合并）分别核算 `target`、`--bundle` 与 `--scratch-dir`（或 `TMPDIR`）在各并发阶段的峰值占用，而不是套用单一固定倍数。若主盘空间紧凑，`bin/upgrade-cpamp-v2.sh` 与 `cpampctl migrate-from-v1` 均支持在干跑与正式迁移时传入 `--scratch-dir <独立目录>` 将临时工作区放到另一块磁盘。
 - **按大小缩放的快照预算与状态复用（最高 20 秒）**：源库核验读取（凭据认证、启动已准备目标探测、对账状态读取与保留目标状态轮询）按文件大小线性缩放预算（`32 MiB/s`，最高放宽至 **`20s`**），与前端 **`25s`** 轮询/认证超时阈值对齐；并发轮询自动合并（coalesce），且当 `usage.sqlite`、`-wal`、`-shm` 与 `-journal` 文件的系统身份（`dev`、`ino`、`size`、`mtime`、`ctime`）未变化时复用已验证状态，任意变更或读错即故障关闭并重新核验。
 
+## 已迁移账号的历史用量关联 {#credential-history}
+
+如果先从 1.x 迁到早期 v2 Managed，认证目录变化可能使同一账号的请求分在两个索引下。升级到支持自动关联的版本后，无须重跑迁移。服务会在启动后等历史回填和校验结束，再分批核对旧记录和当前绑定。全新安装、外部 CPA 和已有升级凭据清单的实例不走这条补关联流程。
+
+只有同一供应商、同名文件、独立账号身份一致且活动时间分处迁移前后的一对一匹配才自动关联。文件名、显示名或共享项目相同都不足以证明身份。若缺少历史明细或当前账号还没有请求，结果可能不完整。关联只改变历史查询范围，不复制请求，不恢复已删除的明细，也不改变实时额度、冷却或禁用状态。
+
+管理员可打开**系统管理 → 用量维护 → 账号关联**（`/usage-maintenance?tab=account-links`）。标签上的数字只统计待确认的账号。页面顶部说明当前扫描进度或正在等待的前置条件（升级校验或历史用量回填），扫描完成后会汇总已检查的凭据数量及暂无新调用的条数。默认优先显示待确认、存在冲突和已关联的记录，可通过页面控制栏按供应商、状态筛选或搜索账号与凭证索引，再展开记录核对历史与当前两段的请求数、Token 与活跃时间范围。账号默认脱敏显示；管理员可点击右上角的**脱敏 / 完整**按钮，按需查看仍有效且与扫描记录一致的账号邮箱（凭证索引、文件名与确认弹窗始终保持脱敏，离开页面后自动恢复脱敏）。列表用量是扫描时的快照：未关联记录分别显示历史与当前两段快照，只有已关联的记录才显示合计。
+
+若某条记录标记为**待新用量**，说明该凭据升级后尚未产生新请求；系统需要等该账号发出首条新请求后再自动触发核验，手动点击**重新扫描**不会替代首次请求。确认前请核实两段记录是否属于同一账号。明确冲突不能强制关联；证据已变化时，请在页面顶部选择**重新扫描**（前置升级校验或历史回填未完成时不可重扫）。撤销后两段统计重新分开，重启或重扫不会自动恢复。恢复关联需要再次确认并通过校验。
+
+在此页面确认、撤销或恢复关联后，返回监控中心时会更新统计，即使关闭了自动刷新也无需手动刷新。此操作不会更改自动刷新设置。
+
+命令行可用 `cpamp lineage history --target <v2 数据目录>`（或追加 `--json`）在线只读查看扫描进度、等待原因及记录明细。确需离线撤销时，先停止 Manager Server，再用当前结果中的 `id` 和 `revision` 执行 `cpamp lineage history --target <v2 数据目录> --revoke <ID> --revision <N>`，然后重启。不要将运行时 `rebind` 当成补关联命令。
+
 ## 既有 v2 实例升级：签名槽位自更新、手动换版与 CPA 基线
 
 已完成初始化或迁移的 v2 实例通过独立的 `update-index-v2.json`（`schema_version: 2`）发现更新，不会读取或影响 1.x 的 `update-index.json`，并按内置 `provenance.json` 自动识别当前运行形态（`docker-full`、`docker-slim`、`native`）。
@@ -237,7 +253,18 @@ sudo ./cpampctl upgrade --home /opt/cpamp
 
 ### 跨代际数据库围栏与 `recovery_required` 人工恢复
 
-v2 在 SQLite 中维护单调递增的 `upgrade_schema_meta` 与 `PRAGMA user_version` 降级围栏：旧版本二进制检测到高代际数据库时会在零写入状态下拒绝启动，防止误回退损坏数据。新版本完成迁移并开放业务写入后，系统**不会**静默自动还原旧快照，以免无声丢弃升级后新产生的用量与配置记录。若自动回滚异常中断使槽位状态进入 `recovery_required` 横幅锁定态，或确需放弃升级后新增写入并人工回退数据库，请先停止服务再按[升级前自动快照与事后人工恢复](./backup.md#升级前自动快照与事后人工恢复-restore-pre-migrate)执行 `cpamp restore-pre-migrate`。
+v2 使用 `upgrade_schema_meta` 与 `PRAGMA user_version` 记录数据库代际。旧程序遇到更高代际的数据库会拒绝写入。新版本已开放写入后，不会自动恢复旧快照，以免覆盖新增数据。只有在槽位事务已经结束且明确接受丢失后续写入时，才考虑[事后人工恢复数据库](./backup.md#升级前自动快照与事后人工恢复-restore-pre-migrate)。
+
+**升级中断时先保留原安装、挂载、槽位状态和快照。** 支持 `slot-recover` 的版本在事务期间使用 `slot-state.json` 格式 2，这不是数据库代际。旧启动器可能拒绝启动。不要删改状态文件、切换到 Bash 或单独运行 `cpamp restore-pre-migrate`。若日志持续出现 `Fresh admission waiting reason=source_changed`，请检查外部 SQLite 客户端或备份任务是否仍连接数据库，正常关闭它们，不要删除 WAL 文件。
+
+Bash 启动器不能接管活动槽位。使用 Bash 时，Linux 需要 `flock`，macOS 需要 `python3` 来锁定数据目录。自定义 `CPAMP_RUNTIME_JOURNAL_PATH` 必须使用绝对路径。
+
+在具备独立 PID 空间的 Docker 或符合条件的 systemd 服务中，兼容启动器确认旧进程已退出后可自动恢复。如果不能自动恢复，请停止原服务、禁用自动重启并确认没有其他进程访问这些数据。离线恢复不会启动服务，也不会覆盖已经确定的提交或回滚决定。
+
+- **Native**：使用可信兼容版本的工具，保留原安装目录和服务环境（包括自定义 systemd 配置）。将示例路径替换为实际绝对路径：`cpampctl recover-slot --home /opt/cpamp --launcher /opt/tools/cpamp-launcher --confirm-stopped`。若无法确定数据库位置，请提供原服务的绝对 `USAGE_DB_PATH`。
+- **Docker**：使用原镜像摘要、原数据与运行时挂载、存储标识和环境创建一次性容器。将可信兼容的启动器只读挂载到独立路径并设为入口（私有 PID 空间、PID 1、不启用 init），参数为 `slot-recover --mode=docker --confirm-stopped`。不要在运行中的容器里执行该命令。
+
+仅在恢复成功后重新启动原部署。若仍提示存在活动进程、端口或数据库锁，先排查占用，不要强行解除。
 
 ### 内置 CPA 引擎更新与切回内置基线
 

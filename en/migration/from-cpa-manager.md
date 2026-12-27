@@ -110,6 +110,8 @@ CPA_MANAGER_ADMIN_KEY='replace-with-a-long-random-admin-key' ./cpa-manager-plus
 5. Request `/status` and confirm collector status, `lastConsumedAt`, `lastInsertedAt`, and `lastError`.
 6. Back up the migrated `/data`; it must now include the newly generated `data.key`.
 
+If you subsequently migrate from 1.x to v2 Managed and only see requests made after migration, see [Account history after a Managed upgrade](../operations/update.md#credential-history). This does not apply to the initial move to 1.x described here.
+
 ## Rollback
 
 Stop Plus before rollback. The old CPA-Manager can still read the main usage tables and old `settings.setup`, but it cannot understand the new admin credential, bootstrap state, or encrypted data key. Prefer rolling back to the pre-migration backup.

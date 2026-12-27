@@ -26,12 +26,15 @@ Keep `auth_index` stable in multi-account deployments. File-name-only identity i
 
 - Switch across top workspace tabs for **Credentials**, **Health Check** (`/accounts?view=health`), and **OAuth Rules** (`/accounts?view=oauth`, for OAuth model exclusions and rules).
 - Refresh the credential list or explicitly refresh Provider quota for one credential.
+- Percentage-based quota windows in the table and cards show progress, usage and forecast figures when available, and reset time. Open the **Quota** tab in the credential details to see model groups, provider notes, or why a forecast is unavailable.
 - Paste JSON, upload, download, edit, disable, restore, or delete credentials.
 - Filter by search, provider, state, plan (the **Plan filter** supports multi-select OR matching across plans, single-item unchecking, and one-click **Reset to all plans**), quota window, or operational state; sort the list by **Plan remaining** (remaining paid subscription time, placing accounts without an expiry last), remaining quota, reset time, priority, recent requests, or creation time.
 - Pin credentials you watch from the inline button next to each credential name. Pinned credentials stay at the top in pin order across providers and plans, but filters still apply. Pins are stored only in the current browser and are hidden in selection mode.
 - Batch change priority or enabled state, and toggle WebSockets for selected Codex credentials.
 - Inspect overview, settings, supported models, quota history, and diagnostic evidence; when an enabled third-party plugin on `CPA >= v8.1.29` declares an Extension Manifest for an external provider it owns on the server, the workspace also surfaces plugin provider branding (including dark-mode `logoDark`) and lazy-mounted `account-detail` extension tabs (strictly isolated from built-in providers and never exposing raw credentials or management keys; see [Third-party plugin development](../reference/plugin-development.md)).
+- The **Models** tab count loads when you open credential details, without selecting the tab first. It counts all entries in that tab, including excluded models, regardless of search or filters.
 - View, add, edit, or clear per-credential **Model aliases** (`model_aliases`) in Credential **Settings** (the Models section), with compatible reading and CPA-precedence merging across legacy `model-aliases` and alias entries under `models`: supports model `name`, unique `alias` (distinct from `name`), optional `display-name`, `fork` (keep the original model in `/v1/models`), and `force-mapping` (rewrite the response `model` field to the alias). All mutations run strictly through CPA v8 `/v8/management/credentials` so CPA synchronously refreshes `Attributes["model_aliases"]` and `/v1/models` on save, while preserving non-alias `models` entries, non-alias Vertex `openapi` rules with custom properties, and existing `model_aliases` during unrelated credential edits.
+  To create a mapping, select **Add alias** next to the **Model aliases** heading, enter the source model and alias, and save the settings.
 - Run local or Manager Server Codex/xAI inspection from the health workspace.
 
 If you are unsure whether an account is still needed, disable it before deleting it. Disable preserves history joins; deletion makes later inspection, quota, and action tracking harder.
@@ -68,6 +71,25 @@ After a successful xAI OAuth quota refresh, CPAMP queries `/user?include=subscri
 | Claude          | Base quota, weekly quota, model-scoped limits, and forecast state (`Calibrating` / `Insufficient data`) | Scoped limits can be duplicated, missing, or inactive; CPAMP groups them by identity and freshness. After an early reset it enters **Calibrating** (pausing percentage projection), and when evidence is incomplete or misaligned it shows **Insufficient data** without forecasting. |
 | xAI/Grok OAuth  | CLI billing weekly/monthly data, official API identity, and request exhaustion | Official API identity does not provide queryable cost or remaining percentages.                     |
 | Other providers | CPA credential metadata or recent response Headers                             | No common active quota API is assumed.                                                              |
+
+### Reading usage and forecasts
+
+The bar shows the last remaining percentage reported by the provider. Blue figures show usage recorded by CPAMP in this period. Purple figures estimate **total capacity for the period**, not what is left. Dollar amounts use model prices, not subscription charges. Open **Quota** in credential details for the forecast basis and estimated remaining capacity.
+
+Model limits appear together by model group. For example, **Gemini · 5-hour limit** and **Gemini · Weekly limit** are separate windows. Any countdown in the note beside the title reflects the last check, not the current time. After an early reset, the previous window shows the interval used for the usage figures. If the original schedule differs, use the info icon to see it.
+
+For Codex, Claude, and Antigravity, **Previous window** shows the latest confirmed, independently closed period. You can see the usage recorded for that period even if it ended early or there was a gap before the current period. Showing a period does not make it a forecast basis. A refill within the same period keeps both portions in that period's totals; it does not make the portion before the refill a previous window.
+
+A gray bar and **Last remaining** indicate a stale snapshot, not the current balance. The tab hides live forecasts for that window. Expand **View usage history** when records are available, or refresh quota for a new reading.
+
+![Example: an expired Gemini five-hour window and a weekly forecast after a refill](../../images/quota-windows.webp)
+
+- **New period:** Usage starts over at normal expiry or when an early Codex reset establishes a new full window. A sliding reset time from an idle inspection alone does not establish a new period.
+- **Refill within a period:** When a Claude window or an Antigravity Claude/Gemini window regains quota without changing its expiry, earlier usage still counts. After each refill, CPAMP estimates remaining capacity from new quota readings and usage over the same interval. The time shown is when CPAMP detected the refill, not necessarily when it happened. Five-hour and weekly windows are independent.
+
+For example, if you used $1,200 before a refill and $200 after it, with an estimated $1,800 left, the period shows $1,400 used and $3,200 total. Dividing cumulative usage by the provider's current used percentage would give the wrong result.
+
+If requests arrive after a quota reading, CPAMP estimates capacity using usage up to that reading. Later requests still increase recorded usage and reduce the estimated remainder. After a refill, the forecast usually shows “Calibrating” until usage advances by at least one percentage point. Missing boundaries, model scope or usage history may also prevent a forecast. A missing forecast does not mean the quota is exhausted. You can refresh quota after further use.
 
 ## Quota cooldown and account actions
 
