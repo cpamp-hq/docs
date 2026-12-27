@@ -28,8 +28,6 @@ If a client fails to request a model, first check whether the model is visible h
 
 A visible model does not guarantee requests will succeed. Auth, quota, upstream state, and routing rules can still fail.
 
-**Runtime Status** waits for the first configuration read to finish before requesting models. Refresh clicks while it waits are combined into one read. Refreshes do not wait once configuration is loaded.
-
 ## Clear login storage
 
 Clear login storage removes saved panel connection information from the current browser. Use it when:
