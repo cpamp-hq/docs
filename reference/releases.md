@@ -8,7 +8,7 @@ v2 的主要镜像仓库为 `seakee/cpamp`（Docker Hub）和 `ghcr.io/cpamp-hq/
 
 当前源码具备覆盖 `linux/amd64` 与 `linux/arm64` 的双架构单镜像 `slim` / `full` 构建 target：`slim` 在向导中按固定摘要获取与当前架构匹配的官方 CPA `v8.1.29`，`full` 内置同版 CPA。它们是构建能力，**不是单镜像正式发布或滚动标签已可用的证明**。从源码本地构建请自选 `cpamp:full-local` / `slim-local`，不要覆盖本机 1.x 的 `:latest`；源码中的 `docker-compose.yml` 不是下载资产，部署示例见 [v2 Docker 安装](../deployment/docker.md)。
 
-Docker 单镜像（`slim` / `full`）与离线签名槽位包（`cpamp-slot`）的目标平台定义为 **`linux/amd64` 与 `linux/arm64`**：已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 为 `linux/amd64` 单架构并内置官方 CPA `v8.0.55`；`v2.0.0-beta.3`–`v2.0.0-beta.7` 提供 `linux/amd64` 与 `linux/arm64` 双架构并内置官方 CPA `v8.1.12`；自已发布的 **`v2.0.0-rc.1`** 起（含即将发布的 `v2.0.0-rc.2`）内置官方 CPA 基线已升级至 **`v8.1.29`**。Native 原生包在 `v2.0.0-beta.3`–`beta.5` 提供 `linux/amd64` 与 `linux/arm64`，自 **`v2.0.0-beta.6+`** 起扩展至 **6 个平台**（`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`）。其中 macOS 与 Windows 首版为**未签名二进制**（尚未加入 Apple 公证或 Windows Authenticode 签名，见 [原生部署](../deployment/native.md) 的隔离属性/解锁说明），`windows/amd64` 已在 Windows 11 实机验证，而 `windows/arm64` 当前仅完成交叉编译与 PE 头 + SHA-256 校验（尚无原生 ARM64 硬件验证）。单镜像 Docker 变体角色统一为无 `v` 前缀标签的 `slim`（`<semver>`，如 `2.0.0-rc.1`）与 `full`（`<semver>-full`，如 `2.0.0-rc.1-full`），且严禁改写 1.x 的 `:latest`、`:preview`、`:1` 与 `:1.x` 标签。安装前必须核对真实 Release 的同版镜像 `@sha256` 摘要（多架构 OCI Image Index 或对应平台 manifest）、平台与 Compose 是否一致。
+Docker 单镜像（`slim` / `full`）与离线签名槽位包（`cpamp-slot`）的目标平台定义为 **`linux/amd64` 与 `linux/arm64`**：已发布的 `v2.0.0-beta.1` 与 `v2.0.0-beta.2` 为 `linux/amd64` 单架构并内置官方 CPA `v8.0.55`；`v2.0.0-beta.3`–`v2.0.0-beta.7` 提供 `linux/amd64` 与 `linux/arm64` 双架构并内置官方 CPA `v8.1.12`；自已发布的 **`v2.0.0-rc.1`** 起（含已发布的 `v2.0.0-rc.2`–`v2.0.0-rc.6`）内置官方 CPA 基线已升级至 **`v8.1.29`**。Native 原生包在 `v2.0.0-beta.3`–`beta.5` 提供 `linux/amd64` 与 `linux/arm64`，自 **`v2.0.0-beta.6+`** 起扩展至 **6 个平台**（`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/amd64`、`windows/arm64`）。其中 macOS 与 Windows 首版为**未签名二进制**（尚未加入 Apple 公证或 Windows Authenticode 签名，见 [原生部署](../deployment/native.md) 的隔离属性/解锁说明），`windows/amd64` 已在 Windows 11 实机验证，而 `windows/arm64` 当前仅完成交叉编译与 PE 头 + SHA-256 校验（尚无原生 ARM64 硬件验证）。单镜像 Docker 变体角色统一为无 `v` 前缀标签的 `slim`（`<semver>`，如 `2.0.0-rc.6`）与 `full`（`<semver>-full`，如 `2.0.0-rc.6-full`），且严禁改写 1.x 的 `:latest`、`:preview`、`:1` 与 `:1.x` 标签。安装前必须核对真实 Release 的同版镜像 `@sha256` 摘要（多架构 OCI Image Index 或对应平台 manifest）、平台与 Compose 是否一致。
 
 v2 Beta 发布包资产清单如下：
 
@@ -26,15 +26,15 @@ v2 预发布的 `release-info.json` 使用 `schema_version: 2`、`minimum_direct
 
 **1.x 与 v2 应用内更新严格隔离：** 1.x 实例仅读取 `update-index.json`，即使切到 `beta` 通道也绝不会看到或误装 v2 Beta；从 1.x 升级到 v2 必须按 [离线预检、copy-in 与对账](../operations/update.md) 执行。已运行的 v2 实例读取 `update-index-v2.json`：单容器 Docker 与 Linux Native 内置一键 Ed25519 签名槽位自更新、60 秒 Trial 看门狗自动回滚、在线 Managed CPA 更新与 `:full` 内置 CPA 基线回归，同时保留变体匹配的 `@sha256` 镜像命令与 `cpampctl upgrade` 原生升级指引；macOS 与 Windows Native 不支持在线槽位或在线 CPA 自更新，需手动下载对应平台新归档整包替换（详见 [既有 v2 实例升级](../operations/update.md#既有-v2-实例升级-签名槽位自更新、手动换版与-cpa-基线)）。
 
-### 已发布 `v2.0.0-beta.1`–`rc.1` 里程碑与 `v2.0.0-rc.2` 变更
+### 已发布 `v2.0.0-beta.1`–`rc.6` 里程碑
 
 - **已发布 Beta 里程碑（`v2.0.0-beta.1`–`v2.0.0-beta.7`）**：已完成 `update-index-v2.json` 通道隔离、Ed25519 签名槽位 `unix.Exec` 自更新与 60 秒看门狗自动回滚、`linux/amd64` + `linux/arm64` 双架构单镜像、六平台 Native 打包、`SQLite` 降级围栏与 `restore-pre-migrate`、`access show` 无密钥接入回显；`v2.0.0-beta.7` 进一步合入自定义 Client API Key、跨工作区偏好持久化、External Config API Key 回填、WAL 原地只读启动准入、采集器/巡检队列可靠性及离线第三方许可声明。
 - **已发布 `v2.0.0-rc.1`**：全平台内置官方 CPA 基线升级至 **`v8.1.29`**（附双架构资格验证）；Manager Server、Web 与 `management.html` 内置管理调用全量迁移至 **`/v8/management/*`**（仅对早期 v8 External 保留受限 `404`/`405` `/v0/management/*` 回退）；合入同源插件宿主、`/v8/management/plugin-routes/*` 代理与第三方插件开放接入扩展宿主（`schemaVersion: 1` Manifest、`@layer cpamp-base`、`account-detail` 抽屉标签、统一 OAuth 登录网格；详见 [第三方插件开发与开放接入](./plugin-development.md)）及低配（`1C/1G`）运行时调优。
-- **`dev` / `v2.0.0-rc.2` 变更**：
-  - **插件生态增强**：接入官方双源 **CPAMP Plugins Store**（托管默认启用可关闭、外置只读并需显式确认写入）；在 Full Web 下自动转发插件已声明的 `/v0/management/*` 路由至 `Plugin Host Bridge v1` 与 `/v8/management/plugin-routes/*`，对未加前缀的 `/v0/management/*` 请求统一返回 `404` 并在页面按需提示。
-  - **异步槽位自更新与启动准入**：自更新激活改用异步握手（`202 Accepted` + 服务端阶段持久化与刷新恢复）以规避 60 秒反代超时；已初始化 v2 存储启用有界快速启动准入（支持跨平台变更戳与未完成升级版本见证）。
-  - **原生生命周期与可靠性**：Linux `cpampctl upgrade` 与自动回滚精确保留原 `systemd` 启用状态、drop-in 与启停意图（支持 `--no-restart`）；`BaseVersion >= SlotVersion` 遇未完成 `trial`/`recovery_required` 事务时保持 fail-closed 不静默重置；修复 Windows `cpampctl.ps1` V2 启动锁路径数组解包与 Unix `cpampctl stop` 并发 PID 读取噪音。
-  - **网关、账号与计价口径**：`requests.proxy-url` 支持携带内联用户名密码（摘要与日志自动脱敏）；统一 Go/Web 跨路径 token 总量与 Gemini 独立推理计价口径；对齐 Claude 列表与详情配额重置预测；修复 External 接管密钥在旧 raw 归档删除后的用量归因恢复及采集器连续性。
+- **已发布 `v2.0.0-rc.2`**：接入官方双源 **CPAMP Plugins Store** 并在 Full Web 自动转发插件已声明的 `/v0/management/*` 路由至 `Plugin Host Bridge v1` 与 `/v8/management/plugin-routes/*`（未加前缀请求返回 `404` 并按需提示）；槽位激活改为异步握手（`202 Accepted` + 服务端阶段持久化）并上线有界快速启动准入；Linux `cpampctl upgrade` 与回滚保留原 `systemd` 状态与 `--no-restart`，冷启动保留未完成 `trial`/`recovery_required` 事务；支持 `requests.proxy-url` 内联凭据脱敏、统一 Go/Web token 与 Gemini 独立推理计价口径、对齐 Claude 预测及修复 External 接管密钥归因。
+- **已发布 `v2.0.0-rc.3`**：面向 1.x 大库升级上线「延迟历史回填」（先快速切流并在后台分批补齐历史用量及实时进度 UI）；完整打通 macOS 与 Windows 原生内置 CPA 受管模式及 1.x 到 v2 Manager 数据迁移链路；改版用量分析工作台并引入全站 SWR 缓存、防闪烁骨架屏与热路由保活；打磨凭证详情告警去重、可点击 Antigravity 验证/申诉入口、模型别名子卡片，并修复 External CPA 删除凭据 `502`、Codex 定时巡检保存 `409` 与插件商店同 ID / Logo 代理问题。
+- **已发布 `v2.0.0-rc.4`**：新增 Claude OAuth 响应头被动配额采集与共享窗口 `429` 冷却恢复；打通凭据重授与 1.x 升级后的持久化血缘关联、跨代历史查询与运行时状态衔接；上线在线衍生索引维护控制，并优化大库归档写锁、启动校验复用与 Codex 标记索引；修复 Codex 空闲 `0%` 巡检提前锁定重置时间、通用插件配额提示刷新丢失、Antigravity 重置预测对齐与含已归档记录的 1.x 升级投影。
+- **已发布 `v2.0.0-rc.5`**：新增存量托管升级的后台历史用量自动关联与「账号关联」维护页面（`/usage-maintenance?tab=account-links`），在不改写原始事件的前提下找回跨代账号历史统计并支持按需复核或撤销；改进配额周期在提前补充与微小时间抖动下的累计用量保留与剩余容量预测，统一活跃预测与过期历史展示；增强 Linux 原生更新的端口监听交接、Slot 恢复一致性与启动等待诊断，并缩短用量归档分批清理的 SQLite 写锁占用。
+- **已发布 `v2.0.0-rc.6`**：恢复配额提前重置或空窗后的上一个周期用量展示，消除窗口外稀疏归档删除触发的历史不完整误报；保留凭证管理页视图模式、脱敏、筛选与分页并隔离监控下钻筛选；明晰账号关联扫描进度、等待原因与页头筛选；统一系统更新页 CPA 引擎版本说明、移动端排版与内嵌数据库维护控件；为 Full Web 提供按管理前缀生效的 Web App Manifest，改善主屏幕独立访问体验。
 
 ## 2027-01-01 UTC 上游 `/v0/management` 移除兼容性说明
 
