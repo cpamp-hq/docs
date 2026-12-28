@@ -14,7 +14,7 @@ Default Docker upgrades no longer require assembling one-shot CLI commands by ha
 ### Step 1: prepare the script, image, and an isolated state directory
 
 1. **Pin an exact v2 image**: `--image` must be a full reference to an actual v2 release, for example the slim `seakee/cpamp:2.0.0-beta.1`, the full `seakee/cpamp:2.0.0-beta.1-full`, or a full reference with `@sha256:<digest>` (note: `v2.0.0-beta.1` / `beta.2` were `linux/amd64`-only with bundled CPA `v8.0.55`; `linux/arm64` and bundled CPA `v8.1.29` require `v2.0.0-beta.3+` (`v2.0.0-beta.3`–`v2.0.0-beta.7` bundled `v8.1.12`)). Mutable tags such as `latest`, `slim`, and `full` are refused; the script also checks the image's OCI version and 40-character revision, so a locally built image without those labels cannot be the target. Whether that version is published is covered by [Release Assets and Gates](../reference/releases.md).
-2. **Obtain and review the script**: `bin/upgrade-cpamp-v2.sh` is a single self-contained script (it embeds the `docker-compose.bind.yml` template internally). On a Docker host without a local checkout, download it directly from an exact release tag (for example `curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh`), or extract it from git (`git show v2.0.0-beta.1:bin/upgrade-cpamp-v2.sh > upgrade-cpamp-v2.sh`). Review the saved local file before running it. For all standalone v2 scripts, see [Script Deployment and Upgrade](../deployment/installer.md).
+2. **Obtain and review the script**: `bin/upgrade-cpamp-v2.sh` is a single self-contained script (it embeds the `docker-compose.bind.yml` template internally). On a Docker host without a local checkout, download it directly from the target release tag (replace `TARGET_TAG` with your target release tag, e.g. `TARGET_TAG='REPLACE_WITH_RELEASE_TAG' && curl -fsSLO "https://raw.githubusercontent.com/cpamp-hq/cpamp/${TARGET_TAG}/bin/upgrade-cpamp-v2.sh"`), or extract it from git (`git show "${TARGET_TAG}:bin/upgrade-cpamp-v2.sh" > upgrade-cpamp-v2.sh`). Review the saved local file before running it. For all standalone v2 scripts, see [Script Deployment and Upgrade](../deployment/installer.md).
 3. **Choose an isolated state directory**: `--state-dir` holds the operation manifest (no credentials). It must be outside the original Manager data and CPA configuration/authentication directories, and it must not resolve into them through symlinks, VM shared aliases, or the current working directory; the default is `.cpamp-v2-<Manager ID prefix>` under the current directory. The script refuses overlapping paths before creating anything.
 4. **Keep source data read-only**: the script retains the original 1.x containers and does not change their data, configuration, or authentication files. By default it creates separate `/data`, `/runtime`, and backup volumes; or [upgrade directly to a host directory](#host-bind-upgrade). Keep an additional copy of the original data as described in [Backup](./backup.md).
 
@@ -53,17 +53,35 @@ Open the Upgrade UI address the script prints, and sign in with the **original M
 
 Copy access details without keys from the completion page. To recover only a forgotten prefix, run [`cpamp access show`](../deployment/docker.md#recover-a-forgotten-access-prefix) in the target v2 container. This does not require rerunning the upgrade or keeping the original `--state-dir`.
 
+### Where upgraded data, credentials, and operational commands live {#where-upgraded-data-lives}
+
+The original 1.x deployment directory and containers are never overwritten in place (old containers remain stopped for explicit rollback). Newly written v2 state and Managed CPA credentials live in the new v2 target:
+
+| Deployment topology | Manager state (`usage.sqlite` / `data.key`) | Selected Runtime root (`R`) | Day-2 container / service control |
+| --- | --- | --- | --- |
+| Default Docker named-volume upgrade (without `--target-data-dir`) | Separate data volume `cpamp-v2-<id>-data` -> `/data` | Separate runtime volume `cpamp-v2-<id>-runtime` -> `/runtime` (plus backup volume) | Standalone container `cpamp-v2-<id>` (outside the original 1.x Compose project; full offline backup must archive **both `/data` and `/runtime`**) |
+| Docker host-bind upgrade (`--target-data-dir` + `--handoff-compose`) | Host `<target-data-dir>` -> `/data` | `<target-data-dir>/runtime` (`/data/runtime` in container) | Full `docker compose` invocation with `-f <compose> -f <override> --project-name <proj> --env-file <env>` from handoff output |
+| Linux / macOS / Windows Native | `<home>/data/` | `<home>/data/runtime/` | Linux: `sudo systemctl status/restart/stop/start <unit>`; macOS: `./cpampctl` or LaunchAgent; Windows: `.\cpampctl.ps1` |
+
+- **Active Managed CPA paths (same for Fresh Managed and Migrated Managed)**: live `config.yaml` and OAuth credentials live under `R/supervisor/destination/{config.yaml,auth/}`, while plugins and plugin persistent data live under `R/gateway/{plugins/,data/}`. Bootstrap `R/gateway/{config.yaml,auth/}` is not the authoritative credential directory after activation. External CPA deployments have no local Managed CPA credential directory.
+- **Logs and host permissions**: Managed CPA sets `logging-to-file: false` by default, so inspect container logs (`docker logs`) or `journalctl -u <unit>` first rather than `R/gateway/logs/`. Docker and Linux Native enforce strict multi-UID permissions (`/data` `0:10002 01771`, `supervisor/` `0:10001 0710`, `gateway/` `10001:10001 0700`); `Permission denied` on non-root host `ls` is expected—inspect with `sudo` and never run manual `chmod`/`chown -R`.
+
 ### Step 4: recovery, re-run, and explicit rollback
 
-Recovery means re-running the script with the same `--state-dir`. The script binds the original Manager/CPA identities, image, volumes, mounts, and origin; conflicting flags are refused rather than overwritten. A completed operation is not migrated again; the script never rolls back automatically and never pretends a lossless return is possible after v2 writes. After completion and activation, a rerun prints `<origin><committed-control-prefix>`. Open it as printed: do not append `/ui` or return to the retired `/.well-known/cpamp-bootstrap/ui`.
+For strictly read-only inspection of recorded phase, storage locations, and container state, run `--status` (requires a matching or newer `upgrade-cpamp-v2.sh` release that includes `--status`; zero lock creation, zero file writes, no `docker exec`, and never triggers handoff or backfill detach). To resume unfinished steps, re-run the script with the same `--state-dir`. The script binds the original Manager/CPA identities, image, volumes, mounts, and origin; conflicting flags are refused rather than overwritten. After completion and activation, a rerun prints `<origin><committed-control-prefix>`. Open it as printed without appending `/ui` or returning to the retired `/.well-known/cpamp-bootstrap/ui`.
 
 ```bash
+# Strictly read-only status, storage locations, and applicable commands (zero writes, zero container changes)
+bash upgrade-cpamp-v2.sh --state-dir '/absolute/isolated-state-directory' --status
+
+# Resume unfinished upgrade steps
 bash upgrade-cpamp-v2.sh --state-dir '/absolute/isolated-state-directory'
+
+# Explicit rollback to the original 1.x containers
 bash upgrade-cpamp-v2.sh --state-dir '/absolute/isolated-state-directory' --rollback
 ```
 
-`--rollback` is explicit: the script first checks the source identity, the verified target, and the three operation volumes, then stops that target and restarts only the old containers that were actually running before the upgrade. It does **not** migrate v2 writes back to 1.x. The v2 data, backup, and runtime volumes are retained for diagnosis and printed again. Do not continue the same operation after a rollback; a new upgrade must re-evaluate the source.
-
+`--rollback` is explicit: the script first checks the source identity, the verified target, and the operation volumes/directory, then stops that target and restarts only the old containers that were actually running before the upgrade. It does **not** migrate v2 writes back to 1.x. The v2 data, backup, and runtime storage are retained for diagnosis and printed again. Do not continue the same operation after a rollback; a new upgrade must re-evaluate the source.
 
 ### Upgrade directly to a host directory {#host-bind-upgrade}
 
@@ -85,9 +103,9 @@ Complete reconciliation, activation, and verification in the Upgrade UI as in St
 bash bin/upgrade-cpamp-v2.sh --state-dir /srv/cpamp/upgrade-state --handoff-compose
 ```
 
-Optional handoff flags: `--compose-file PATH`, `--compose-project NAME`, and `--handoff-env-file PATH`. The script writes the Compose environment and override, validates the rendered project before stopping the temporary upgrade container, and verifies the replacement before retiring it. Save the printed Compose invocation and keep the state directory, env file, and override. Do not run a separate `docker compose up` with the same bind path. If interrupted, repeat `--handoff-compose` with the same state directory to resume from the recorded checkpoint.
+Optional handoff flags: `--compose-file PATH`, `--compose-project NAME`, and `--handoff-env-file PATH`. The script writes the Compose environment and override, validates the rendered project before stopping the temporary upgrade container, and verifies the replacement before retiring it. Save the complete four-part Compose invocation (`-f <compose> -f <override> --project-name <project> --env-file <env>`) printed by the script, and retain the state directory, env file, and override. If the original Manager used `--inherit-env`, the override references `${NAME}` without storing secret values on disk, so recreating (`up -d`) requires supplying those original trusted values and avoiding conflicting ambient `COMPOSE_*`/`CPAMP_*` variables. Handoff also pins `CPAMP_IMAGE` to the local image ID, so routine control-plane updates use in-app signed-slot updates rather than bare `docker compose pull && docker compose up -d`; do not run a separate `docker compose up` against the same bind path.
 
-To return to 1.x before or after handoff, use the explicit rollback:
+For large databases upgraded with `--history-mode deferred` (and optional `--hot-window`), application activation is decoupled from historical backfill: traffic opens right after browser activation, and once background backfill completes with `canRemoveSourceMount=true` in `cpamp upgrade status --json`, run `bash bin/upgrade-cpamp-v2.sh --state-dir /srv/cpamp/upgrade-state --detach-backfill-source` on a handed-off `--target-data-dir` deployment to remove the read-only legacy source mount (`--handoff-compose` and `--detach-backfill-source` are currently supported for `--target-data-dir` upgrades, not default named-volume upgrades). If interrupted, repeat `--handoff-compose` or `--detach-backfill-source` with the same state directory to resume from the recorded checkpoint; always use `--status` for read-only inspection.
 
 ```bash
 bash bin/upgrade-cpamp-v2.sh --state-dir /srv/cpamp/upgrade-state --rollback
@@ -114,7 +132,7 @@ Linux (`linux/amd64` and `linux/arm64`) native deployments (`v1.14.x`) no longer
 
 - **Root & `ProtectHome=true` rule**: `--confirm` and `--rollback` must run as root via `sudo` (using `sudo` for the dry-run is also recommended). Because `cpamp.service` sets `ProtectHome=true`, 1.x data (`--from-data-dir` or auto-detected), optional 1.x CPA (`--from-cpa-dir` or `<from-home>/cpa`), target `--home`, target `USAGE_DATA_DIR`, and `CPAMP_RUN_DIR` must **not** reside under `/home`, `/root`, or `/run/user`; `migrate-from-v1` fails closed before stopping 1.x if any do.
 - **Empty target & CPA v8 requirement**: target `USAGE_DATA_DIR` (defaults to `<home>/data`) must be empty and non-overlapping with 1.x directories or `--state-dir`, with no symlinks on source, target, or CPA ancestors. Any managed 1.x CPA must already be upgraded to **CPA v8** before stopping (`v8.1.29` recommended; pass `--from-cpa-dir <v1-cpa-dir>` if located outside `<from-home>/cpa`). When 1.x CPA `config.yaml` uses the unversioned v7 layout without `config-version: 8`, pass `--from-cpa-version <8.x>` (alias `--cpa-version`) to confirm the CPA v8 release (`v8.0.0+`); the value is written to `<home>/cpamp.env` as `CPAMP_UPGRADE_CPA_VERSION`, and other `config-version` values are refused. If 1.x CPA runs under a separate systemd unit, pass `--from-cpa-service <unit>` so migration stops and disables it and restores it on failure or `--rollback`; otherwise any live 1.x CPA process still referencing `--from-cpa-dir` causes refusal before staging migration.
-- **Listen address & common options**: `--http-addr <ADDR>` sets the public Ingress listen address (default `0.0.0.0:18317`) and persists `HTTP_ADDR` to both the systemd unit and `<home>/cpamp.env`; use `--http-addr 127.0.0.1:18317` when fronting with a local reverse proxy. Other common options are `--source-version <v1.14.x>` (default `v1.14.10`), `--state-dir <dir>` (default `/var/lib/cpamp-v2-upgrade`), `--service-name <unit>` (default `cpamp.service`), and `--scratch-dir <dir>` (temporary scratch offload for large stores).
+- **Listen address & common options**: `--http-addr <ADDR>` sets the public Ingress listen address (default `0.0.0.0:18317`) and persists `HTTP_ADDR` to both the systemd unit and `<home>/cpamp.env`; use `--http-addr 127.0.0.1:18317` when fronting with a local reverse proxy. Other common options are `--source-version <v1.14.x>` (optional; when omitted, no version is fabricated and preflight qualifies the actual source schema), `--state-dir <dir>` (default `/var/lib/cpamp-v2-upgrade`), `--service-name <unit>` (default `cpamp.service`), `--no-systemctl` (stage files and unit without stopping 1.x or starting v2), and `--scratch-dir <dir>` (temporary scratch offload for large stores).
 
 ```bash
 # 1. Read-only dry-run: inspect 1.x unit/env/data/CPA and print the exact plan without stopping 1.x
@@ -145,15 +163,14 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 
 Starting with `v2.0.0-beta.6+`, macOS (`darwin/amd64`, `darwin/arm64`) and Windows (`windows/amd64`, `windows/arm64`) Native packages also bundle `migrate-from-v1` under a single-user non-root model (no `sudo` or Linux `ProtectHome=true` restriction), subject to the following boundaries:
 
-- **Manager data only**: `migrate-from-v1` on macOS and Windows currently migrates **1.x Manager data only** and rejects `--from-cpa-dir`, CPA version/service options (`--from-cpa-version`/`--cpa-version`, `--from-cpa-service`), and `--external-cpa-url`. After migrating Manager data, initialize the package's bundled official CPA `v8.1.29` or connect an External CPA in the Upgrade UI.
-- **macOS (`./cpampctl`)**: clear quarantine with `xattr -dr com.apple.quarantine <extracted-dir>` if Gatekeeper blocks; run read-only `--dry-run` first (accepts `--from-home <1.x-dir>` or `--from-dir <1.x-dir>`), then re-run with `--confirm` (optional `--home <v2-dir>`, `--scratch-dir <dir>`).
-
+- **Manager data only, completed via External CPA CLI**: `migrate-from-v1` on macOS and Windows currently performs offline copy-in and reconciliation for **1.x Manager data only** and rejects `--from-cpa-dir`, CPA version/service options (`--from-cpa-version`/`--cpa-version`, `--from-cpa-service`), and `--external-cpa-url`. It does not launch the Upgrade UI for Managed CPA import; after reconciliation completes, it prints **External CPA CLI continuation commands** (`external-connect`, `verify`, `start`, and `access show`). The printed `/console` prefix is only an example—replace it with your own private canonical prefix before running `verify` (committed routes are protected afterward).
+- **macOS (`./cpampctl`)**: clear quarantine with `xattr -dr com.apple.quarantine <extracted-dir>` if Gatekeeper blocks; run read-only `--dry-run` first (accepts `--from-home <1.x-dir>` or `--from-dir <1.x-dir>`), then re-run with `--confirm` (optional `--home <v2-dir>`, `--scratch-dir <dir>`), and follow the printed External CPA CLI continuation steps.
 ```bash
 ./cpampctl migrate-from-v1 --from-home <1.x-dir> --dry-run
 ./cpampctl migrate-from-v1 --from-home <1.x-dir> --confirm
 ```
 
-- **Windows (`.\cpampctl.ps1`)**: unblock with `Unblock-File <archive.zip>` (or `Get-ChildItem -Recurse <dir> | Unblock-File`) if SmartScreen blocks; preview with `--dry-run` first, then re-run with `--confirm` (optional `--scratch-dir <dir>`).
+- **Windows (`.\cpampctl.ps1`)**: unblock with `Unblock-File <archive.zip>` (or `Get-ChildItem -Recurse <dir> | Unblock-File`) if SmartScreen blocks; preview with `--dry-run` first, then re-run with `--confirm` (optional `--scratch-dir <dir>`), and follow the printed PowerShell External CPA CLI steps (use `.\bin\cpamp.exe access show --db-path ...` to query committed routes).
 
 ```powershell
 .\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run
@@ -231,7 +248,7 @@ Initialized or migrated v2 installations discover updates through the isolated `
 
 On single-container Docker (`slim` / `full`) and root-managed Linux Native (`systemd`) deployments, `cpamp-launcher` performs control-plane self-updates in-app without mounting `/var/run/docker.sock` or running a companion container (**online signed-slot self-updates are Linux-only**; macOS and Windows Native disable `slotsEnabled` and do not accept `cpamp-slot` uploads):
 
-1. **Offline Ed25519 verification and read-only slot staging**: under `System -> Updates`, stage the `host_platform`-matched `cpamp-slot_<tag>_linux_amd64.tar.gz` or `cpamp-slot_<tag>_linux_arm64.tar.gz` archive online or upload it offline (`linux_arm64` slots are emitted from `v2.0.0-beta.3+`). `cpamp-launcher` verifies `slot-manifest.json.sig` against its compile-time embedded root public key (`cpamp-root-2026-01`), checks `min_base_epoch` compatibility and every member SHA-256 digest, and extracts the static binaries and runtime seeds into `/data/runtime/cpamp/slots/<ver>/` (`0:0`, binaries `0555`, with zero write permissions for Manager `10002`, Supervisor `10001`, or Ingress `10003`).
+1. **Offline Ed25519 signature check and read-only slot staging**: under `System -> Updates`, stage the `host_platform`-matched `cpamp-slot_<tag>_linux_amd64.tar.gz` or `cpamp-slot_<tag>_linux_arm64.tar.gz` archive online or upload it offline (`linux_arm64` slots are emitted from `v2.0.0-beta.3+`). `cpamp-launcher` verifies `slot-manifest.json.sig` against its compile-time embedded root public key (`cpamp-root-2026-01`), checks `min_base_epoch` compatibility and every member SHA-256 digest, and extracts the static binaries and runtime seeds into `R/cpamp/slots/<ver>/` (where `R` is the selected Runtime root `/data/runtime`, or `/runtime` on default split-volume upgrades; `0:0`, binaries `0555`, with zero write permissions for Manager `10002`, Supervisor `10001`, or Ingress `10003`).
 2. **Async activation, online snapshot, trial write fence, and in-place `unix.Exec` handoff**: starting with `v2.0.0-rc.2`, clicking Activate immediately returns `202 Accepted` and persists stage progress on the server (`accepted -> quiescing -> snapshotting -> activating`), preventing `504` gateway timeouts behind typical 60-second reverse proxies (such as Nginx or 1Panel) during large SQLite `VACUUM INTO` snapshots and allowing browser refreshes to resume the same `attempt_id` (the initial hop from `v2.0.0-rc.1` or earlier to `v2.0.0-rc.2` still runs the older synchronous handler, so large databases should raise `proxy_read_timeout` or use a direct local port for that one-time upgrade). Once the background `<dataDir>/backups/` online snapshot and trial write fence are in place, `cpamp-launcher` drains child processes in order, replaces `PID 1` in place via `unix.Exec` without exiting the container, and runs a 60-second Trial Watchdog plus a 5-second zero-restart stability soak (`GET /health == 200` and live child processes).
 3. **Pre-commit automatic rollback and same-schema one-click rollback**: if health or stability checks fail before user writes reopen, the watchdog automatically restores the pre-stop snapshot and switches back to the previous working slot or base version; committed slots on the same SQLite `schema_generation` also support one-click rollback from the update page. The top bar, System Updates page, and `/health` report both the active running version (`version`) and the underlying image or package version (`base_version`).
 
@@ -284,13 +301,13 @@ Under Managed mode, `System -> Updates -> CPA Engine` accepts official CPA `v8` 
 
 To keep startup bounded on large databases, missing indexes for large query tables and old derived-data cleanup are not performed without limit during startup. When the console shows the offline database-maintenance banner (`databaseMaintenance.required = true`), stop the entire v2 service and run `cleanup-derived` as the Manager user (it does not delete or rewrite the authoritative `usage_events`). Offline maintenance and admin CLI commands ask you to stop Manager only on genuine lock contention, surfacing filesystem permission or symlink errors directly:
 
-For bind storage, use the original deployment’s Compose files, project, and env file on the Docker commands below (see [Host bind storage](../deployment/host-bind-storage.md)) so they target the existing instance.
+For bind storage or handoff Compose setups, pass the original deployment's Compose file, override, project name, and env file on every Docker command below (see [Host bind storage](../deployment/host-bind-storage.md)); for standalone non-Compose containers, run `docker stop` on the container and invoke a matching one-shot `docker run --rm --user 10002:10002 --entrypoint /usr/local/bin/cpamp` against the actual data mount and pinned image. Note that overriding the entrypoint executes the `cpamp` binary bundled in the base image (not an active in-app hot-update slot), so verify base-image compatibility with the current database generation first:
 
 ```bash
-docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
-  cpamp cleanup-derived --db-path /data/usage.sqlite
-docker compose up -d
+docker compose stop cpamp \
+  && docker compose run --rm --no-deps --user 10002:10002 --entrypoint /usr/local/bin/cpamp \
+    cpamp cleanup-derived --db-path /data/usage.sqlite \
+  && docker compose start cpamp
 ```
 
 For the Linux native package (`linux/amd64` and `linux/arm64`), stop the complete launcher / `systemd` service first:
