@@ -28,6 +28,10 @@ If a client fails to request a model, first check whether the model is visible h
 
 A visible model does not guarantee requests will succeed. Auth, quota, upstream state, and routing rules can still fail.
 
+If the initial configuration is still loading when you open **Runtime Status**, the page waits for that request to finish before fetching models. Repeated refresh clicks during this wait trigger just one model request. On the same connection, a failed refresh keeps the previous list visible. A successful empty response means no models are currently available.
+
+When you select **Sync upstream**, the panel fetches the model list again after the upstream sync completes. Switching to the dashboard and back during the same login session does not cancel this request. The success message shows the count from the newly fetched list.
+
 ## Clear login storage
 
 Clear login storage removes saved panel connection information from the current browser. Use it when:
