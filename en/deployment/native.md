@@ -113,9 +113,9 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 \
   --confirm
 ```
 
-- Additional options: `--source-version <v1.14.x>` (default `v1.14.10`), `--state-dir <dir>` (default `/var/lib/cpamp-v2-upgrade`), `--service-name <unit>` (default `cpamp.service`), `--from-cpa-version <8.x>` (alias `--cpa-version`; required when 1.x CPA `config.yaml` lacks `config-version: 8`), `--from-cpa-service <unit>` (stops and disables a separate 1.x CPA systemd unit during migration and restores it on failure or rollback), `--http-addr <ADDR>` (public Ingress listen address, default `0.0.0.0:18317`; persisted to both the systemd unit and `<home>/cpamp.env` `HTTP_ADDR`; `--http-addr 127.0.0.1:18317` recommended behind a local reverse proxy), and `--scratch-dir <dir>` (optional: place temporary scratch I/O on another filesystem for multi-GB `usage.sqlite` stores).
-- `--confirm` stops the 1.x service, runs `upgrade preflight` -> `upgrade run` -> `upgrade reconcile`, **preserves 1.x data byte-for-byte untouched**, writes a `0600` migration manifest in `--state-dir` and `<home>/cpamp.env` (`0600`) with `CPAMP_UPGRADE_*` (including optional `CPAMP_UPGRADE_CPA_VERSION`, `CPAMP_PUBLIC_ORIGIN`, and `HTTP_ADDR`), and installs and starts `cpamp.service` with `upgrade-worker` enabled. Never run `cpamp initialize` on a migrated installation.
-- The completion summary prints the effective listen address, an Nginx reference snippet when `--public-origin` is set, the `cpampctl access show` lookup command, and the console verification note (console requests require `Accept: text/html`).
+- Additional options: `--source-version <v1.14.x>` (optional; when omitted, no version is fabricated and preflight qualifies the actual source schema), `--state-dir <dir>` (default `/var/lib/cpamp-v2-upgrade`), `--service-name <unit>` (default `cpamp.service`), `--no-systemctl` (stage files and unit without stopping 1.x or starting v2), `--from-cpa-version <8.x>` (alias `--cpa-version`; required when 1.x CPA `config.yaml` lacks `config-version: 8`), `--from-cpa-service <unit>` (stops and disables a separate 1.x CPA systemd unit during migration and restores it on failure or rollback), `--http-addr <ADDR>` (public Ingress listen address, default `0.0.0.0:18317`; persisted to both the systemd unit and `<home>/cpamp.env` `HTTP_ADDR`; `--http-addr 127.0.0.1:18317` recommended behind a local reverse proxy), and `--scratch-dir <dir>` (optional: place temporary scratch I/O on another filesystem for multi-GB `usage.sqlite` stores).
+- `--confirm` stops the 1.x service, runs `upgrade preflight` -> `upgrade run` -> `upgrade reconcile`, **preserves 1.x data byte-for-byte untouched**, writes a `0600` migration manifest in `--state-dir` and `<home>/cpamp.env` (`0600`) with `CPAMP_UPGRADE_*` (including optional `CPAMP_UPGRADE_CPA_VERSION`, `CPAMP_PUBLIC_ORIGIN`, and `HTTP_ADDR`), and installs and starts `cpamp.service` with `upgrade-worker` enabled (with `--no-systemctl`, files and unit are staged without stopping/starting services). Never run `cpamp initialize` on a migrated installation.
+- The completion summary prints the resolved target home, data directory, active Managed CPA paths (`<data>/runtime/supervisor/destination/{config.yaml,auth/}` and `<data>/runtime/gateway/{plugins/,data/}`), `cpamp.env`, backup bundle path, effective listen address, an Nginx reference snippet when `--public-origin` is set, authoritative `sudo systemctl` lifecycle commands, the `cpampctl access show` lookup command, and the console verification note (console requests require `Accept: text/html`).
 
 **Step 2: complete Upgrade UI & activation (`SIGUSR1` same-PID re-exec)**
 
@@ -143,7 +143,7 @@ sudo /opt/cpamp/cpampctl migrate-from-v1 --rollback
 
 `cpampctl access show [--home DIR] [--service-name NAME] [--unit-dir DIR] [cpamp args...]` reads the instance unit and `<home>/cpamp.env` and supplies `CPAMP_INGRESS_CONTROL_URL` automatically (default `http://127.0.0.1:18320`), so no manual `USAGE_DATA_DIR` export is needed; `bin/cpamp access show` remains available with `--ingress-control-url URL` or `CPAMP_INGRESS_CONTROL_ADDR`. By default `cpamp access show` probes the Docker (`127.0.0.1:9082`) and Native (`127.0.0.1:18320`) loopback control listeners in order; an explicit control URL probes only that target.
 
-`--rollback` stops and disables `cpamp.service`, restores and restarts the recorded 1.x service and any `--from-cpa-service` 1.x CPA service if it was originally enabled/active, and leaves 1.x data untouched (retaining the v2 directory and backup bundle for diagnostics).
+`--rollback` stops and disables `cpamp.service`, restores and restarts the recorded 1.x service and any `--from-cpa-service` 1.x CPA service if it was originally enabled/active, and leaves 1.x data untouched (retaining the v2 directory and backup bundle for diagnostics). When `--no-systemctl` is passed (or `systemctl` is unavailable), systemd lifecycle calls are skipped—rollback records the rolled-back state and prints manual systemd steps to stop v2 and restore 1.x units.
 
 ### macOS (darwin/amd64 and darwin/arm64)
 
@@ -160,7 +160,7 @@ USAGE_DATA_DIR="$PWD/data" ./bin/cpamp initialize
 ./cpampctl status
 ```
 
-- **1.x → v2 migration (Manager data only)**: Run `./cpampctl migrate-from-v1 --from-home <1.x-dir> --dry-run` (or `--from-dir <1.x-dir>`) to preview, then re-run with `--confirm` (optional `--home <v2-dir>`, `--scratch-dir <dir>`). **Important**: macOS currently migrates **1.x Manager data only** (`--from-cpa-dir`, `--from-cpa-version`/`--cpa-version`, `--from-cpa-service`, and `--external-cpa-url` are rejected on macOS); configure the bundled `v8.1.29` Managed CPA or connect an External CPA in the Upgrade UI afterward.
+- **1.x → v2 migration (Manager data only, External CPA CLI completion)**: Run `./cpampctl migrate-from-v1 --from-home <1.x-dir> --dry-run` (or `--from-dir <1.x-dir>`) to preview, then re-run with `--confirm` (optional `--home <v2-dir>`, `--scratch-dir <dir>`). **Important**: macOS currently migrates **1.x Manager data only** (`--from-cpa-dir`, `--from-cpa-version`/`--cpa-version`, `--from-cpa-service`, and `--external-cpa-url` are rejected on macOS); it does not launch the Upgrade UI for Managed CPA import and instead prints External CPA CLI continuation steps (`external-connect` -> `verify` -> `./cpampctl start` -> `access show`; replace the example `/console` prefix with your own private canonical prefix before running `verify`).
 
 ```bash
 # 1. Read-only dry-run (Manager data only; rejects CPA dir/version/service and external CPA options)
@@ -189,7 +189,7 @@ $env:USAGE_DATA_DIR = "$PWD\data"
 .\cpampctl.ps1 status
 ```
 
-- **1.x → v2 migration (Manager data only)**: Run `.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run`, then `--confirm` (optional `--scratch-dir <dir>`). **Important**: Windows currently migrates **1.x Manager data only** (it does not support `--from-cpa-dir`, `--from-cpa-version`/`--cpa-version`, `--from-cpa-service`, or `--external-cpa-url`); configure the bundled `v8.1.29` Managed CPA or connect an External CPA in the Upgrade UI afterward.
+- **1.x → v2 migration (Manager data only, External CPA CLI completion)**: Run `.\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run`, then `--confirm` (optional `--scratch-dir <dir>`). **Important**: Windows currently migrates **1.x Manager data only** (it does not support `--from-cpa-dir`, `--from-cpa-version`/`--cpa-version`, `--from-cpa-service`, or `--external-cpa-url`); it does not launch the Upgrade UI for Managed CPA import and instead prints PowerShell External CPA CLI continuation steps (`external-connect` -> `verify` -> `.\cpampctl.ps1 start` -> `.\bin\cpamp.exe access show --db-path ...`; replace the example `/console` prefix with your own private canonical prefix before running `verify`).
 
 ```powershell
 .\cpampctl.ps1 migrate-from-v1 --from-dir <1.x-dir> --dry-run

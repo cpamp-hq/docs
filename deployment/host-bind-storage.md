@@ -17,6 +17,18 @@ Docker 命名卷仍是默认方案：`docker-compose.yml` 将 `cpamp-data` 挂�
 
 `CPAMP_STORAGE_ID` 用于锁定预期挂载目录：设置后，启动器会在修改目录之前与 `/data/.cpamp-storage-id` 核对。辅助脚本会初始化或验证此标记。请将标记与目录一起保留，并保存与之匹配的环境文件；为兼容旧部署，未设置或设为空时会跳过身份核验。
 
+### 目录内关键路径与宿主机权限预期
+
+服务初始化或激活后，`CPAMP_DATA_DIR`（容器内 `/data`）内部主要布局如下：
+
+- `usage.sqlite`（含 `-wal` / `-shm` / `.manager.lock`）与 `data.key`（`10002:10002`）：Manager 数据库、加密密钥与准入锁。
+- `runtime/supervisor/destination/{config.yaml,auth/}`（`supervisor/` 为 `0:10001 0710`）：已激活 Managed CPA（无论全新部署还是 1.x 升级）的生效配置与 OAuth 凭据目录。
+- `runtime/gateway/{plugins/,data/}`（`gateway/` 为 `10001:10001 0700`）：受管 CPA 插件二进制与插件持久数据（`runtime/gateway/{config.yaml,auth/}` 仅为引导态，不作为激活后的权威凭据目录；受管 CPA 默认 `logging-to-file: false`，排查日志优先查看 `docker logs`）。
+- `runtime-secret/{token,launcher-token}`（`0:10002 0750` / `0640`）：内部通信密钥。
+- `backups/`、`usage-archives/`（存在时）与 `.cpamp-storage-id`：升级前快照、原始请求归档与目录身份标记。
+
+上述子目录使用多角色数字 UID/GID 与受限权限（`0710`/`0700`），普通非 root 用户在宿主机直接 `ls` 看到 `Permission denied` 属于预期，查看请使用 `sudo`，切勿手工放宽权限或执行 `chown -R`。
+
 ## 准备全新目录
 
 运行前将 `CPAMP_IMAGE` 设为选定的镜像引用。在数据目录外使用新的环境文件，并将 `CPAMP_PUBLIC_ORIGIN` 设置为真实的公开 HTTPS 入口。

@@ -2,16 +2,22 @@
 
 CPAMP keeps request history, configuration, and encrypted credentials on the host. The common mistake is backing up only `usage.sqlite` and missing WAL/SHM files, `data.key`, or secret files in the install directory.
 
-## Persistent layout and required backup set
+## Persistent layout, topologies, and required backup set
 
-All Docker v2 persistent state lives under `/data` in the container. The default is the `cpamp-data` named volume; [single-directory host bind storage](../deployment/host-bind-storage.md) is optional. Backups do not replace [upgrade preflight and reconciliation](./update.md) for 1.x sources. Back up this complete set:
+Confirm which of the three Docker storage topologies your running container actually uses before taking a backup (do not guess from deployment age or image tag):
 
-`cpamp-data` is a Compose logical volume key, not a fixed Docker volume name. Without an explicit name override, Docker uses `<project>_cpamp-data`. The commands below reuse the same Compose project to avoid creating an empty volume with plain `docker run -v cpamp-data:/data`; inspect the running container's actual `.Mounts` with `docker inspect` before mounting a volume directly.
+| Deployment topology | Manager state (`usage.sqlite` / `data.key`) | Selected Runtime root (`R`) | Runtime transport secrets |
+| --- | --- | --- | --- |
+| Fresh standard named-volume deployment (`docker-compose.yml` / `docker-compose.v2-embedded.yml`) | `/data` (single volume) | `/data/runtime` (same volume) | `/data/runtime-secret` |
+| Fresh bind deployment or migrated `--target-data-dir` deployment (`docker-compose.bind.yml`) | `/data` (single host dir) | `/data/runtime` (same dir) | `/data/runtime-secret` |
+| Default named-volume `1.x → v2` migration (without `--target-data-dir`) | `/data` (data volume) | `/runtime` (dedicated runtime volume; takes precedence over `/data/runtime`) | `/data/runtime-secret` (still on `/data`) |
 
-- **Manager state (`10002:10002`)**: `/data/usage.sqlite`, `/data/usage.sqlite-wal`, `/data/usage.sqlite-shm`, `/data/usage.sqlite-journal` when present, `/data/usage.sqlite.manager.lock`, `/data/data.key` (`0600`), `/data/usage-archives/` when present (including raw request archives and manifests; SQLite alone is insufficient), automatic slot/schema snapshot directories under `/data/backups/` when present, and `/data/upgrade-backup/` when upgraded from 1.x.
-- **Embedded Runtime and control-plane slot state (`/data/runtime`, root `0:0`)**: `/data/runtime/.cpamp-v8-bootstrap` (`0:0`), `/data/runtime/cpamp/` when present (`0:0`, holding Ed25519-verified control-plane `slots/<ver>/` and `slot-state.json`), `/data/runtime/supervisor/` (`0:10001`, including `operations.sqlite`, WAL/SHM, Managed `destination/`, verified CPA artifacts under `artifacts/cpa/`, and `active/cpa/selection-provenance.json`), and `/data/runtime/gateway/` (`10001:10001`, including `config.yaml`, singular `auth/`, `logs/`, and `plugins/` when present). Copying CPA `config.yaml` alone is insufficient.
-- **Runtime transport secret (`0:10002`)**: `/data/runtime-secret/token` (`0640`).
-- **Deployment configuration**: the digest-pinned `docker-compose.yml` (`seakee/cpamp:<tag>@sha256:<digest>`), `CPAMP_PUBLIC_ORIGIN`, custom environment settings, and reverse-proxy configuration. Encrypt backup archives and restrict access.
+Backups do not replace [upgrade preflight and reconciliation](./update.md) for 1.x sources. `cpamp-data` is a Compose logical volume key, not a fixed Docker volume name; without an explicit name override, Docker uses `<project>_cpamp-data`. Single-volume Compose commands below reuse the same Compose project to avoid creating an empty volume with plain `docker run -v cpamp-data:/data`. Before mounting a volume directly or backing up a split-volume upgrade, inspect the running container's actual `.Mounts` with a narrow `docker inspect --format` query (see Step 1 of the split-volume backup section below; avoid raw full `docker inspect` output, which can expose environment variables). Back up this complete set:
+
+- **Manager state (`/data`, dir `0:10002` `01771`, files `10002:10002`)**: `/data/usage.sqlite`, `/data/usage.sqlite-wal`, `/data/usage.sqlite-shm`, `/data/usage.sqlite-journal` when present, `/data/usage.sqlite.manager.lock`, `/data/data.key` (`0600`), `/data/usage-archives/` when present (including raw request archives and manifests; SQLite alone is insufficient), automatic slot/schema snapshot directories under `/data/backups/` when present, and `/data/upgrade-backup/` when upgraded from 1.x.
+- **Embedded Runtime and control-plane slot state (`R` is `/data/runtime`, or dedicated `/runtime` on default upgrades; root `0:0` `0711`)**: `R/.cpamp-v8-bootstrap` (`0:0`), `R/cpamp/` when present (`0:0`, holding Ed25519-verified control-plane `slots/<ver>/` and `slot-state.json`), `R/supervisor/` (`0:10001` `0710`, including `operations.sqlite`, WAL/SHM, activated Managed CPA `destination/{config.yaml,auth/}`, verified CPA artifacts under `artifacts/cpa/`, and `active/cpa/selection-provenance.json`), and `R/gateway/` (`10001:10001` `0700`, holding plugin binaries `plugins/`, plugin persistent data `data/`, bootstrap-only `config.yaml`/`auth/`, and default file-log directory `logs/`). Copying CPA `config.yaml` alone is insufficient, and bootstrap `R/gateway/{config.yaml,auth/}` is not the active Managed CPA credential directory after activation.
+- **Runtime transport secrets (`/data/runtime-secret/` `0:10002` `0750`)**: `/data/runtime-secret/token` (`0640`) and `/data/runtime-secret/launcher-token` (`0640` on Docker). Both secrets always stay under `/data/runtime-secret/`, even when `/runtime` is a separate volume.
+- **Deployment configuration**: the digest-pinned `docker-compose.yml` (`seakee/cpamp:<tag>@sha256:<digest>`), bind `.env` and handoff override files, `CPAMP_PUBLIC_ORIGIN`, custom environment settings, and reverse-proxy configuration. Encrypt backup archives and restrict access.
 
 ## Why data.key is required
 
@@ -102,7 +108,70 @@ YAML
 
 The restore project starts only after the empty-volume check, archive validation, and extraction succeed. On failure, do not start it; retain the original volume and restore records, then retry with another new empty volume. Keep the printed restore project name and `volumes.yml`, always using the same `-p` and both `-f` arguments to manage this instance. Original-project commands address the original volume, not the restored one. Both projects cannot publish the same host port simultaneously.
 
-Preserve archived numeric owners, permissions, and directory isolation (`/data/runtime` root `0:0`, Manager files `10002:10002`, Gateway `10001:10001`); never run `chown -R` across `/data` to a single UID. Verify Admin login, CPA connection, Client Key, history/coverage, and Gateway; `/health` alone is insufficient. A 1.x rollback uses the original pre-migration 1.x volume, never v2 archives or restored volumes.
+Preserve archived numeric owners, permissions, and directory isolation (`/data` `0:10002 01771`, Manager files `10002:10002`, Runtime root `0:0 0711`, `supervisor/` `0:10001 0710`, `gateway/` `10001:10001 0700`, `/data/runtime-secret/` `0:10002 0750`); never run `chown -R` across `/data` or `/runtime` to a single UID, regenerate secrets, or manually copy subdirectories across topologies. Verify Admin login, CPA connection, Client Key, history/coverage, and Gateway; `/health` alone is insufficient. A 1.x rollback uses the original pre-migration 1.x volume, never v2 archives or restored volumes.
+
+## Full offline backup and restore for split-volume 1.x → v2 migrations (`/data` + `/runtime`)
+
+When `bin/upgrade-cpamp-v2.sh` runs without `--target-data-dir`, the live v2 container is a standalone container mounting separate `/data` (Manager data) and `/runtime` (Runtime) volumes. Because `cpamp-launcher` gives `/runtime` precedence over `/data/runtime`, **archiving `/data` alone silently omits Managed CPA `destination/{config.yaml,auth/}`, plugins, Supervisor state, and control-plane slots**.
+
+### Coordinated offline split-volume backup
+
+1. Identify both the pinned container image ID and the actual Docker volume names mounted at `/data` and `/runtime` using narrow format queries (retain the separate migration backup volume and `--state-dir` separately; they do not replace a live-state archive). If this instance was upgraded with `--history-mode deferred`, confirm historical backfill has completed first (or also record the read-only `/upgrade/source` mount and `CPAMP_BACKFILL_READER_SOCKET` environment):
+
+```bash
+V2_CONTAINER='REPLACE_WITH_V2_CONTAINER'
+docker inspect --format 'Image={{.Image}}' "$V2_CONTAINER"
+docker inspect --format '{{range .Mounts}}{{println .Destination .Type .Name .Source}}{{end}}' "$V2_CONTAINER"
+```
+
+2. Verify no other container holds either volume, reconcile the supplied volume names against the live container mounts before stopping it, and archive both `/data` and `/runtime` at the same offline checkpoint with numeric ownership preserved (replace placeholders with the exact verified values):
+
+```bash
+(
+  set -eu
+  umask 077
+  V2_CONTAINER='REPLACE_WITH_V2_CONTAINER'
+  DATA_VOLUME='REPLACE_WITH_DATA_VOLUME'
+  RUNTIME_VOLUME='REPLACE_WITH_RUNTIME_VOLUME'
+  PINNED_IMAGE='REPLACE_WITH_PINNED_V2_IMAGE'
+  ACTUAL_DATA_VOLUME="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$V2_CONTAINER")"
+  ACTUAL_RUNTIME_VOLUME="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/runtime"}}{{.Name}}{{end}}{{end}}' "$V2_CONTAINER")"
+  if [ -z "$ACTUAL_DATA_VOLUME" ] || [ "$ACTUAL_DATA_VOLUME" != "$DATA_VOLUME" ]; then
+    printf 'Data volume mismatch: expected %s, got %s\n' "$DATA_VOLUME" "$ACTUAL_DATA_VOLUME" >&2
+    exit 1
+  fi
+  if [ -z "$ACTUAL_RUNTIME_VOLUME" ] || [ "$ACTUAL_RUNTIME_VOLUME" != "$RUNTIME_VOLUME" ]; then
+    printf 'Runtime volume mismatch: expected %s, got %s\n' "$RUNTIME_VOLUME" "$ACTUAL_RUNTIME_VOLUME" >&2
+    exit 1
+  fi
+  BACKUP_DIR="$(mktemp -d "$PWD/cpampd-split-backup.XXXXXX")"
+  printf 'Backup directory: %s\n' "$BACKUP_DIR"
+  docker stop -t 150 "$V2_CONTAINER"
+  docker run --rm --network none -u 0:0 \
+    -v "$DATA_VOLUME":/data:ro \
+    -v "$RUNTIME_VOLUME":/runtime:ro \
+    -v "$BACKUP_DIR":/backup \
+    --entrypoint sh "$PINNED_IMAGE" -ec '
+      set -C
+      tar --numeric-owner -czpf - -C /data . > /backup/cpamp-data.tgz
+      tar --numeric-owner -czpf - -C /runtime . > /backup/cpamp-runtime.tgz
+      gzip -t /backup/cpamp-data.tgz
+      tar -tzf /backup/cpamp-data.tgz > /dev/null
+      gzip -t /backup/cpamp-runtime.tgz
+      tar -tzf /backup/cpamp-runtime.tgz > /dev/null
+    '
+  docker start "$V2_CONTAINER"
+)
+```
+
+If the volume reconciliation fails, the container is not stopped; the container starts again only after both archives write and pass `gzip -t` and `tar -tzf` verification. On any archive failure, leave the container stopped, investigate, and retry into a new empty backup directory.
+
+### Split-volume restore requirements
+
+- **Deferred-backfill boundary**: restoring `cpamp-data.tgz` and `cpamp-runtime.tgz` alone is self-contained only for **synchronous upgrades or deferred upgrades whose historical backfill has already completed**. If backfill is still incomplete on a `--history-mode deferred` deployment (and note that default named-volume upgrades do not support `--detach-backfill-source`), the replacement container must also preserve and reattach the exact read-only `/upgrade/source` mount and `CPAMP_BACKFILL_READER_SOCKET` environment, or remaining history backfill will be stranded.
+- **Restore both volumes together in the original mount layout**: create **two distinct, empty volumes** (one for `/data`, one for `/runtime`), stop the original container, verify both new volumes are empty, extract `cpamp-data.tgz` into `/data` and `cpamp-runtime.tgz` into `/runtime` using `-u 0:0 --entrypoint tar --numeric-owner` with the matching pinned image, and create the replacement container only after both extractions complete.
+- **Recreate the replacement with the original runtime contract**: launch the replacement container with the same pinned image, published ports/listener, networks, `CPAMP_PUBLIC_ORIGIN`, required environment variables, and mount layout (`/data` + `/runtime`, plus the read-only `/upgrade/source` mount when deferred backfill is still active). Before retiring the original container, verify Admin login, CPA operation and credentials, Client Key, history/coverage completeness, selected Runtime root, and slot state.
+- **Never mix topologies**: never attach an empty `/runtime` volume to a single-root `/data` restore (the launcher selects `/runtime` over `/data/runtime`, hiding the restored `/data/runtime` tree), and never omit `/runtime` when restoring a split-volume archive.
 
 ## Restore into a new host directory
 
@@ -126,7 +195,7 @@ sudo ./bin/cpamp manager-data-snapshot restore \
   --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-A held lock refuses the command: stop the actual service first (on macOS/Windows, omit `sudo`, stop first via `./cpampctl stop` or `.\cpampctl.ps1 stop`, and invoke `./bin/cpamp` or `.\bin\cpamp.exe`). After `docker compose stop`, Docker can run `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpamp cpamp manager-data-snapshot ...` (with a host directory writable by UID `10002`), naming `/data/usage.sqlite`, `/data/data.key`, and a non-existent snapshot subdirectory. A full Native backup/restore also includes the same backup's `data/runtime/` and secrets in `run/`, preserving ownership/permissions.
+A held lock refuses the command: stop the actual service first (on macOS/Windows, omit `sudo`, stop first via `./cpampctl stop` or `.\cpampctl.ps1 stop`, and invoke `./bin/cpamp` or `.\bin\cpamp.exe`). After `docker compose stop`, Docker can run `docker compose run --rm --no-deps --user 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint /usr/local/bin/cpamp cpamp manager-data-snapshot ...` (with a host directory writable by UID `10002`), naming `/data/usage.sqlite`, `/data/data.key`, and a non-existent snapshot subdirectory. A full Native backup/restore also includes the same backup's `data/runtime/` and secrets in `run/`, preserving ownership/permissions.
 
 For External, the operator separately backs up/restores CPA configuration, OAuth credentials, and process state. Manager snapshots do not back up the remote host. Configuration-only export is not a complete v2 upgrade path.
 
@@ -138,7 +207,7 @@ Run `restore-pre-migrate` (which requires an explicit `--confirm` flag) only whe
 
 ```bash
 docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
+docker compose run --rm --no-deps --user 10002:10002 --entrypoint /usr/local/bin/cpamp \
   cpamp restore-pre-migrate --latest --db-path /data/usage.sqlite \
   --data-key-path /data/data.key --confirm
 ```

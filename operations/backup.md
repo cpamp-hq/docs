@@ -2,16 +2,22 @@
 
 CPAMP 的请求历史、配置和加密凭证都在本机。备份时最容易犯的错，是只复制 `usage.sqlite`，漏掉 WAL/SHM、`data.key` 或安装目录里的 secret 文件。
 
-## 持久化目录与必备备份项
+## 持久化目录、拓扑与必备备份项
 
-Docker v2 的全部持久化状态均位于容器内的 `/data`。默认使用 `cpamp-data` 命名卷，也可选择[单一宿主目录](../deployment/host-bind-storage.md)。从 1.x 升级仍须通过[升级预检与对账](./update.md)；备份不能代替该流程。请成套保留下列内容：
+先通过运行容器的挂载信息确认当前实例属于以下三种 Docker 存储拓扑中的哪一种，再决定备份范围（不要仅凭部署时间或镜像标签猜测）：
 
-`cpamp-data` 是 Compose 逻辑卷键，不是固定的 Docker 卷名；未覆盖卷名时实际名称为 `<project>_cpamp-data`。以下命令始终复用同一 Compose 项目，避免用裸 `docker run -v cpamp-data:/data` 误建空卷；需要直接挂卷时，先用运行容器的 `docker inspect` 核对实际 `.Mounts`。
+| 部署拓扑 | Manager 数据（`usage.sqlite` / `data.key`） | 生效 Runtime 根（`R`） | Runtime 传输密钥 |
+| --- | --- | --- | --- |
+| 全新标准命名卷部署（`docker-compose.yml` / `docker-compose.v2-embedded.yml`） | `/data`（单卷） | `/data/runtime`（同卷） | `/data/runtime-secret` |
+| 全新宿主目录或 `--target-data-dir` 升级（`docker-compose.bind.yml`） | `/data`（单一宿主目录） | `/data/runtime`（同目录） | `/data/runtime-secret` |
+| 默认命名卷 `1.x → v2` 升级（未传 `--target-data-dir`） | `/data`（独立数据卷） | `/runtime`（独立运行卷，优先于 `/data/runtime`） | `/data/runtime-secret`（仍在 `/data` 卷） |
 
-- **Manager 数据（`10002:10002`）**：`/data/usage.sqlite`、`/data/usage.sqlite-wal`、`/data/usage.sqlite-shm`、`/data/usage.sqlite-journal`（存在时）、`/data/usage.sqlite.manager.lock`、`/data/data.key`（`0600`）、`/data/usage-archives/`（存在时；含原始请求归档与清单，不可只备份 SQLite）、自动槽位/跨代迁移快照目录 `/data/backups/`（存在时）以及升级生成的 `/data/upgrade-backup/`（存在时）。
-- **Embedded Runtime 与控制面槽位状态（`/data/runtime`，根属主 `0:0`）**：`/data/runtime/.cpamp-v8-bootstrap`（`0:0`）、`/data/runtime/cpamp/`（存在时，`0:0`，含已验签控制面槽位 `slots/<ver>/` 与 `slot-state.json`）、`/data/runtime/supervisor/`（`0:10001`，含 `operations.sqlite`、WAL/SHM、Managed 目标的 `destination/`、CPA 制品 `artifacts/cpa/` 及 `active/cpa/selection-provenance.json`）和 `/data/runtime/gateway/`（`10001:10001`，含 `config.yaml`、单数 `auth/`、`logs/` 与存在时的 `plugins/`）。不要只复制 CPA `config.yaml`。
-- **Runtime 传输密钥（`0:10002`）**：`/data/runtime-secret/token`（`0640`）。
-- **部署配置**：固定摘要的 `docker-compose.yml`（`seakee/cpamp:<tag>@sha256:<digest>`）、`CPAMP_PUBLIC_ORIGIN`、自定义环境变量与反向代理配置。备份归档应加密存储并限制访问权限。
+从 1.x 升级仍须通过[升级预检与对账](./update.md)；备份不能代替该流程。`cpamp-data` 是 Compose 逻辑卷键，不是固定的 Docker 卷名；未覆盖卷名时实际名称为 `<project>_cpamp-data`。单卷 Compose 命令始终复用同一 Compose 项目，避免用裸 `docker run -v cpamp-data:/data` 误建空卷；直接挂卷或排查默认升级分卷时，先用窄格式 `docker inspect --format` 核对实际 `.Mounts`（命令见下文双卷备份第 1 步；不要打印完整 `docker inspect` 以免暴露环境变量）。请成套保留下列内容：
+
+- **Manager 数据（`/data`，目录 `0:10002` `01771`，文件 `10002:10002`）**：`/data/usage.sqlite`、`/data/usage.sqlite-wal`、`/data/usage.sqlite-shm`、`/data/usage.sqlite-journal`（存在时）、`/data/usage.sqlite.manager.lock`、`/data/data.key`（`0600`）、`/data/usage-archives/`（存在时；含原始请求归档与清单，不可只备份 SQLite）、自动槽位/跨代迁移快照目录 `/data/backups/`（存在时）以及升级生成的 `/data/upgrade-backup/`（存在时）。
+- **Embedded Runtime 与控制面槽位状态（`R` 为 `/data/runtime` 或默认升级时的独立 `/runtime`，根属主 `0:0` `0711`）**：`R/.cpamp-v8-bootstrap`（`0:0`）、`R/cpamp/`（存在时，`0:0`，含已验签控制面槽位 `slots/<ver>/` 与 `slot-state.json`）、`R/supervisor/`（`0:10001` `0710`，含 `operations.sqlite`、WAL/SHM、已激活 Managed CPA 生效目录 `destination/{config.yaml,auth/}`、CPA 制品 `artifacts/cpa/` 及 `active/cpa/selection-provenance.json`）和 `R/gateway/`（`10001:10001` `0700`，含插件二进制 `plugins/`、插件持久数据 `data/`、引导态 `config.yaml`/`auth/` 及默认文件日志目录 `logs/`）。不要只复制 CPA `config.yaml`，也不要把引导态 `R/gateway/{config.yaml,auth/}` 当成已激活 Managed 的生效凭据目录。
+- **Runtime 传输密钥（`/data/runtime-secret/` `0:10002` `0750`）**：`/data/runtime-secret/token`（`0640`）与 `/data/runtime-secret/launcher-token`（Docker 下 `0640`）。无论是否拆分 `/runtime` 卷，这两份密钥都位于 `/data/runtime-secret/`。
+- **部署配置**：固定摘要的 `docker-compose.yml`（`seakee/cpamp:<tag>@sha256:<digest>`）、绑定部署的 `.env`/交接覆盖文件、`CPAMP_PUBLIC_ORIGIN`、自定义环境变量与反向代理配置。备份归档应加密存储并限制访问权限。
 
 ## 为什么必须备份 data.key
 
@@ -102,7 +108,70 @@ YAML
 
 脚本只在空卷检查、归档校验和解压全部成功后启动恢复项目；失败则不启动，保留原卷及恢复目录以便诊断，再换用新的空卷重试。后续必须保留打印的恢复项目名及 `volumes.yml`，始终使用同一 `-p` 和两份 `-f` 参数管理恢复实例；直接运行原项目命令会使用原卷，不是恢复卷。两个项目不能同时占用同一公开端口。
 
-保留归档中的数字属主、权限及目录隔离（`/data/runtime` 根为 `0:0`、Manager 文件为 `10002:10002`、Gateway 为 `10001:10001`），切勿对 `/data` 递归 `chown -R` 为单一用户身份。核对 Admin 登录、CPA 连接、Client Key、历史/coverage 与 Gateway；`/health` 单独成功不代表全部恢复。回退 1.x 必须使用迁移前的原 1.x 卷，不能使用 v2 归档或恢复卷。
+保留归档中的数字属主、权限及目录隔离（`/data` 为 `0:10002 01771`、Manager 文件为 `10002:10002`、Runtime 根为 `0:0 0711`、`supervisor/` 为 `0:10001 0710`、`gateway/` 为 `10001:10001 0700`、`/data/runtime-secret/` 为 `0:10002 0750`），切勿对 `/data` 或 `/runtime` 递归 `chown -R` 为单一用户身份，也不要手工重建密钥或跨拓扑零散拷贝子目录。核对 Admin 登录、CPA 连接、Client Key、历史/coverage 与 Gateway；`/health` 单独成功不代表全部恢复。回退 1.x 必须使用迁移前的原 1.x 卷，不能使用 v2 归档或恢复卷。
+
+## 默认命名卷 1.x → v2 升级的双卷停机备份与恢复（`/data` + `/runtime`）
+
+使用 `bin/upgrade-cpamp-v2.sh` 且未传 `--target-data-dir` 时，v2 运行容器为独立容器并同时挂载 `/data`（数据卷）与 `/runtime`（运行卷）。`cpamp-launcher` 在检测到独立 `/runtime` 挂载时会优先选中 `/runtime`，此时**只备份 `/data` 会静默遗漏受管 CPA 的 `destination/{config.yaml,auth/}`、插件、Supervisor 状态与控制面槽位**。
+
+### 双卷同点停机备份
+
+1. 先用窄格式同时核对运行容器的固定镜像 ID 与 `/data`、`/runtime` 挂载对应的真实 Docker 卷名（另行保留迁移生成的备份卷与 `--state-dir` 状态目录，它们不能替代本次实况备份）；若该实例以 `--history-mode deferred` 升级，请先确认后台历史回填已完成（`cpamp upgrade status --json` 中不再等待回填），或一并记录其只读 `/upgrade/source` 挂载与 `CPAMP_BACKFILL_READER_SOCKET` 环境变量：
+
+```bash
+V2_CONTAINER='REPLACE_WITH_V2_CONTAINER'
+docker inspect --format 'Image={{.Image}}' "$V2_CONTAINER"
+docker inspect --format '{{range .Mounts}}{{println .Destination .Type .Name .Source}}{{end}}' "$V2_CONTAINER"
+```
+
+2. 确认无其他容器写入这两个卷后，先核验传入的卷名与容器实际挂载完全一致，再在同一停机点成对归档 `/data` 与 `/runtime` 并校验完整性（将下方占位变量替换为第 1 步确认的真实值）：
+
+```bash
+(
+  set -eu
+  umask 077
+  V2_CONTAINER='REPLACE_WITH_V2_CONTAINER'
+  DATA_VOLUME='REPLACE_WITH_DATA_VOLUME'
+  RUNTIME_VOLUME='REPLACE_WITH_RUNTIME_VOLUME'
+  PINNED_IMAGE='REPLACE_WITH_PINNED_V2_IMAGE'
+  ACTUAL_DATA_VOLUME="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$V2_CONTAINER")"
+  ACTUAL_RUNTIME_VOLUME="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/runtime"}}{{.Name}}{{end}}{{end}}' "$V2_CONTAINER")"
+  if [ -z "$ACTUAL_DATA_VOLUME" ] || [ "$ACTUAL_DATA_VOLUME" != "$DATA_VOLUME" ]; then
+    printf 'Data volume mismatch: expected %s, got %s\n' "$DATA_VOLUME" "$ACTUAL_DATA_VOLUME" >&2
+    exit 1
+  fi
+  if [ -z "$ACTUAL_RUNTIME_VOLUME" ] || [ "$ACTUAL_RUNTIME_VOLUME" != "$RUNTIME_VOLUME" ]; then
+    printf 'Runtime volume mismatch: expected %s, got %s\n' "$RUNTIME_VOLUME" "$ACTUAL_RUNTIME_VOLUME" >&2
+    exit 1
+  fi
+  BACKUP_DIR="$(mktemp -d "$PWD/cpampd-split-backup.XXXXXX")"
+  printf 'Backup directory: %s\n' "$BACKUP_DIR"
+  docker stop -t 150 "$V2_CONTAINER"
+  docker run --rm --network none -u 0:0 \
+    -v "$DATA_VOLUME":/data:ro \
+    -v "$RUNTIME_VOLUME":/runtime:ro \
+    -v "$BACKUP_DIR":/backup \
+    --entrypoint sh "$PINNED_IMAGE" -ec '
+      set -C
+      tar --numeric-owner -czpf - -C /data . > /backup/cpamp-data.tgz
+      tar --numeric-owner -czpf - -C /runtime . > /backup/cpamp-runtime.tgz
+      gzip -t /backup/cpamp-data.tgz
+      tar -tzf /backup/cpamp-data.tgz > /dev/null
+      gzip -t /backup/cpamp-runtime.tgz
+      tar -tzf /backup/cpamp-runtime.tgz > /dev/null
+    '
+  docker start "$V2_CONTAINER"
+)
+```
+
+两份归档的写入、gzip 检验和 tar 目录读取全部通过后才会重新启动容器；卷名核验失败则不会停机，归档任一步失败则保持停机，排查后换用新的空备份目录重试。
+
+### 双卷恢复要点
+
+- **适用前提（延迟回填边界）**：仅恢复 `cpamp-data.tgz` 与 `cpamp-runtime.tgz` 的自包含双卷流程适用于**普通同步升级或延迟历史回填已完成的实例**。若备份时仍处于 `--history-mode deferred` 回填未完成状态（且默认命名卷模式暂不支持 `--detach-backfill-source`），替代容器还必须保留原只读 `/upgrade/source` 挂载及 `CPAMP_BACKFILL_READER_SOCKET` 等回填环境，否则未回填的历史数据会中断。
+- **保持原始双卷布局成对恢复**：创建**两个全新的空卷**（分别对应 `/data` 与 `/runtime`），先停止原容器并核对两个新卷均为空，再用同一固定镜像以 `-u 0:0 --entrypoint tar` 配合 `--numeric-owner` 分别将 `cpamp-data.tgz` 解压到新 `/data` 卷、将 `cpamp-runtime.tgz` 解压到新 `/runtime` 卷，两卷均解压校验完成后再创建替代容器。
+- **按原运行契约拉起替代容器**：使用与原容器一致的固定镜像、端口/监听、网络、`CPAMP_PUBLIC_ORIGIN`、必要环境变量及原始挂载布局（`/data` + `/runtime`，以及延迟回填未完成时的只读 `/upgrade/source`）创建并启动替代容器；在退役原容器前，先完整核对 Admin 登录、CPA 运行与凭据状态、Client Key、历史/coverage 完整性、生效 Runtime 根与槽位状态。
+- **严禁混搭拓扑**：切勿给单根 `/data` 恢复实例多挂一个空的 `/runtime` 卷（启动器会优先选中空 `/runtime`，使已恢复的 `/data/runtime` 失效）；也切勿把双卷备份中的 `cpamp-runtime.tgz` 漏解或误放到未挂载路径下。
 
 ## 恢复到新的宿主目录
 
@@ -126,7 +195,7 @@ sudo ./bin/cpamp manager-data-snapshot restore \
   --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-锁被占用时命令拒绝，先停止实际服务（macOS/Windows 无需 `sudo`，先分别执行 `./cpampctl stop` 或 `.\cpampctl.ps1 stop` 再调用 `./bin/cpamp` 或 `.\bin\cpamp.exe`）。Docker 可在 `docker compose stop` 后使用同一 Compose 的 `docker compose run --rm --no-deps -u 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint cpamp cpamp manager-data-snapshot ...`（确保宿主机挂载目录对 UID `10002` 可写），指定 `/data/usage.sqlite`、`/data/data.key` 和尚不存在的快照子目录。Native 完整备份/恢复还要包括同次的 `data/runtime/` 及 `run/` 中的 secret，保留属主/权限。
+锁被占用时命令拒绝，先停止实际服务（macOS/Windows 无需 `sudo`，先分别执行 `./cpampctl stop` 或 `.\cpampctl.ps1 stop` 再调用 `./bin/cpamp` 或 `.\bin\cpamp.exe`）。Docker 可在 `docker compose stop` 后使用同一 Compose 的 `docker compose run --rm --no-deps --user 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint /usr/local/bin/cpamp cpamp manager-data-snapshot ...`（确保宿主机挂载目录对 UID `10002` 可写），指定 `/data/usage.sqlite`、`/data/data.key` 和尚不存在的快照子目录。Native 完整备份/恢复还要包括同次的 `data/runtime/` 及 `run/` 中的 secret，保留属主/权限。
 
 External 的 CPA 配置、OAuth 凭证及进程由操作者独立备份/恢复；Manager 快照不会备份远端主机。只保留配置的导出也不是 v2 完整升级路径。
 
@@ -138,7 +207,7 @@ External 的 CPA 配置、OAuth 凭证及进程由操作者独立备份/恢复�
 
 ```bash
 docker compose stop
-docker compose run --rm --no-deps -u 10002:10002 --entrypoint cpamp \
+docker compose run --rm --no-deps --user 10002:10002 --entrypoint /usr/local/bin/cpamp \
   cpamp restore-pre-migrate --latest --db-path /data/usage.sqlite \
   --data-key-path /data/data.key --confirm
 ```

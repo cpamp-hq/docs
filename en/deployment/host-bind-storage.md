@@ -17,6 +17,18 @@ Use a local Linux POSIX filesystem such as ext4, XFS, Btrfs, or ZFS. Do not use 
 
 `CPAMP_STORAGE_ID` pins Compose to the expected directory: when set, the launcher checks it against `/data/.cpamp-storage-id` before mutating directories. The helpers initialize or verify this marker. Preserve it with the directory and save the matching env file; an unset or empty variable skips identity checking for backwards compatibility.
 
+### Internal layout and host permission expectations
+
+After initialization or activation, `CPAMP_DATA_DIR` (mounted at `/data` in the container) contains:
+
+- `usage.sqlite` (with `-wal` / `-shm` / `.manager.lock`) and `data.key` (`10002:10002`): Manager database, encryption key, and admission lock.
+- `runtime/supervisor/destination/{config.yaml,auth/}` (`supervisor/` is `0:10001 0710`): live configuration and OAuth credentials for an activated Managed CPA (both Fresh Managed and Migrated Managed).
+- `runtime/gateway/{plugins/,data/}` (`gateway/` is `10001:10001 0700`): Managed CPA plugin binaries and persistent plugin data (`runtime/gateway/{config.yaml,auth/}` is bootstrap-only rather than the active credential directory; Managed CPA defaults to `logging-to-file: false`, so check `docker logs` first).
+- `runtime-secret/{token,launcher-token}` (`0:10002 0750` / `0640`): internal runtime transport secrets.
+- `backups/`, `usage-archives/` (when present), and `.cpamp-storage-id`: automatic pre-upgrade snapshots, raw request archives, and storage identity marker.
+
+Because these subdirectories enforce strict multi-UID permissions (`0710`/`0700`), `Permission denied` when running non-root `ls` on the host is expected—inspect with `sudo` and never loosen permissions or run `chown -R`.
+
 ## Prepare a fresh directory
 
 Set `CPAMP_IMAGE` to the chosen image reference before running this example. Use a new env file outside the data directory, and set `CPAMP_PUBLIC_ORIGIN` for the actual public HTTPS endpoint.

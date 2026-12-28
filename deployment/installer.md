@@ -62,25 +62,32 @@ docker compose -f docker-compose.bind.yml --env-file .env.bind exec -u 10002:100
 
 ## 方式三：1.x Docker → v2 受控升级脚本（`upgrade-cpamp-v2.sh`）
 
-`bin/upgrade-cpamp-v2.sh` 是自包含单文件脚本（已内置 `docker-compose.bind.yml` 模板）。升级前请确认 1.x 来源为受支持的 `v1.14.x`、CPA 已为 v8（`>= v8.0.55`），并按 [备份与恢复](../operations/backup.md) 做好 `data.key`、SQLite（含 `-wal` / `-shm`）与 `usage-archives/` 的离线备份。
+`bin/upgrade-cpamp-v2.sh` 是自包含单文件脚本（已内置 `docker-compose.bind.yml` 模板）。升级前请确认 1.x 来源为受支持的 `v1.14.x`、CPA 已为 v8（`>= v8.0.55`），并按 [备份与恢复](../operations/backup.md) 做好 `data.key`、SQLite（含 `-wal` / `-shm`）与 `usage-archives/` 的离线备份。请务必从与目标镜像一致的发布 tag 下载脚本（诸如 `--plan-only`、`--status`、`--history-mode deferred`、`--detach-backfill-source` 等较新参数仅存在于包含它们的发布版本，不能用早期 `v2.0.0-beta.1` 旧脚本调用）。
 
 ```bash
-# 1. 下载并审阅版本锁定的单文件升级脚本
-curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0-beta.1/bin/upgrade-cpamp-v2.sh
+# 1. 下载并审阅与目标版本匹配的锁定单文件升级脚本（先将占位值替换为实际发布 tag 与镜像版本）
+TARGET_TAG='REPLACE_WITH_RELEASE_TAG'
+TARGET_IMAGE='REPLACE_WITH_PINNED_V2_IMAGE'
+curl -fsSLO "https://raw.githubusercontent.com/cpamp-hq/cpamp/${TARGET_TAG}/bin/upgrade-cpamp-v2.sh"
 
 # 2. 首次运行不带 --confirm，先核对脚本打印的停机与备份计划（如使用命名卷，省略 mkdir 与 --target-data-dir）
 mkdir -p /var/lib/cpamp-v2-data
 bash upgrade-cpamp-v2.sh \
-  --image seakee/cpamp:2.0.0-beta.1-full \
+  --image "$TARGET_IMAGE" \
   --public-origin https://cpamp.example.com \
   --state-dir /var/lib/cpamp-v2-upgrade \
   --target-data-dir /var/lib/cpamp-v2-data
 ```
 
-脚本准备完成后，打开终端输出的 Upgrade UI 地址（`/.well-known/cpamp-bootstrap/ui`），使用原 1.x Manager 管理员密钥登录完成对账、CPA 导入与激活。激活完成后，如需将 `--target-data-dir` 实例移交 Docker Compose 长期管理，再**单独**执行：
+脚本准备完成后，可随时使用 `--status` 只读查看升级状态与存储位置；打开终端输出的 Upgrade UI 地址（`/.well-known/cpamp-bootstrap/ui`）并用原 1.x Manager 管理员密钥完成对账、CPA 导入与激活后，如需将 `--target-data-dir` 实例移交 Docker Compose 长期管理，再**单独**执行 `--handoff-compose`：
 
 ```bash
-# 3. 可选：浏览器激活完成后移交 Docker Compose 管理
+# 3. 严格只读查看升级状态、存储位置与可用命令（零写入、零容器变更）
+bash upgrade-cpamp-v2.sh \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --status
+
+# 4. 可选：浏览器激活完成后移交 Docker Compose 管理（--target-data-dir 适用）
 bash upgrade-cpamp-v2.sh \
   --state-dir /var/lib/cpamp-v2-upgrade \
   --handoff-compose
