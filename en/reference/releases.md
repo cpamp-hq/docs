@@ -10,7 +10,7 @@ Each Release lists major features, fixes, downloads, and any required upgrade no
 
 ## Release channels and image tags
 
-1.x (`maint/1.14`) is now a legacy maintenance line with a **90-day limited maintenance window from `v2.0.0` GA**. The primary line is **CPAMP v2** ([v2 docs](https://cpamp-docs.seakee.dev/en/) · [v2 upgrade guide](https://cpamp-docs.seakee.dev/en/operations/update.html)). Legacy 1.x tags on Docker Hub `seakee/cpa-manager-plus` are:
+1.x (`maint/1.14`) is now a legacy maintenance line with a **90-day limited maintenance window through `2027-03-30`**. The primary line is **CPAMP v2** ([v2 docs](https://cpamp-docs.seakee.dev/en/) · [v2 upgrade guide](https://cpamp-docs.seakee.dev/en/operations/update.html)). Legacy 1.x tags on Docker Hub `seakee/cpa-manager-plus` are:
 
 | Tag | Points to |
 | --- | --- |
@@ -27,7 +27,7 @@ The v2 documentation now lives at https://cpamp-docs.seakee.dev/en/ ; this legac
 ## Upstream CPA `/v0/management` removal compatibility notice (2027-01-01 UTC)
 
 - **Upstream removal schedule**: Upstream CLIProxyAPI announced removal of built-in `/v0/management/*` management endpoints on **2027-01-01 00:00 UTC**, superseded by `/v8/management/*`.
-- **1.x Legacy scope**: **CPAMP 1.x** (`maint/1.14`, 90-day limited maintenance from `v2.0.0` GA) continues using `/v0/management/*` and will not port to `/v8/management/*`.
+- **1.x Legacy scope**: **CPAMP 1.x** (`maint/1.14`, 90-day limited maintenance through 2027-03-30) continues using `/v0/management/*` and will not port to `/v8/management/*`.
 - **Action for 1.x deployments**: Before upgrading CPA past the **2027-01-01 UTC** cutoff, either stay on a CPA version that still provides `/v0/management/*` or follow the [v2 upgrade guide](https://cpamp-docs.seakee.dev/en/operations/update.html) to migrate to **CPAMP v2** (see [CPAMP v2 documentation](https://cpamp-docs.seakee.dev/en/)), which migrates management calls to `/v8/management/*`.
 
 ## Before upgrading

@@ -11,14 +11,14 @@ const { lang } = useData();
       <div class="legacy-banner" role="status">
         <template v-if="lang.startsWith('en')">
           <strong>1.x Legacy</strong>
-          <span class="legacy-note">(maint/1.14) — 90-day limited maintenance from v2.0.0 GA; upstream /v0/management removed 2027-01-01 UTC.</span>
+          <span class="legacy-note">(maint/1.14) — 90-day limited maintenance through 2027-03-30; upstream /v0/management removed 2027-01-01 UTC.</span>
           <a href="https://cpamp-docs.seakee.dev/en/">v2 docs</a>
           <span aria-hidden="true">·</span>
           <a href="https://cpamp-docs.seakee.dev/en/operations/update.html">Upgrade guide</a>
         </template>
         <template v-else>
           <strong>1.x 历史版本</strong>
-          <span class="legacy-note">（maint/1.14）— 自 v2.0.0 GA 起 90 天有限维护；上游 /v0/management 将于 2027-01-01 UTC 移除。</span>
+          <span class="legacy-note">（maint/1.14）— 90 天有限维护至 2027-03-30；上游 /v0/management 将于 2027-01-01 UTC 移除。</span>
           <a href="https://cpamp-docs.seakee.dev/">v2 文档</a>
           <span aria-hidden="true">·</span>
           <a href="https://cpamp-docs.seakee.dev/operations/update.html">升级指南</a>
