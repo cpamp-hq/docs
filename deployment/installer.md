@@ -11,7 +11,7 @@
 下载脚本后运行：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/seakee/CPA-Manager-Plus/main/bin/install-cpamp.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/maint/1.14/bin/install-cpamp.sh
 bash install-cpamp.sh
 ```
 
@@ -218,9 +218,9 @@ bash install-cpamp.sh
 | `CPAMP_INSTALL_DIR`         | 安装目录，默认 `~/cpa-manager-plus`。                                              |
 | `CPAMP_PORT`                | CPAMP 对外端口，默认 `18317`。                                                     |
 | `CPAMP_CPA_PORT`            | 完整 Docker 安装时 CPA 对外端口，默认 `8317`。                                     |
-| `CPAMP_IMAGE`               | CPAMP Docker 镜像。                                                                |
+| `CPAMP_IMAGE`               | CPAMP Docker 镜像，默认 `seakee/cpa-manager-plus:1.14`。                           |
 | `CPAMP_CPA_IMAGE`           | CPA Docker 镜像。                                                                  |
-| `CPAMP_VERSION`             | 原生包版本，默认 `latest`。                                                        |
+| `CPAMP_VERSION`             | 原生包版本，默认 `latest`（从 1.x 索引 `update-index.json` 解析 `channels.stable.version`）。 |
 | `CPAMP_CPA_CONNECTION_MODE` | `setup` 或 `env`；`env` 只表示从环境/提示读取一次性导入输入。                      |
 | `CPAMP_CPA_URL`             | `env` 模式下的 CPA URL。                                                           |
 | `CPAMP_CPA_MANAGEMENT_KEY`  | `env` 模式下的一次性 CPA Management Key 输入，不写入最终 Compose 配置。             |

@@ -27,7 +27,7 @@ Log in with the CPA Management Key. See [Install Lightweight Panel](../deploymen
 Full Mode runs Manager Server for request history, cost analytics, server-side inspection, and automation. The installer is the recommended path for most users:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/seakee/CPA-Manager-Plus/main/bin/install-cpamp.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/maint/1.14/bin/install-cpamp.sh
 bash install-cpamp.sh
 ```
 

@@ -40,7 +40,7 @@ v6.10.8+
 
 ## 下载
 
-从 [GitHub Releases](https://github.com/seakee/CPA-Manager-Plus/releases/latest) 下载对应平台包。
+从 [GitHub Releases](https://github.com/cpamp-hq/cpamp/releases) 选择目标 `v1.14.x` 版本标签并下载对应平台包（不要直接使用 `releases/latest`，该入口在 v2 GA 后指向 v2）。
 
 常见包名：
 

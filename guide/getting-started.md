@@ -4,8 +4,8 @@
 
 | 你的情况                                 | 推荐路线                                  |
 | ---------------------------------------- | ----------------------------------------- |
-| 已有 CPA，只想换一个更清晰的管理界面     | [CPAMP 轻量面板](#路线一安装轻量面板)     |
-| 需要请求历史、成本分析、账号巡检或自动化 | [CPAMP 完整模式](#路线二安装完整模式)     |
+| 已有 CPA，只想换一个更清晰的管理界面     | [CPAMP 轻量面板](#路线一-安装轻量面板)     |
+| 需要请求历史、成本分析、账号巡检或自动化 | [CPAMP 完整模式](#路线二-安装完整模式)     |
 | 还不确定                                 | 先看[如何选择面板](./choosing-a-panel.md) |
 
 ## 路线一：安装轻量面板
@@ -27,7 +27,7 @@ http://<cpa-host>:8317/management.html
 完整模式会运行 Manager Server，提供请求历史、成本分析、服务端巡检和自动化。大多数用户建议使用安装向导：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/seakee/CPA-Manager-Plus/main/bin/install-cpamp.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/maint/1.14/bin/install-cpamp.sh
 bash install-cpamp.sh
 ```
 
