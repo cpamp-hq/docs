@@ -62,10 +62,10 @@ To migrate an existing v2 Docker named volume into a host directory without modi
 
 ## Option 3: Controlled 1.x Docker → v2 Upgrade Script (`upgrade-cpamp-v2.sh`)
 
-`bin/upgrade-cpamp-v2.sh` is a single self-contained script (it embeds the canonical `docker-compose.bind.yml` template internally). Before upgrading, verify that your 1.x deployment is on a supported `v1.14.x` release, CPA is already v8 (`>= v8.0.55`), and you have an offline backup of `data.key`, SQLite (`-wal` / `-shm`), and `usage-archives/` per [Backup and Restore](../operations/backup.md).
+`bin/upgrade-cpamp-v2.sh` is a single self-contained script (it embeds the canonical `docker-compose.bind.yml` template internally). Before upgrading, verify that your 1.x deployment is on a supported `v1.14.x` release, CPA is already v8 (`>= v8.0.55`), and you have an offline backup of `data.key`, SQLite (`-wal` / `-shm`), and `usage-archives/` per [Backup and Restore](../operations/backup.md). Always download the script from the same release tag as your target image: newer flags such as `--plan-only`, `--status`, `--history-mode deferred`, and `--detach-backfill-source` exist only in releases that include them and are not available in earlier `v2.0.0-beta.1` downloads.
 
 ```bash
-# 1. Download and review the tag-pinned self-contained upgrade script
+# 1. Download and review the tag-pinned self-contained upgrade script (replace with the matching release tag and image if targeting another version)
 curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/v2.0.0/bin/upgrade-cpamp-v2.sh
 
 # 2. Run without --confirm first to inspect the stop/backup plan (omit mkdir and --target-data-dir for named volumes)
@@ -77,10 +77,15 @@ bash upgrade-cpamp-v2.sh \
   --target-data-dir /var/lib/cpamp-v2-data
 ```
 
-Open the printed Upgrade UI address (`/.well-known/cpamp-bootstrap/ui`) and sign in with your original 1.x Manager Admin Key to complete reconciliation, CPA import, and activation. After activation completes, if you used `--target-data-dir` and want Docker Compose to own the container long-term, run the handoff as a **separate** command:
+Once state is created, you can run `--status` anytime for strictly read-only inspection of progress and storage locations. Open the printed Upgrade UI address (`/.well-known/cpamp-bootstrap/ui`) and sign in with your original 1.x Manager Admin Key to complete reconciliation, CPA import, and activation; afterward, if you used `--target-data-dir` and want Docker Compose to own the container long-term, run `--handoff-compose` as a **separate** command:
 
 ```bash
-# 3. Optional: hand off to Docker Compose after browser activation completes
+# 3. Strictly read-only status, storage locations, and applicable commands (zero writes, zero container changes)
+bash upgrade-cpamp-v2.sh \
+  --state-dir /var/lib/cpamp-v2-upgrade \
+  --status
+
+# 4. Optional: hand off to Docker Compose after browser activation completes (--target-data-dir only)
 bash upgrade-cpamp-v2.sh \
   --state-dir /var/lib/cpamp-v2-upgrade \
   --handoff-compose
