@@ -1,10 +1,10 @@
 ---
 layout: home
 title: 使用文档
-description: CPA Manager Plus 使用文档：自托管 CPA / CLIProxyAPI 管理面板的安装部署、请求监控、成本分析、配额、账号健康与运维。
+description: CPAMP 使用文档：自托管 CPA / CLIProxyAPI 管理面板的安装部署、请求监控、成本分析、配额、账号健康与运维。
 
 hero:
-  name: CPA Manager Plus
+  name: CPAMP
   text: 使用文档
   tagline: 安装、使用和维护自托管的 CPA / CLIProxyAPI 管理面板。
   actions:
@@ -24,7 +24,7 @@ import homePreview from './images/home-zh.webp';
 </script>
 
 <figure class="cpamp-home-preview">
-  <img :src="homePreview" alt="CPA Manager Plus 仪表盘截图" />
+  <img :src="homePreview" alt="CPAMP 仪表盘截图" />
   <figcaption>一个自托管 CPA / CLIProxyAPI 面板中完成网关管理、请求监控、成本分析和账号健康运维。</figcaption>
 </figure>
 
@@ -38,7 +38,7 @@ import homePreview from './images/home-zh.webp';
       <li><a href="./guide/choosing-a-panel.html">选择轻量面板或完整模式</a></li>
       <li><a href="./guide/getting-started.html">快速开始</a></li>
       <li><a href="./deployment/cpa-panel.html">安装轻量面板</a></li>
-      <li><a href="./deployment/installer.html">安装完整模式</a></li>
+      <li><a href="./deployment/docker.html">安装完整模式（v2）</a></li>
     </ul>
   </section>
   <section class="cpamp-doc-card">

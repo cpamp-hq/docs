@@ -9,11 +9,11 @@ Monitoring is the main entry point for request failures. Dashboard tells you som
 
 Account handling is documented separately in [Account Action Queue](./account-actions.md). This page focuses on request events.
 
-Open the [Monitoring Demo](https://cpamp-demo.seakee.dev/#/demo/monitoring) to browse fictional account overview, API key summary, and realtime request data.
+Open the [Monitoring Demo](https://cpamp-demo.seakee.dev/monitoring) to browse fictional account overview, API key summary, and realtime request data.
 
 ## Availability
 
-Monitoring is available only in the Manager Server-hosted panel and requires CPA usage publishing. The CPAMP Lightweight Panel does not connect to Manager Server or read its SQLite data; open `http://<cpamp-host>:18317/management.html` when monitoring is required.
+Monitoring is available only in the Manager Server-hosted panel or console and requires CPA usage publishing. The CPAMP Lightweight Panel does not connect to Manager Server or read its SQLite data; open the Full Mode entry when monitoring is required: the control prefix committed at setup or upgrade for v2 (existing `/console` deployments keep `/console`), or `http://<cpamp-host>:18317/management.html` for 1.x Legacy.
 
 If the page says request monitoring is disabled, enable it in [Configuration](./configuration.md) under Manager Server configuration.
 
@@ -29,7 +29,7 @@ Failure summaries are sanitized. Raw failure bodies stay in local SQLite and are
 
 ## Common investigation flow
 
-1. Select the time range first. Use a short range for active incidents and a larger range for trend review.
+1. Select the time range first: visible options are `Today`, `Yesterday`, `This Week`, `This Month`, and `Custom` (shared with [Usage Analytics](./usage-analytics.md)). Inside the `Custom` modal, you can pick a quick range (`Last 24 hours`, `Last 7 days`, `Last 30 days`, or `Last 6 months`) or enter custom start and end times. Use a short range for active incidents and a larger range for trend review.
 2. Check summary cards to see whether failures concentrate on a status code or model.
 3. Open Account Overview to see whether only a few accounts are unhealthy.
 4. Open API Key Summary to find abnormal callers.

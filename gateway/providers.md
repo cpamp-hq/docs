@@ -11,11 +11,8 @@
 | OpenAI-compatible | 中转、自建或兼容模型服务 | AI 提供商、模型价格、用量分析 |
 | Gemini / Vertex   | Google 模型与项目凭证    | AI 提供商、OAuth、凭证管理    |
 | xAI / Grok        | API Key 或 OAuth 账号    | AI 提供商、凭证管理、账号巡检 |
-| Muse / Meta       | Device Flow 账号或 `meta-api-key` 推理 Provider | AI 提供商、OAuth、凭证管理 |
 
 添加 Provider 时优先确认四件事：Base URL、认证方式、客户端使用的模型名、是否绑定对应账号或认证文件。
-
-Muse / Meta 是一个需要特别区分凭证类型的场景：OAuth Device Flow 产生的 DCA 用于账号认证和配额读取；模型推理使用独立的 `meta-api-key`。完整支持需要 CPA `v7.3.4+`。
 
 ## 出现请求失败时
 
@@ -34,7 +31,7 @@ Muse / Meta 是一个需要特别区分凭证类型的场景：OAuth Device Flow
 - `/backend-api/codex/...`：Codex CLI。
 - Provider 回调路径：OAuth 登录。
 
-模型请求应转发到 CPA，不应转发到 CPAMP。需要同域名分流时查看[反向代理](../deployment/reverse-proxy.md)。
+路由入口按部署形态区分：**v2 Managed 模式**中，模型请求经由 CPAMP Ingress（`:18317<inference-prefix>`，或经反代原样保留该前缀转发至 `:18317`）再送往内置 CPA，不要绕过 Ingress 暴露内部 `8317`；**v2 External 模式**与 **1.x 历史版本**中，模型请求直接发往外部 CPA，而不发往 CPAMP。需要同域名分流时查看[反向代理](../deployment/reverse-proxy.md)。
 
 模型价格只影响 CPAMP 的本地成本估算，不会改变 CPA 路由或 Provider 账单。
 

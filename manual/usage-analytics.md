@@ -1,21 +1,21 @@
 ---
 title: CPA 用量与成本分析
-description: 使用 CPA Manager Plus 按模型、账号、API Key、Provider、项目和时间范围分析请求、Token、缓存、成本、延迟与失败。
+description: 使用 CPAMP 按模型、账号、API Key、Provider、项目和时间范围分析请求、Token、缓存、成本、延迟与失败。
 ---
 
 # CPA 用量与成本分析
 
 用量分析用来回答“钱花到哪里去了”和“哪些请求造成了异常”。它基于请求监控采集到的事件和 [模型价格](./model-prices.md) 计算，不会改变提供商的真实计费。
 
-打开[用量分析演示](https://cpamp-demo.seakee.dev/#/demo/usage-analytics)可以浏览虚构的 Overview、趋势、模型、API Key、凭证和热力图数据。
+打开[用量分析演示](https://cpamp-demo.seakee.dev/usage-analytics)可以浏览虚构的 Overview、趋势、模型、API Key、凭证和热力图数据。
 
 ## 先选范围
 
 进入页面后先确认时间范围和粒度：
 
-- 今天或最近一小时适合排查刚发生的异常。
-- 7 天或 30 天适合看趋势和成本结构。
-- 自定义范围适合对齐账单周期或事故时间段。
+- 可见时间筛选默认提供 `今天`、`昨天`、`本周`、`本月` 与 `自定义`（默认 `今天`，与 [请求监控](./monitoring.md) 共用同一套控件）；排查刚发生的异常可用 `今天` 或 `自定义` 中的 `最近 24 小时`。
+- `本周`、`本月` 或 `自定义` 快速选择范围中的 `最近 7 天`、`最近 30 天`、`最近 6 个月` 适合看中长期趋势和成本结构。
+- `自定义` 弹窗支持一键填充上述快速范围或手动指定起止时间，适合对齐账单周期或事故时间段。
 - 粒度越细，越适合定位峰值；粒度越粗，越适合看趋势。
 
 筛选条件支持模型、API Key、提供商、状态、认证文件、延迟和缓存状态。筛选后，页面里的趋势、排行和明细都会围绕同一批请求计算。
@@ -41,10 +41,6 @@ description: 使用 CPA Manager Plus 按模型、账号、API Key、Provider、�
 
 如果模型名是别名或内部模型，先到 [模型价格](./model-prices.md) 补全价格，否则成本会低估或无法估算。
 
-## 用量导出与历史边界
-
-用量维护中的完整 JSONL export 导出的是当前 raw `usage_events` snapshot，不受 `USAGE_QUERY_LIMIT` 影响，并在稳定边界内按顺序流式输出。它不是完整 CPAMP backup；已经从 raw 表删除的历史不会自动从 archive segment 合并回导出文件。需要迁移或灾备时，请按[备份与恢复](../operations/backup.md)备份 SQLite、WAL/SHM、`data.key` 和 `usage-archives/`。
-
 ## 长历史数据与查询行为
 
 - 页面只请求当前 Tab 需要的数据，稳定筛选项与主统计分开加载。
@@ -52,15 +48,16 @@ description: 使用 CPA Manager Plus 按模型、账号、API Key、Provider、�
 - 凭证时间线在用户选中凭证后按需加载，不为未查看账号构建全部时间线。
 - 汇总 checkpoint 未追平、时区无法无损表达或读取异常时会自动回退 raw events，结果优先保证正确性。
 - 价格更新后，部分历史成本会按当前价格重新估算。
-- 当小时价格汇总覆盖不完整而核心小时汇总仍可读时，页面会保留请求数、Token、延迟与失败等核心指标，仅将受影响成本标为不可用并展示时间范围与模型诊断，不再整体返回 HTTP 500；新增或同步历史上零调用的模型价格时，系统会原地推进汇总 revision，避免触发全量重建。
+- **归档删除后接管 API Key**：接管前未归属的请求不会补记到新 Key。系统会自动核对数据库中保留的身份投影、删除引用与事件账本，保留原历史归属，并自动补算仍有明细的请求（不会仅凭归档文件将已删除明细重新计入 Key 数值）。恢复期间，Key 统计可能暂时不可用；恢复后，跨越接管时间的统计窗口仍可能只覆盖部分时段。若历史证据缺失或与当前绑定冲突，系统会暂停推进身份归属投影并定期重试（不影响原始用量采集）；请保留数据库与本地私有归档分段，不要手动清除删除标记。公开用量 JSONL 导出不含可用于完整还原凭证归属的原始 `Auth.ID` 证据，且当前恢复依赖数据库保留的归属证据而非重新导入归档文件。
+- 当小时价格汇总覆盖不完整而核心小时汇总仍可读时，页面会保留请求数、Token、延迟与失败等核心指标，仅将受影响成本标为不可用并展示时间范围与模型诊断，不再整体返回 HTTP 500；若响应带有永久不完整日期标记，页面还会单独提示下界约束。新增或同步历史上零调用的模型价格时，系统会原地推进汇总 revision，避免触发全量重建。
 
 ## 大库与外部全量消费边界
 
 当 `usage.sqlite` 增长到数 GB 级并在小内存宿主机上运行时，请遵守以下接入与运维边界：
 
-- **避免外部工具高频全量扫描原始表**：第三方看板或外部采集脚本不应反复直扫 `usage_events` 全表或把全历史物化为几十至上百 MB 的全量 JSON 快照；应改用带明确时间窗口与筛选条件的受限聚合接口（如 `GET /v0/management/monitoring/analytics`、`GET /v0/management/monitoring/summary`）或按增量时间窗口读取。
-- **通过维护接口观测库容与汇总健康**：未认证状态接口不暴露数据库内部体量。如需监控磁盘占用、原始事件数、归档清理进度与派生汇总状态，请使用管理员密钥调用 `GET /v0/management/usage/maintenance`，关注 `storage`（数据库/WAL/freelist 统计）、`raw_event_count`、`raw_archived_event_count`、`raw_deleted_event_count`、`hourly_aggregate` 与 `readiness` 等字段。
-- **小内存宿主机防抖建议**：定期通过用量维护归档并清理早期原始明细，随后按[停服回收 SQLite 空间](../operations/manager-server.md#停服回收-sqlite-空间)执行离线 `compact-usage`；同时合理拉长外部聚合任务的刷新间隔，并为 CPA 及外部消费者容器设置内存上限，避免并发峰值耗尽宿主机 swap。
+- **避免外部工具高频全量扫描原始表**：第三方看板或外部采集脚本不应反复直扫 `usage_events` 全表或把全历史物化为几十至上百 MB 的全量 JSON 快照；应改用带明确时间窗口与筛选条件的受限聚合接口（v2 控制面下对应 `<control-prefix>/api/v2/cpamp/v0/management/monitoring/analytics` 与 `.../monitoring/summary`）或按增量时间窗口读取。
+- **通过维护接口观测库容与汇总健康**：未认证状态接口不暴露数据库内部体量。如需监控磁盘占用、原始事件数、归档清理进度与派生汇总状态，请使用管理员凭据查询用量维护状态接口（`GET .../v0/management/usage/maintenance`），关注 `storage`（数据库/WAL/freelist 统计）、`raw_event_count`、`raw_archived_event_count`、`raw_deleted_event_count`、`hourly_aggregate` 与 `readiness` 等字段。
+- **小内存宿主机防抖建议**：定期通过用量维护归档并清理早期原始明细，停服后执行离线 `compact-usage` 回收空间；同时合理拉长外部聚合任务的刷新间隔，并为 CPA 及外部消费者容器设置内存上限，避免并发峰值耗尽宿主机 swap。
 
 ## 准确性边界
 

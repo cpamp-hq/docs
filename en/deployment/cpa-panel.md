@@ -1,21 +1,23 @@
 ---
 title: CPAMP Lightweight Panel
-description: Let CPA host CPA Manager Plus directly on port 8317 as a lightweight enhanced alternative to the official Management Center, without Manager Server.
+description: Let CPA host CPAMP directly on port 8317 as a lightweight enhanced alternative to the official Management Center, without Manager Server.
 ---
 
 # CPAMP Lightweight Panel
 
-The CPAMP Lightweight Panel is hosted directly by CPA and replaces the official Management Center UI with CPA Manager Plus. It requires no Manager Server, SQLite database, additional container, or new port, making it suitable when you want a different management UI without a heavier deployment.
+The CPAMP Lightweight Panel is hosted directly by CPA and replaces the official Management Center UI with CPAMP. It requires no Manager Server, SQLite database, additional container, or new port, making it suitable when you want a different management UI without a heavier deployment.
 
 ## Shortest installation path
 
-1. Set `panel-github-repository` in CPA `config.yaml`.
-2. Confirm that the management panel is not disabled.
-3. Restart or reload CPA.
-4. Open `http://<cpa-host>:8317/management.html`.
-5. Log in with the CPA Management Key.
+- **Track `releases/latest` automatically via `panel-github-repository` (recommended; serves v2 starting with `v2.0.0` GA)**:
+  1. Set `panel-github-repository` in CPA `config.yaml`.
+  2. Confirm that the management panel is not disabled.
+  3. Restart or reload CPA.
+  4. Open `http://<cpa-host>:8317/management.html`.
+  5. Log in with the CPA Management Key.
+- **Pin a specific release or prerelease manually**: download `management.html` from the target GitHub Release, set `disable-auto-update-panel: true` in `config.yaml`, and place it at `static/management.html` — see [Manually Install a Pinned Lightweight Panel](#manually-install-a-pinned-lightweight-panel) below.
 
-The rest of this page provides the complete configuration and security notes. Users already familiar with CPA configuration only need the steps above.
+The sections below cover CPA's panel hosting and cache settings first, followed by manual placement for pinned releases.
 
 ```text
 Browser
@@ -34,14 +36,17 @@ Browser
 
 ## Requirements
 
-- Use a current CPA release; the CPAMP README currently recommends CPA `v7.1.39+`.
+- The 1.x legacy panel retains its historical CPA compatibility range. v2 supports CPA v8 only (releases below v8 and 9+ are rejected, and future major versions are not promised): lightweight panel acceptance targets pinned official CPA `v8.1.29` on current `v2` (historical `v2.0.0-beta.1` / `beta.2` targeted `v8.0.55`, and `v2.0.0-beta.3`–`v2.0.0-beta.7` targeted `v8.1.12`), and External Full Mode requires CPA v8 at `v8.0.55` or newer within v8 plus actual qualification. For plugin page compatibility and CPA `v8.1.29` plugin management routes, see [Plugins](../manual/plugins.md#cpa-v8-1-29-plugin-management-route-discovery).
 - Configure `remote-management.secret-key`; otherwise the Management API and panel are disabled.
 - Keep `remote-management.disable-control-panel` set to `false`.
 - CPA must be able to reach GitHub Releases, directly or through its configured proxy, to download `management.html`.
+- CPA v8 works: see "v2 and the Lightweight Panel" below.
 
-## Configure CPA
+## Configure CPA (base hosting and GA auto-update baseline)
 
-Edit CPA `config.yaml`:
+Edit CPA `config.yaml` (`disable-auto-update-panel: false` lets CPA pull the latest GA `management.html` from `releases/latest`; set `disable-auto-update-panel: true` as shown further below when pinning a specific version or prerelease):
+
+The manual configuration/cache steps below apply only to an independently operated CPA, not CPAMP Managed Runtime. Never hand-edit `/data/runtime/gateway/config.yaml` or managed files under `/data/runtime/supervisor/destination/`. When the bootstrap marker exists, launcher compares the Gateway seed configuration byte-for-byte and refuses startup if it differs; Supervisor also validates persisted destination records. Use supported console operations or import/switch workflows for Managed configuration.
 
 ```yaml
 remote-management:
@@ -58,10 +63,12 @@ remote-management:
   disable-auto-update-panel: false
 
   # Download management.html from CPAMP Releases.
-  panel-github-repository: 'https://github.com/seakee/CPA-Manager-Plus'
+  panel-github-repository: 'https://github.com/cpamp-hq/cpamp'
 ```
 
 `allow-remote: true` exposes the remote Management API. Use it only on a trusted network, through a VPN, or behind a protected reverse proxy. Do not expose the management port and key to an untrusted network.
+
+CPA v8 also reads its new configuration layout: `config-version: 8` with a top-level `management:` section holding the same fields as `remote-management` above. Both spellings have been verified on CPA v8.
 
 ## Start and log in
 
@@ -75,17 +82,15 @@ http://<cpa-host>:8317/management.html
 3. Log in with the CPA Management Key.
 4. Confirm that Dashboard, Configuration, Providers, Accounts, OAuth, and Logs load correctly.
 
-On first access, CPA checks the latest Release in the configured GitHub repository for an asset named `management.html` and caches it in the CPA working directory.
-
-`management.html` remains a single-file distribution. It starts with conventional root icon URLs and keeps them only when the response is identified as a CPAMP Manager Server icon resource. Otherwise current browsers switch to the same ICO and Apple Touch Icon embedded as Data URLs. This keeps Safari 26+ and current iOS self-contained without requiring CPA to download companion files. Safari 18 and earlier do not reliably support Data URL icons, so the lightweight panel does not guarantee a custom Home Screen icon on those legacy versions. Full Mode continues to provide the conventional root icon resources directly.
+CPA looks for an asset named `management.html` in `releases/latest` of the configured GitHub repository (the newest non-prerelease Release) and caches it as `static/management.html`, in the `static/` folder next to CPA's `config.yaml` (`MANAGEMENT_STATIC_PATH` or `WRITABLE_PATH`, when set, take precedence).
 
 ## Updates and cache
 
 With `disable-auto-update-panel: false`, CPA periodically checks for a newer panel. If an upgrade still shows the old interface:
 
-1. Confirm that `panel-github-repository` still points to CPA Manager Plus.
+1. Confirm that `panel-github-repository` still points to CPAMP.
 2. Stop CPA.
-3. Remove the cached panel from the CPA working directory:
+3. Remove the cached panel from the `static/` folder next to CPA's `config.yaml`:
 
 ```bash
 rm static/management.html
@@ -94,6 +99,35 @@ rm static/management.html
 4. Restart CPA and open `/management.html` again.
 
 With `disable-auto-update-panel: true`, CPA downloads the panel only when the cached file is missing and does not perform periodic updates.
+
+## v2 and the Lightweight Panel
+
+This is the CPAMP v2 publication contract for the lightweight panel:
+
+- **`releases/latest` points to v2 GA.** Starting with `v2.0.0` GA, CPA instances configured with `panel-github-repository: 'https://github.com/cpamp-hq/cpamp'` and auto-update enabled fetch the single-file `management.html` from `releases/latest`.
+- **Every release carries `management.html`.** Each release and prerelease ships the single-file `management.html` (the `npm run build:panel` output, with no reference to any `assets/` resource).
+- **Management API migrated to `/v8/management`.** Starting with `v2.0.0-rc.1`, built-in management calls use `/v8/management/*` (keeping bounded `/v0/management/*` fallback for older v8 External targets); historical `v2.0.0-beta.1`–`beta.7` used `/v0/management`.
+- **Pre-release acceptance.** `bin/ci/panel-lite-cpa-v8.mjs` verifies on the pinned CPA v8 that the `static/management.html` CPA obtains is byte-identical to the build, `/management.html` answers 200, the Management Key authenticates `/v8/management/config` and `PUT /v8/management/config/routing/retry/request-retry` writes to `config.yaml` and survives a CPA restart (while the panel retains bounded `404`/`405` fallback to `/v0/management`), and `/management.html` answers 404 when `disable-control-panel: true`.
+
+### Manually install a pinned Lightweight Panel
+
+Automatic updates through `panel-github-repository` use `releases/latest`, not a tag or prerelease selector. Do not put a Tag URL in that setting to switch versions:
+
+- **`api.github.com` URL**: if it does not end with `/releases/latest`, CPA appends that suffix. Thus `.../releases/tags/<tag>` becomes `.../releases/tags/<tag>/releases/latest`, rather than fetching the chosen prerelease.
+- **Browser URL**: `github.com/<owner>/<repo>/releases/tag/<tag>` uses only the first two path segments and resolves to the repository's `repos/<owner>/<repo>/releases/latest` (the latest v2 GA release starting with `v2.0.0`), not the page's Tag.
+- **Fallback after a failed download**: if fetching fails and no local cached file exists, CPA attempts to install the upstream fallback panel from `cpamc.router-for.me`. That is not the selected release/tag CPAMP file; merely opening `/management.html` does not prove the intended release/tag was installed.
+
+Install a pinned panel version manually, retaining the cache location and automatic-update settings below:
+
+1. Download `management.html` from the target GitHub Release and compare it with that release's `checksums.txt`. Latest GA URL (`v2.0.0` GA and later): `https://github.com/cpamp-hq/cpamp/releases/latest/download/management.html`. Version-pinned template: `https://github.com/cpamp-hq/cpamp/releases/download/<tag>/management.html` (for example `v2.0.0`).
+2. Set `disable-auto-update-panel: true` in CPA `config.yaml`. Otherwise CPA overwrites the manually placed file with the latest release from `releases/latest`.
+3. Stop CPA, copy the file to `management.html` in the `static/` folder next to CPA's `config.yaml`, and start CPA.
+4. Open `http://<cpa-host>:8317/management.html` and log in with the CPA Management Key.
+
+To return to the 1.x panel, download `management.html` from a pinned `v1.14.x` release tag on `https://github.com/cpamp-hq/cpamp/releases`, place it at `static/management.html`, keep `disable-auto-update-panel: true`, and restart CPA (do **not** set `disable-auto-update-panel` back to `false`, which would re-download v2 from `releases/latest`).
+
+External Full Mode is not this backend-free lightweight panel: it needs Manager while the operator independently runs, upgrades, and backs up external CPA. CPAMP does not take over its host lifecycle; see [Runtime Model](../guide/runtime-model.md). v2 Embedded instead delivers the full console through the digest-pinned `seakee/cpamp` single image (`slim` or `full` variant; see [v2 Docker Installation](./docker.md)); copying only `management.html` does not upgrade Full Web. See [Releases and Licensing](../reference/releases.md) for current project MIT, official CPA MIT, and image third-party notice inspection paths.
+
 
 ## Lightweight Panel capabilities
 
@@ -113,21 +147,20 @@ The lightweight panel does not connect to or read a separately running Manager S
 
 When you need request history, cost analytics, or server-side automation:
 
-1. Start Manager Server with [Docker Deployment](./docker.md) or [Native Packages](./native.md).
-2. Open:
+1. Start v2 with [v2 Docker Installation](./docker.md) or [6-platform Native Packages (Linux / macOS / Windows)](./native.md).
+2. Complete browser setup via the host `initialize` Handoff, or open the committed full-console address (`http://<cpamp-host>:18317<control-prefix>`) and sign in with the CPAMP Admin Key. New installations do not use a fixed `/console` path.
+3. Verify the CPA connection and request collection in the console.
 
-```text
-http://<cpamp-host>:18317/management.html
-```
-
-3. Complete setup or log in with the CPAMP Admin Key.
-4. Configure the CPA address, CPA Management Key, and request collection.
-
-The lightweight panel may remain on the CPA port, but full capabilities are available only from the Manager Server panel entry.
+Both Fresh and completed 1.x-to-v2 upgrades serve the full console at the control prefix committed by the wizard or `upgrade verify`, without a `/management.html` or `/` compatibility entry. Existing v2 installations retain their committed control prefix. See [Runtime Model](../guide/runtime-model.md) for `/health` and edge-denied routing. The lightweight panel may remain on CPA's `:8317`; do not confuse it with the full CPAMP console.
 
 ## Troubleshooting
 
 - Panel does not open: confirm that `secret-key` is non-empty and `disable-control-panel` is `false`.
 - Official panel still appears: check `panel-github-repository` spelling and clear the cache.
 - Remote access is rejected: check `allow-remote`, firewall, and reverse proxy settings.
+- The manually placed panel is overwritten by the latest release: confirm `disable-auto-update-panel: true`; otherwise CPA overwrites the manually placed file with the panel from `releases/latest`.
 - Monitoring is missing: this is expected in Lightweight Mode; use the Manager Server panel.
+
+## 1.x Legacy (before upgrading)
+
+For 1.x lightweight panel notes and 1.x Full Mode (`:18317/management.html`), see the archived 1.x docs at [CPAMP Lightweight Panel (1.x Legacy)](https://cpamp-docs.seakee.dev/v1/en/deployment/cpa-panel.html).

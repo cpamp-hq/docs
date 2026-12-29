@@ -7,7 +7,7 @@ description: Configure model prices, service tiers, long-context multipliers, an
 
 Model Prices maintains CPAMP's local cost-estimation rules. It affects Dashboard, Monitoring, and Usage Analytics; it does not change provider billing or CPA routing.
 
-Open the [Model Prices Demo](https://cpamp-demo.seakee.dev/#/demo/model-prices) to inspect fictional prices and model usage.
+Open the [Model Prices Demo](https://cpamp-demo.seakee.dev/model-prices) to inspect fictional prices and model usage.
 
 ## Price sources
 
@@ -19,7 +19,7 @@ Synchronization only occurs when the user triggers it and may use the current Ma
 
 Automatic matching runs strictly in models.dev, LiteLLM, then OpenRouter order. CPAMP uses the canonical model metadata in the models.dev catalog to prefer the first-party official entry. A source is saved automatically only when it has one clear, strong identity match; fuzzy similarities are never auto-confirmed. An ambiguous source falls through to the next source. If none of the three sources yields a unique match, the confirmation list keeps candidates from each source separately, even when they share the same original model ID.
 
-The current sync maps models.dev `cost.input`, `cost.output`, `cost.cache_read`, and `cost.cache_write`, converts valid `cost.tiers` context tiers into CPAMP billing rules, and maps `experimental.modes.fast.cost` to short-context Fast/Priority prices. The complete model object remains available in raw metadata; reasoning prices, unknown experimental modes, unknown tier types, and rules that cannot be validated safely do not activate automatic billing.
+The current sync maps models.dev `cost.input`, `cost.output`, `cost.cache_read`, and `cost.cache_write`, converts valid `cost.tiers` context tiers into CPAMP billing rules, and maps `experimental.modes.fast.cost` to short-context Fast/Priority prices. The complete model object remains available in raw metadata; `models.dev` `cost.reasoning` is not imported as a separate rate column (at runtime, Gemini `reasoningTokens` are billed at the completion / output rate), and unknown experimental modes, unknown tier types, or rules that cannot be validated safely do not activate automatic billing.
 
 ### Sync failures and last-known-good prices
 
@@ -27,7 +27,6 @@ The current sync maps models.dev `cost.input`, `cost.output`, `cost.cache_read`,
 - A transient models.dev failure cannot automatically replace a stored models.dev price with a lower-priority source; fallback sources may still fill models that have no local price.
 - When models.dev responds successfully but has no official entry or remains ambiguous, fallback sources are tried in order; only a unique strong identity match may replace the model.
 - If every source fails, synchronization stops before any database write and existing prices remain unchanged.
-- A manually saved price remains authoritative during synchronization, even when a source returns an exact match for the same model. Delete the manual entry and sync again to use synchronized pricing.
 - A synchronized price remains the last-known-good value until a later successful sync or a manual edit; `syncedAtMs` indicates its freshness.
 
 ## Supported billing semantics
@@ -60,7 +59,7 @@ Models such as GPT-5.6 may vary by context length, service tier, and cache type.
 - A matched context tier or the legacy GPT long-context rule uses its standard context price without stacking Fast/Priority pricing.
 - Non-models.dev entries, older data, and models without an explicit mode price retain the existing multiplier as a compatibility fallback.
 
-Model Prices displays synchronized context tiers and service-tier prices as read-only rules. The current manual editor manages base prices only; saving a manual price explicitly clears existing synchronized advanced rules, with a warning shown before saving.
+The manual editor in Model Prices supports adding, editing, and removing both context tiers (`contextTiers`) and service tiers (`serviceTiers`) rules directly without clearing existing synchronized advanced rules. After raw usage archive cleanup has run for a model, its price record enters `structure_locked_by_usage_archive`: rate edits remain allowed while structural tier additions, removals, and threshold/key changes are locked (see [Usage Maintenance](./usage-maintenance.md)).
 
 ## Matching model names
 

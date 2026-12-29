@@ -1,6 +1,6 @@
 ---
 title: 账号处理队列与安全自动禁用
-description: 使用 CPA Manager Plus 根据脱敏认证证据集中复核、禁用、重新启用、解决或删除问题账号，并避免按 401/403 误伤。
+description: 使用 CPAMP 根据脱敏认证证据集中复核、禁用、重新启用、解决或删除问题账号，并避免按 401/403 误伤。
 ---
 
 # 账号处理队列与安全自动禁用
@@ -9,13 +9,13 @@ description: 使用 CPA Manager Plus 根据脱敏认证证据集中复核、禁�
 
 如果你要看失败请求本身，请先去 [请求监控](./monitoring.md)。
 
-打开[账号处理队列演示](https://cpamp-demo.seakee.dev/#/demo/monitoring/account-actions)可以查看虚构候选项和处理动作。
+打开[账号处理队列演示](https://cpamp-demo.seakee.dev/monitoring/account-actions)可以查看虚构候选项和处理动作。
 
 ## 什么时候会出现候选项
 
 当请求监控捕获到 token 失效、OAuth 被撤销、认证文件异常或类似失败信号时，CPAMP 会把账号加入候选队列。实时请求响应和 Codex 巡检使用同一套凭证故障判定规则，避免同一种错误在两个入口得到相反结论。
 
-队列是否启用由 `USAGE_ACCOUNT_ACTIONS_ENABLED` 或配置中心开关控制。自动禁用还需要 `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE`，并依赖队列启用。
+队列是否启用由 `USAGE_ACCOUNT_ACTIONS_ENABLED` 或 [系统配置（`/system`）](./system.md) 中的账号处理策略开关控制（轻量面板下在配置中心管理）。自动禁用还需要 `USAGE_ACCOUNT_ACTIONS_AUTO_DISABLE`，并依赖队列启用。
 
 ## 自动化判定边界
 

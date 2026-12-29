@@ -9,11 +9,11 @@ description: Manage CPA credentials, account health, quota windows, inspection r
 
 Use [OAuth Login](./oauth.md) to add OAuth accounts. Import, editing, status decisions, and troubleshooting after the credential is saved belong in Accounts.
 
-Open the unified [Accounts Demo](https://cpamp-demo.seakee.dev/#/demo/accounts) to inspect fictional credentials, quota, inspection, and automation state.
+Open the unified [Accounts Demo](https://cpamp-demo.seakee.dev/accounts) to inspect fictional credentials, quota, inspection, and automation state.
 
 ## What to check first
 
-- **Credential and provider**: confirm whether the account belongs to Codex, Claude, Vertex, Antigravity, Kimi, xAI, Devin, or another source.
+- **Credential and provider**: confirm whether the account belongs to Codex, Claude, Vertex, Antigravity, Kimi, xAI, or another source.
 - **`auth_index`**: the stable account index used to connect usage, quota, inspection, and account actions.
 - **Enabled state**: automated recovery does not override manually disabled accounts.
 - **Note, priority, and project ID**: use them to separate account purpose and routing preference.
@@ -24,12 +24,17 @@ Keep `auth_index` stable in multi-account deployments. File-name-only identity i
 
 ## Common actions
 
+- Switch across top workspace tabs for **Credentials**, **Health Check** (`/accounts?view=health`), and **OAuth Rules** (`/accounts?view=oauth`, for OAuth model exclusions and rules).
 - Refresh the credential list or explicitly refresh Provider quota for one credential.
+- Percentage-based quota windows in the table and cards show progress, usage and forecast figures when available, and reset time. Open the **Quota** tab in the credential details to see model groups, provider notes, or why a forecast is unavailable.
 - Paste JSON, upload, download, edit, disable, restore, or delete credentials.
-- Filter by search, provider, state, plan, quota window, or operational state.
-- Pin credentials you watch from the corner button on each row or card. Pinned credentials stay at the top in pin order across providers and plans, but filters still apply. Pins are stored only in the current browser and are hidden in selection mode.
+- Filter by search, provider, state, plan (the **Plan filter** supports multi-select OR matching across plans, single-item unchecking, and one-click **Reset to all plans**), quota window, or operational state; sort the list by **Plan remaining** (remaining paid subscription time, placing accounts without an expiry last), remaining quota, reset time, priority, recent requests, or creation time.
+- Pin credentials you watch from the inline button next to each credential name. Pinned credentials stay at the top in pin order across providers and plans, but filters still apply. Pins are stored only in the current browser and are hidden in selection mode.
 - Batch change priority or enabled state, and toggle WebSockets for selected Codex credentials.
-- Inspect overview, configuration, supported models, quota history, and diagnostic evidence.
+- Inspect overview, settings, supported models, quota history, and diagnostic evidence; when an enabled third-party plugin on `CPA >= v8.1.29` declares an Extension Manifest for an external provider it owns on the server, the workspace also surfaces plugin provider branding (including dark-mode `logoDark`) and lazy-mounted `account-detail` extension tabs (strictly isolated from built-in providers and never exposing raw credentials or management keys; see [Third-party plugin development](../reference/plugin-development.md)).
+- The **Models** tab count loads when you open credential details, without selecting the tab first. It counts all entries in that tab, including excluded models, regardless of search or filters.
+- View, add, edit, or clear per-credential **Model aliases** (`model_aliases`) in Credential **Settings** (the Models section), with compatible reading and CPA-precedence merging across legacy `model-aliases` and alias entries under `models`: supports model `name`, unique `alias` (distinct from `name`), optional `display-name`, `fork` (keep the original model in `/v1/models`), and `force-mapping` (rewrite the response `model` field to the alias). All mutations run strictly through CPA v8 `/v8/management/credentials` so CPA synchronously refreshes `Attributes["model_aliases"]` and `/v1/models` on save, while preserving non-alias `models` entries, non-alias Vertex `openapi` rules with custom properties, and existing `model_aliases` during unrelated credential edits.
+  To create a mapping, select **Add alias** next to the **Model aliases** heading, enter the source model and alias, and save the settings.
 - Run local or Manager Server Codex/xAI inspection from the health workspace.
 
 If you are unsure whether an account is still needed, disable it before deleting it. Disable preserves history joins; deletion makes later inspection, quota, and action tracking harder.
@@ -54,7 +59,7 @@ Account state may come from:
 - Failure summaries such as `usage_limit_reached`, HTTP `401`, `402`, or `429`.
 - Manager Server quota cooldowns and account-action candidates.
 
-Provider quota refresh remains explicit. Opening Accounts, reading history, or passively loading Header evidence does not poll upstream quota endpoints. Muse / Meta quota refresh reads the DCA from the current physical auth file and asks Meta through CPA; the DCA is never used as an inference API key.
+Provider quota refresh remains explicit. Opening Accounts, reading history, or passively loading Header evidence does not poll upstream quota endpoints.
 
 CPAMP reconciles evidence by credential identity and observation time. Newer healthy evidence can supersede older reauth, quota-limit, cooldown, and action-candidate state; a newer `401` or explicit quota exhaustion remains authoritative. After reauthentication, inspection and quota evidence from the replaced credential cannot reattach to the new credential.
 
@@ -63,16 +68,36 @@ After a successful xAI OAuth quota refresh, CPAMP queries `/user?include=subscri
 | Provider        | Possible evidence                                                              | Boundary                                                                                            |
 | --------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | Codex           | Five-hour/weekly windows, reset, Headers, workspace, and inspection state      | Fields depend on plan and API responses.                                                            |
-| Claude          | Base quota, weekly quota, and model-scoped limits                              | Scoped limits can be duplicated, missing, or inactive; CPAMP groups them by identity and freshness. |
+| Claude          | Base quota, weekly quota, model-scoped limits, and forecast state (`Calibrating` / `Insufficient data`) | Scoped limits can be duplicated, missing, or inactive; CPAMP groups them by identity and freshness. After an early reset it enters **Calibrating** (pausing percentage projection), and when evidence is incomplete or misaligned it shows **Insufficient data** without forecasting. |
 | xAI/Grok OAuth  | CLI billing weekly/monthly data, official API identity, and request exhaustion | Official API identity does not provide queryable cost or remaining percentages.                     |
-| Muse / Meta     | `meta:window`, `meta:weekly`, and reset/period metadata                         | Missing usage percentages remain unknown rather than becoming `0%`; DCA is limited to account/quota flows. |
 | Other providers | CPA credential metadata or recent response Headers                             | No common active quota API is assumed.                                                              |
+
+### Reading usage and forecasts
+
+The bar shows the last remaining percentage reported by the provider. Blue figures show usage recorded by CPAMP in this period. Purple figures estimate **total capacity for the period**, not what is left. Dollar amounts use model prices, not subscription charges. Open **Quota** in credential details for the forecast basis and estimated remaining capacity.
+
+Model limits appear together by model group. For example, **Gemini · 5-hour limit** and **Gemini · Weekly limit** are separate windows. Any countdown in the note beside the title reflects the last check, not the current time. After an early reset, the previous window shows the interval used for the usage figures. If the original schedule differs, use the info icon to see it.
+
+For Codex, Claude, and Antigravity, **Previous window** shows the latest confirmed, independently closed period. You can see the usage recorded for that period even if it ended early or there was a gap before the current period. Showing a period does not make it a forecast basis. A refill within the same period keeps both portions in that period's totals; it does not make the portion before the refill a previous window.
+
+A gray bar and **Last remaining** indicate a stale snapshot, not the current balance. The tab hides live forecasts for that window. Expand **View usage history** when records are available, or refresh quota for a new reading.
+
+![Example: an expired Gemini five-hour window and a weekly forecast after a refill](../../images/quota-windows.webp)
+
+- **New period:** Usage starts over at normal expiry or when an early Codex reset establishes a new full window. A sliding reset time from an idle inspection alone does not establish a new period.
+- **Refill within a period:** When a Claude window or an Antigravity Claude/Gemini window regains quota without changing its expiry, earlier usage still counts. After each refill, CPAMP estimates remaining capacity from new quota readings and usage over the same interval. The time shown is when CPAMP detected the refill, not necessarily when it happened. Five-hour and weekly windows are independent.
+
+For example, if you used $1,200 before a refill and $200 after it, with an estimated $1,800 left, the period shows $1,400 used and $3,200 total. Dividing cumulative usage by the provider's current used percentage would give the wrong result.
+
+If requests arrive after a quota reading, CPAMP estimates capacity using usage up to that reading. Later requests still increase recorded usage and reduce the estimated remainder. After a refill, the forecast usually shows “Calibrating” until usage advances by at least one percentage point. Missing boundaries, model scope or usage history may also prevent a forecast. A missing forecast does not mean the quota is exhausted. You can refresh quota after further use.
 
 ## Quota cooldown and account actions
 
 When quota cooldown is enabled and a supported account reaches a strict exhaustion signal, CPAMP can temporarily disable the related credential and restore it after recovery. Auto-restore only affects credentials disabled by that cooldown record; it does not override manual, inspection-owned, or authentication-failure disables.
 
 Quota cooldown is for clear quota exhaustion, not expired login, upstream bans, or configuration errors. Use [Account Action Queue](./account-actions.md) or [OAuth Login](./oauth.md) for those cases.
+
+When CPA reports an active local routing cooldown for a non-Codex credential, you can run **Clear proxy cooldown** from the credential detail drawer or the **Proxy cooldown** card in the **Quota** tab. The action runs a live CPA v8 inventory check (`GET /v8/management/credentials`) before calling `POST /v8/management/routing/cooldown/reset`, clearing only local CLIProxyAPI routing cooldown state without resetting upstream provider limits or consuming any provider reset grant, and stays strictly separate from upstream limit reset controls. Codex credentials continue using their unified cooldown card without duplicate actions; disabled, `runtime_only`, and authentication, policy, or billing failure accounts (`auth_failure`, `invalid_grant`, `unauthorized`, `forbidden`, `payment_required`, or `401`/`402`/`403`) are excluded and never auto-re-enabled; unsupported CPA backends return a clear upgrade notice without falling back to legacy endpoints.
 
 ## Troubleshooting order
 

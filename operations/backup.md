@@ -2,188 +2,229 @@
 
 CPAMP 的请求历史、配置和加密凭证都在本机。备份时最容易犯的错，是只复制 `usage.sqlite`，漏掉 WAL/SHM、`data.key` 或安装目录里的 secret 文件。
 
-## 必备备份文件
+## 持久化目录、拓扑与必备备份项
 
-至少把这些文件作为一组备份：
+先通过运行容器的挂载信息确认当前实例属于以下三种 Docker 存储拓扑中的哪一种，再决定备份范围（不要仅凭部署时间或镜像标签猜测）：
 
-- `usage.sqlite`
-- `usage.sqlite-wal`
-- `usage.sqlite-shm`
-- `data.key`
-- `usage-archives/`（使用过历史归档时）
+| 部署拓扑 | Manager 数据（`usage.sqlite` / `data.key`） | 生效 Runtime 根（`R`） | Runtime 传输密钥 |
+| --- | --- | --- | --- |
+| 全新标准命名卷部署（`docker-compose.yml` / `docker-compose.v2-embedded.yml`） | `/data`（单卷） | `/data/runtime`（同卷） | `/data/runtime-secret` |
+| 全新宿主目录或 `--target-data-dir` 升级（`docker-compose.bind.yml`） | `/data`（单一宿主目录） | `/data/runtime`（同目录） | `/data/runtime-secret` |
+| 默认命名卷 `1.x → v2` 升级（未传 `--target-data-dir`） | `/data`（独立数据卷） | `/runtime`（独立运行卷，优先于 `/data/runtime`） | `/data/runtime-secret`（仍在 `/data` 卷） |
 
-如果部署目录还有自定义配置文件，也应一起备份。使用一键安装脚本时，至少额外备份安装目录中的 `secrets/` 和 `data/`；成功导入后通常不会再有 `secrets/cpa-management-key`，但升级失败或 `CPAMP_SKIP_EXECUTE=1` 时该临时文件可能仍需保留以便重试。手动 env/secret 部署仍应备份对应 secret 文件。
+从 1.x 升级仍须通过[升级预检与对账](./update.md)；备份不能代替该流程。`cpamp-data` 是 Compose 逻辑卷键，不是固定的 Docker 卷名；未覆盖卷名时实际名称为 `<project>_cpamp-data`。单卷 Compose 命令始终复用同一 Compose 项目，避免用裸 `docker run -v cpamp-data:/data` 误建空卷；直接挂卷或排查默认升级分卷时，先用窄格式 `docker inspect --format` 核对实际 `.Mounts`（命令见下文双卷备份第 1 步；不要打印完整 `docker inspect` 以免暴露环境变量）。请成套保留下列内容：
+
+- **Manager 数据（`/data`，目录 `0:10002` `01771`，文件 `10002:10002`）**：`/data/usage.sqlite`、`/data/usage.sqlite-wal`、`/data/usage.sqlite-shm`、`/data/usage.sqlite-journal`（存在时）、`/data/usage.sqlite.manager.lock`、`/data/data.key`（`0600`）、`/data/usage-archives/`（存在时；含原始请求归档与清单，不可只备份 SQLite）、自动槽位/跨代迁移快照目录 `/data/backups/`（存在时）以及升级生成的 `/data/upgrade-backup/`（存在时）。
+- **Embedded Runtime 与控制面槽位状态（`R` 为 `/data/runtime` 或默认升级时的独立 `/runtime`，根属主 `0:0` `0711`）**：`R/.cpamp-v8-bootstrap`（`0:0`）、`R/cpamp/`（存在时，`0:0`，含已验签控制面槽位 `slots/<ver>/` 与 `slot-state.json`）、`R/supervisor/`（`0:10001` `0710`，含 `operations.sqlite`、WAL/SHM、已激活 Managed CPA 生效目录 `destination/{config.yaml,auth/}`、CPA 制品 `artifacts/cpa/` 及 `active/cpa/selection-provenance.json`）和 `R/gateway/`（`10001:10001` `0700`，含插件二进制 `plugins/`、插件持久数据 `data/`、引导态 `config.yaml`/`auth/` 及默认文件日志目录 `logs/`）。不要只复制 CPA `config.yaml`，也不要把引导态 `R/gateway/{config.yaml,auth/}` 当成已激活 Managed 的生效凭据目录。
+- **Runtime 传输密钥（`/data/runtime-secret/` `0:10002` `0750`）**：`/data/runtime-secret/token`（`0640`）与 `/data/runtime-secret/launcher-token`（Docker 下 `0640`）。无论是否拆分 `/runtime` 卷，这两份密钥都位于 `/data/runtime-secret/`。
+- **部署配置**：固定摘要的 `docker-compose.yml`（`seakee/cpamp:<tag>@sha256:<digest>`）、绑定部署的 `.env`/交接覆盖文件、`CPAMP_PUBLIC_ORIGIN`、自定义环境变量与反向代理配置。备份归档应加密存储并限制访问权限。
 
 ## 为什么必须备份 data.key
 
-通过 setup 或面板保存的 CPA 连接，会把 CPA Management Key 使用 `data.key` 加密后保存到 SQLite。
+Manager 保存的 CPA Management Key 使用 `data.key` 加密后写入 SQLite：
 
-- 只有 `usage.sqlite` 泄露时，攻击者不能直接读出 CPA Management Key。
-- `usage.sqlite` 和 `data.key` 同时泄露时，CPA Management Key 可被解密。
-- 丢失 `data.key` 时，已经保存的 CPA Management Key 无法恢复，只能重新保存 CPA 连接配置。
+- 只有 `usage.sqlite` 泄露时，无法直接读出明文 CPA Management Key。
+- `usage.sqlite` 与 `data.key` 同时泄露时，已保存的密钥可被解密，因此备份归档本身必须按机密保护。
+- 丢失 `data.key` 时，已加密的 CPA 连接密钥无法恢复，重置 CPAMP Admin Key 也不能修复丢失的 `data.key`。
+- 在 v2 Managed（内置 CPA）部署中，只要 `usage.sqlite` 与 `data.key` 成套保留，就可在停机后通过 [导出 CPA Management Key](./export-cpa-management-key.md) 离线恢复内置 CPA 的 Management Key。
 
-如果 CPA 连接由手动环境变量或 secret 文件管理，CPA Management Key 可能不写入 SQLite；请把对应的 secret 文件和数据目录作为一组备份。一键安装器的 env 输入会在成功后迁移到 SQLite，不应只备份一次性输入文件。
+## Docker 全量停机备份
 
-归档文件可能包含事件级 `fail_body` 和 `raw_json`，应按敏感数据保护。备份或恢复时必须让 SQLite、WAL/SHM、`data.key` 和 `usage-archives/` 来自同一个一致时间点。使用自定义 `dataDir` 或 `dbPath` 时，应按 [Manager Server 指南](./manager-server.md) 确认归档实际位置；它可能与 SQLite 不在同一目录。不要单独删除 WAL，也不要只恢复归档目录中的部分 run。
-
-Usage Maintenance 的“导出用量”是当前 raw `usage_events` 的完整 JSONL snapshot：它不受 `USAGE_QUERY_LIMIT` 影响，按稳定的 snapshot boundary 分批流式导出，导出开始后新写入的事件不会混入。它不是完整 CPAMP 备份，也不会自动把已经删除的 raw events 从 `usage-archives/` segment 合并回 JSONL；需要迁移或灾备时仍应备份上面的完整数据组。
-
-## Docker 备份示例
-
-如果使用 named volume，可以先停止容器，再用临时容器导出：
+在 `docker-compose.yml` 所在目录、同一项目下，将以下完整子 shell 块作为一次操作执行。`docker compose stop` 会按 `stop_grace_period: 150s`（至少 `CPAMP_DRAIN_TIMEOUT` + `60s`）有序排空并停止容器内全部进程；`mktemp -d` 创建私有唯一目录，容器内以 `-u 0:0` 配合 `--numeric-owner` 完整保留 `/data` 内多角色数字 UID/GID 与权限，`set -C` 拒绝覆盖已有归档，`set -eu` 在任一步失败时立即停止，不自动重启服务。记录打印的备份路径：
 
 ```bash
-docker stop cpa-manager-plus
-docker run --rm \
-  -v cpa-manager-plus-data:/data:ro \
-  -v "$PWD":/backup \
-  alpine \
-  tar czf /backup/cpa-manager-plus-data.tgz -C /data .
-docker start cpa-manager-plus
+(
+  set -eu
+  umask 077
+  BACKUP_DIR="$(mktemp -d "$PWD/cpampd-backup.XXXXXX")"
+  printf 'Backup directory: %s\n' "$BACKUP_DIR"
+  docker compose stop
+  docker compose run --rm --no-deps -u 0:0 \
+    -v "$BACKUP_DIR":/backup --entrypoint sh cpamp -ec '
+      set -C
+      tar --numeric-owner -czpf - -C /data . > /backup/cpamp-data.tgz
+      gzip -t /backup/cpamp-data.tgz
+      tar -tzf /backup/cpamp-data.tgz > /dev/null
+    '
+  docker compose up -d
+)
 ```
 
-如果使用宿主机目录挂载：
+只有归档写入、gzip 完整性检查及 tar 目录读取全部成功，才会运行最后的 `up -d`。任一步失败时保留目录及错误信息，服务保持停止，排除原因后重新创建新的备份目录；不在半成品目录重写归档。命令复用已固定 Digest 的单镜像，离线期间不能有其他进程写入原卷。
+
+使用宿主目录时，以上各处 `docker compose` 都要带原部署的 `-f docker-compose.bind.yml`、`--env-file`、项目名及交接覆盖文件（如有）；或者在 Docker 宿主机停止全部写入后直接归档整个 `CPAMP_DATA_DIR`。保留所有隐藏文件（包括 `.cpamp-storage-id`）、数字 UID/GID 和权限，另行保存 Compose 配置及匹配的环境文件。不要在服务运行时复制 SQLite 文件。
+
+
+## 恢复到全新、已核对为空的数据卷
+
+先准备备份对应的 `docker-compose.yml`（保持同版固定摘要镜像）与原公开 origin/环境配置，保留原卷不动。以下 `BACKUP_DIR` 必须替换为上一节成功备份的真实绝对目录。其余 `RESTORE_*` 仅是本段 shell/Compose override 的变量，不是新的 CPAMP 配置项。脚本先生成并校验合法的恢复项目名、验证合并后的 Compose 配置和新卷名；这些检查全部通过后，才停止原项目、创建全新的 `cpamp-data` 恢复卷，通过 override 显式绑定并确认空目录后才按数字属主解压。不要删除原项目的卷来制造“空卷”。
 
 ```bash
-docker stop cpa-manager-plus
-cp -a /srv/cpa-manager-plus-data /srv/cpa-manager-plus-data.backup
-docker start cpa-manager-plus
+(
+  set -eu
+  umask 077
+  BACKUP_DIR='/absolute/path/to/successful/cpampd-backup.XXXXXX'
+  test -d "$BACKUP_DIR"
+  RESTORE_DIR="$(mktemp -d "$PWD/cpampd-restore.XXXXXX")"
+  RESTORE_PROJECT="$(basename "$RESTORE_DIR" | tr '[:upper:].' '[:lower:]-')"
+  case "$RESTORE_PROJECT" in
+    ''|[!a-z0-9]*|*[!a-z0-9_-]*)
+      printf 'Invalid restore project name: %s\n' "$RESTORE_PROJECT" >&2
+      exit 1 ;;
+  esac
+  RESTORE_DATA_VOLUME="$RESTORE_PROJECT-data"
+  printf 'Restore project: %s\nRestore directory: %s\n' "$RESTORE_PROJECT" "$RESTORE_DIR"
+  cat > "$RESTORE_DIR/volumes.yml" <<YAML
+volumes:
+  cpamp-data:
+    external: true
+    name: "$RESTORE_DATA_VOLUME"
+YAML
+  restore_compose() {
+    docker compose -p "$RESTORE_PROJECT" -f docker-compose.yml \
+      -f "$RESTORE_DIR/volumes.yml" "$@"
+  }
+  restore_compose config > /dev/null
+  if docker volume inspect "$RESTORE_DATA_VOLUME" > /dev/null 2>&1; then
+    printf 'Refusing existing volume: %s\n' "$RESTORE_DATA_VOLUME" >&2
+    exit 1
+  fi
+  docker compose stop
+  docker volume create "$RESTORE_DATA_VOLUME"
+  restore_compose run --rm --no-deps -u 0:0 --entrypoint sh cpamp -ec '
+    entries="$(find /data -mindepth 1 -maxdepth 1 -print -quit)"
+    test -z "$entries"
+  '
+  restore_compose run --rm --no-deps -u 0:0 -v "$BACKUP_DIR":/backup:ro \
+    --entrypoint sh cpamp -ec '
+      gzip -t /backup/cpamp-data.tgz
+      tar -tzf /backup/cpamp-data.tgz > /dev/null
+    '
+  restore_compose run --rm --no-deps -u 0:0 -v "$BACKUP_DIR":/backup:ro \
+    --entrypoint tar cpamp --numeric-owner -xzpf /backup/cpamp-data.tgz -C /data
+  restore_compose up -d
+)
 ```
 
-## 原生包备份
+脚本只在空卷检查、归档校验和解压全部成功后启动恢复项目；失败则不启动，保留原卷及恢复目录以便诊断，再换用新的空卷重试。后续必须保留打印的恢复项目名及 `volumes.yml`，始终使用同一 `-p` 和两份 `-f` 参数管理恢复实例；直接运行原项目命令会使用原卷，不是恢复卷。两个项目不能同时占用同一公开端口。
 
-停止进程后复制数据目录：
+保留归档中的数字属主、权限及目录隔离（`/data` 为 `0:10002 01771`、Manager 文件为 `10002:10002`、Runtime 根为 `0:0 0711`、`supervisor/` 为 `0:10001 0710`、`gateway/` 为 `10001:10001 0700`、`/data/runtime-secret/` 为 `0:10002 0750`），切勿对 `/data` 或 `/runtime` 递归 `chown -R` 为单一用户身份，也不要手工重建密钥或跨拓扑零散拷贝子目录。核对 Admin 登录、CPA 连接、Client Key、历史/coverage 与 Gateway；`/health` 单独成功不代表全部恢复。回退 1.x 必须使用迁移前的原 1.x 卷，不能使用 v2 归档或恢复卷。
+
+## 默认命名卷 1.x → v2 升级的双卷停机备份与恢复（`/data` + `/runtime`）
+
+使用 `bin/upgrade-cpamp-v2.sh` 且未传 `--target-data-dir` 时，v2 运行容器为独立容器并同时挂载 `/data`（数据卷）与 `/runtime`（运行卷）。`cpamp-launcher` 在检测到独立 `/runtime` 挂载时会优先选中 `/runtime`，此时**只备份 `/data` 会静默遗漏受管 CPA 的 `destination/{config.yaml,auth/}`、插件、Supervisor 状态与控制面槽位**。
+
+### 双卷同点停机备份
+
+1. 先用窄格式同时核对运行容器的固定镜像 ID 与 `/data`、`/runtime` 挂载对应的真实 Docker 卷名（另行保留迁移生成的备份卷与 `--state-dir` 状态目录，它们不能替代本次实况备份）；若该实例以 `--history-mode deferred` 升级，请先确认后台历史回填已完成（`cpamp upgrade status --json` 中不再等待回填），或一并记录其只读 `/upgrade/source` 挂载与 `CPAMP_BACKFILL_READER_SOCKET` 环境变量：
 
 ```bash
-cp -a ./data ./data.backup
+V2_CONTAINER='REPLACE_WITH_V2_CONTAINER'
+docker inspect --format 'Image={{.Image}}' "$V2_CONTAINER"
+docker inspect --format '{{range .Mounts}}{{println .Destination .Type .Name .Source}}{{end}}' "$V2_CONTAINER"
 ```
 
-Windows PowerShell：
-
-```powershell
-Copy-Item -Recurse .\data .\data.backup
-```
-
-## 恢复
-
-1. 停止 CPAMP。
-2. 恢复完整数据目录。
-3. 确认 `usage.sqlite` 和 `data.key` 来自同一次备份。
-4. 使用过历史归档时，同时恢复对应的 `usage-archives/`。
-5. 如果使用 env/secret 管理 CPA 连接，同时恢复安装目录里的 `secrets/`。
-6. 启动 CPAMP。
-7. 登录后检查配置、监控数据、用量维护状态和采集器状态。
-
-如果恢复后出现解密失败，优先检查 `data.key` 是否和 SQLite 匹配。
-
-## 从已验证归档恢复 raw 请求历史
-
-完整恢复应优先使用同一时间点的 SQLite、WAL/SHM、`data.key` 和 `usage-archives/` 备份。下面的 segment 导入流程用于原数据库不可用、需要在隔离环境恢复归档请求历史的情况；它不是对运行中生产数据库的表级合并方案。
-
-归档 segment 是 `.jsonl.gz`，而用量导入只读取解压后的 JSONL。仅修改后缀无效，面板文件选择器和导入接口都不会透明解压 gzip。恢复步骤如下：
-
-1. 只选择状态为 `verified` 或 `completed` 的 run，保留该 run 的 manifest 和原始 segment，不要直接修改归档文件。
-2. 使用空数据目录启动隔离的恢复实例，确保它创建的是空 `usage.sqlite`。不要把 segment 导入仍保留原 identity ledger 的源数据库；源数据库会把这些事件按设计幂等跳过，这只能验证防重复，不能恢复 raw rows。
-3. 把 segment 复制到权限受限的临时目录，并按文件名序号逐个解压。例如：
+2. 确认无其他容器写入这两个卷后，先核验传入的卷名与容器实际挂载完全一致，再在同一停机点成对归档 `/data` 与 `/runtime` 并校验完整性（将下方占位变量替换为第 1 步确认的真实值）：
 
 ```bash
-mkdir -p ./archive-restore
-chmod 700 ./archive-restore
-gzip -dc -- "./usage-archives/<run-id>/<segment-name>.jsonl.gz" \
-  > "./archive-restore/<segment-name>.jsonl"
-chmod 600 "./archive-restore/<segment-name>.jsonl"
+(
+  set -eu
+  umask 077
+  V2_CONTAINER='REPLACE_WITH_V2_CONTAINER'
+  DATA_VOLUME='REPLACE_WITH_DATA_VOLUME'
+  RUNTIME_VOLUME='REPLACE_WITH_RUNTIME_VOLUME'
+  PINNED_IMAGE='REPLACE_WITH_PINNED_V2_IMAGE'
+  ACTUAL_DATA_VOLUME="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' "$V2_CONTAINER")"
+  ACTUAL_RUNTIME_VOLUME="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/runtime"}}{{.Name}}{{end}}{{end}}' "$V2_CONTAINER")"
+  if [ -z "$ACTUAL_DATA_VOLUME" ] || [ "$ACTUAL_DATA_VOLUME" != "$DATA_VOLUME" ]; then
+    printf 'Data volume mismatch: expected %s, got %s\n' "$DATA_VOLUME" "$ACTUAL_DATA_VOLUME" >&2
+    exit 1
+  fi
+  if [ -z "$ACTUAL_RUNTIME_VOLUME" ] || [ "$ACTUAL_RUNTIME_VOLUME" != "$RUNTIME_VOLUME" ]; then
+    printf 'Runtime volume mismatch: expected %s, got %s\n' "$RUNTIME_VOLUME" "$ACTUAL_RUNTIME_VOLUME" >&2
+    exit 1
+  fi
+  BACKUP_DIR="$(mktemp -d "$PWD/cpampd-split-backup.XXXXXX")"
+  printf 'Backup directory: %s\n' "$BACKUP_DIR"
+  docker stop -t 150 "$V2_CONTAINER"
+  docker run --rm --network none -u 0:0 \
+    -v "$DATA_VOLUME":/data:ro \
+    -v "$RUNTIME_VOLUME":/runtime:ro \
+    -v "$BACKUP_DIR":/backup \
+    --entrypoint sh "$PINNED_IMAGE" -ec '
+      set -C
+      tar --numeric-owner -czpf - -C /data . > /backup/cpamp-data.tgz
+      tar --numeric-owner -czpf - -C /runtime . > /backup/cpamp-runtime.tgz
+      gzip -t /backup/cpamp-data.tgz
+      tar -tzf /backup/cpamp-data.tgz > /dev/null
+      gzip -t /backup/cpamp-runtime.tgz
+      tar -tzf /backup/cpamp-runtime.tgz > /dev/null
+    '
+  docker start "$V2_CONTAINER"
+)
 ```
 
-Windows 上使用可信的 gzip 解压工具生成同样的 `.jsonl` 文件。解压后的文件仍可能包含 `fail_body` 和 `raw_json`，必须继续按敏感数据保护。
+两份归档的写入、gzip 检验和 tar 目录读取全部通过后才会重新启动容器；卷名核验失败则不会停机，归档任一步失败则保持停机，排查后换用新的空备份目录重试。
 
-4. 登录隔离恢复实例，在请求监控中按 segment 序号逐个导入解压后的 `.jsonl`。不要直接选择 `.jsonl.gz`。
-5. 对空恢复实例，每个 segment 的 `added` 应等于 manifest 中对应的 `event_count`，`skipped` 应为 `0`；所有 segment 的总数应等于 manifest 的总事件数。随后检查请求监控、Usage Analytics 和抽样事件字段。
-6. 验证完成前保留原始归档和完整备份。不要把恢复实例的 SQLite 文件覆盖到仍在使用的生产数据目录，也不要手工合并表；生产环境完整回退应恢复一致时间点的整套备份。
+### 双卷恢复要点
 
-如果同一个解压 segment 导入源数据库后全部显示 `skipped`，说明 identity ledger 正在正常阻止已归档事件复活；这是幂等性检查，不是恢复失败。
+- **适用前提（延迟回填边界）**：仅恢复 `cpamp-data.tgz` 与 `cpamp-runtime.tgz` 的自包含双卷流程适用于**普通同步升级或延迟历史回填已完成的实例**。若备份时仍处于 `--history-mode deferred` 回填未完成状态（且默认命名卷模式暂不支持 `--detach-backfill-source`），替代容器还必须保留原只读 `/upgrade/source` 挂载及 `CPAMP_BACKFILL_READER_SOCKET` 等回填环境，否则未回填的历史数据会中断。
+- **保持原始双卷布局成对恢复**：创建**两个全新的空卷**（分别对应 `/data` 与 `/runtime`），先停止原容器并核对两个新卷均为空，再用同一固定镜像以 `-u 0:0 --entrypoint tar` 配合 `--numeric-owner` 分别将 `cpamp-data.tgz` 解压到新 `/data` 卷、将 `cpamp-runtime.tgz` 解压到新 `/runtime` 卷，两卷均解压校验完成后再创建替代容器。
+- **按原运行契约拉起替代容器**：使用与原容器一致的固定镜像、端口/监听、网络、`CPAMP_PUBLIC_ORIGIN`、必要环境变量及原始挂载布局（`/data` + `/runtime`，以及延迟回填未完成时的只读 `/upgrade/source`）创建并启动替代容器；在退役原容器前，先完整核对 Admin 登录、CPA 运行与凭据状态、Client Key、历史/coverage 完整性、生效 Runtime 根与槽位状态。
+- **严禁混搭拓扑**：切勿给单根 `/data` 恢复实例多挂一个空的 `/runtime` 卷（启动器会优先选中空 `/runtime`，使已恢复的 `/data/runtime` 失效）；也切勿把双卷备份中的 `cpamp-runtime.tgz` 漏解或误放到未挂载路径下。
 
-浏览器恢复已有 uploaded prefix 的可恢复导入会话时，会分块计算所选文件的 SHA-256 prefix，并由服务端比对持久化 digest。重新选择的文件必须与原文件内容一致，不能只依赖文件名、大小或 `lastModified`；不匹配时会停止续传并要求新建会话。旧的、已有上传 prefix 但没有 digest 的会话不会被当作安全续传目标。
+## 恢复到新的宿主目录
 
-归档 run 的“放弃任务”允许用于尚未发布 segment 的 `previewed` run，以及从未开始 raw delete、恢复阶段为 `archiving` 或 `verifying` 的 `failed` run。后一种情况即使已发布 segment，也会先核对对应 raw 明细完整，再释放该 run 的归档事件引用，以便重新归档；已发布文件、segment 元数据和 identity ledger 仍保留。活动阶段、稳定的 `archived` 或 `verified` run，以及任何已经开始 raw delete 的 run 均不能取消；已开始清理的任务必须继续恢复或完成。
+停止原实例并保留原目录。选择另一处空目录，先按[宿主目录预检](../deployment/host-bind-storage.md)用 `cpamp-launcher storage-check --require-empty` 验证文件系统（此时不初始化存储身份）。离线解开已验证的完整 `/data` 归档，保留原数字 UID/GID、权限和 `.cpamp-storage-id`。将 `CPAMP_DATA_DIR` 改为恢复目录；如已固定存储身份，启动前用 `storage-check --expect-storage-id` 核对备份中的 `CPAMP_STORAGE_ID`。使用保留的镜像摘要、Compose 配置与环境文件启动，执行与命名卷恢复相同的登录、CPA、历史及 Gateway 验证。不要让原实例与恢复实例同时处理同一 CPA 队列。
 
-注意：执行第一次 raw deletion 之前的完整备份（包含 `usage.sqlite`、`usage.sqlite-wal`、`usage.sqlite-shm`、`data.key` 以及 `usage-archives/`），是未来若某次升级需要依赖完整原始历史重建派生数据时的恢复边界。首次删除原始事件后，系统会冻结已配置价格的模型集合和上下文分层阈值，未来若需要依赖完整 raw 重建派生历史，可能需要恢复该备份或使用对应版本提供的专用迁移路径。
+## Manager 离线快照（`manager-data-snapshot`）的边界
 
-## 逻辑删除后的物理空间回收
-
-用量维护页面中的删除只移除已归档且已验证的 raw rows，不会让 SQLite 文件立即缩小。完成上述停服备份后，可运行：
+`manager-data-snapshot` 在停止服务后为数据库、WAL/SHM、rollback journal 和 `data.key` 创建带完整性清单的快照；**不包含 `usage.sqlite.manager.lock`、`usage-archives/`、自定义配置、`/data/runtime`、`/data/runtime-secret` 或外部 CPA**，不能替代全量备份。Fresh 的非空 `usage.sqlite.manager.lock` 保存与数据库身份绑定的准入凭据，不能删除、清空或用其他安装的文件替代；仅在新目录恢复 Manager 快照不足以恢复 Fresh 实例。整实例恢复请使用上文同次全卷归档，以一并恢复该凭据、归档分片及 Runtime 状态。下面的命令只用于保留原实例其他状态的离线数据库快照；在原生 v2 包根目录执行（快照目录必须尚不存在）：
 
 ```bash
-cpa-manager-plus compact-usage --db-path ./data/usage.sqlite
+sudo ./bin/cpamp manager-data-snapshot create \
+  --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" \
+  --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-Docker named volume 使用同一镜像执行离线命令：
+只有需要恢复时才运行：
 
 ```bash
-docker compose stop cpa-manager-plus
-docker compose run --rm --no-deps cpa-manager-plus \
-  compact-usage --db-path /data/usage.sqlite
-docker compose up -d cpa-manager-plus
+sudo ./bin/cpamp manager-data-snapshot restore \
+  --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" \
+  --snapshot-dir "$PWD/backup/manager-snapshot"
 ```
 
-执行命令前必须停止所有连接该数据库的 Manager Server。进程级数据库锁会拒绝仍在运行的 Manager Server，SQLite 独占访问会拒绝冲突事务。任何维护锁或处于 `archiving`/`verifying`/`deleting` 的活动阶段也会阻断压缩；静态的 `previewed`、`archived`、`verified` 和 `failed` run 可以压缩。尚未完成的派生数据迁移 checkpoint 会被原样保留，服务重启后继续执行；`compact-usage` 不会推进、重置或重写这些 checkpoint。若维护锁属于可恢复的活动或 `failed` run，应先启动 Manager Server 并继续该 run；若锁仍关联非活动或终态 run，应保留备份和日志并停止压缩以进一步诊断，不得手工删除锁或 WAL。保留完整备份。VACUUM 会重建数据库文件，执行前应保守预留最多约当前 usage.sqlite 大小 2 倍的可用磁盘空间，避免压缩过程中因临时空间不足失败。执行期间，compact-usage 会把当前阶段以及长耗时阶段的周期性运行状态输出到 stderr；最终 CompactResult JSON 仍只输出到 stdout，因此可以安全重定向 stdout 保存机器可读结果。压缩后启动服务并检查 `/health`、`/status`、Dashboard、Usage Analytics 和用量维护页面；按上节方法解压一个归档样本并重新导入源数据库时应继续幂等跳过，而导入空的隔离恢复实例时应成功新增。
+锁被占用时命令拒绝，先停止实际服务（macOS/Windows 无需 `sudo`，先分别执行 `./cpampctl stop` 或 `.\cpampctl.ps1 stop` 再调用 `./bin/cpamp` 或 `.\bin\cpamp.exe`）。Docker 可在 `docker compose stop` 后使用同一 Compose 的 `docker compose run --rm --no-deps --user 10002:10002 -v "$SNAPSHOT_PARENT":/snapshots --entrypoint /usr/local/bin/cpamp cpamp manager-data-snapshot ...`（确保宿主机挂载目录对 UID `10002` 可写），指定 `/data/usage.sqlite`、`/data/data.key` 和尚不存在的快照子目录。Native 完整备份/恢复还要包括同次的 `data/runtime/` 及 `run/` 中的 secret，保留属主/权限。
 
-## 不保留请求历史，只迁移 Manager 配置
+External 的 CPA 配置、OAuth 凭证及进程由操作者独立备份/恢复；Manager 快照不会备份远端主机。只保留配置的导出也不是 v2 完整升级路径。
 
-如果旧 `usage.sqlite` 很大且请求历史不需要保留，可以让新实例使用空数据目录，然后通过现有 Manager 配置 API 导出和导入非敏感的 CPA 连接地址、采集器、Codex 巡检与 External Usage Service 配置。该方式不会复制 `usage_events`、rollup、巡检运行历史、模型价格、API 密钥别名或账号处理策略，也不会导出 CPA Management Key。
+## 升级前自动快照与事后人工恢复（`restore-pre-migrate`）
 
-在旧实例仍可访问时导出：
+执行签名槽位激活或跨代际 SQLite schema 迁移前，Manager 会在 `<dataDir>/backups/` 下自动生成带完整性清单的快照目录（在线槽位切换前通过 `VACUUM INTO` 生成 `pre-slot-*`，跨代 schema 迁移前生成 `pre-migrate-gen*`），内含 `usage.sqlite`、WAL/SHM/journal、`data.key` 与 `snapshot-manifest.json`。
+
+仅在槽位进入 `recovery_required` 锁定态，或管理员明确决定**丢弃升级提交后新写入的业务数据**并回退数据库时，先停止完整服务再运行 `restore-pre-migrate`（必须显式传入 `--confirm`）：
 
 ```bash
-export OLD_CPAMP_URL='http://old-host:18317'
-export OLD_CPAMP_ADMIN_KEY='cpamp_...'
-
-curl -fsS \
-  -H "Authorization: Bearer ${OLD_CPAMP_ADMIN_KEY}" \
-  "${OLD_CPAMP_URL}/usage-service/config" \
-  | jq '{config: .config}' \
-  > manager-config.json
-chmod 600 manager-config.json
+docker compose stop
+docker compose run --rm --no-deps --user 10002:10002 --entrypoint /usr/local/bin/cpamp \
+  cpamp restore-pre-migrate --latest --db-path /data/usage.sqlite \
+  --data-key-path /data/data.key --confirm
 ```
 
-新版本的 `manager-config.json` 不包含 CPA Management Key；仍应按配置文件管理，避免把其他敏感配置提交到版本库或发送到 Issue。来自旧版本的导出文件可能包含明文密钥，必须立即按 secret 处理并在迁移后删除。
-
-停止旧实例并准备新实例的空数据目录。先在 Manager Server 未运行时用离线命令重新提供 CPA Management Key：
+Linux 原生包（`linux/amd64` 与 `linux/arm64`）在停止 `systemd` 服务后执行（如需指定特定快照目录，将 `--latest` 替换为 `--snapshot-dir <绝对路径>`，恢复并确认版本匹配后再执行 `sudo systemctl start cpamp.service`）：
 
 ```bash
-cpa-manager-plus store-cpa-connection \
-  --cpa-base-url 'http://cpa:8317' \
-  --management-key-file '/secure/cpa-management-key' \
-  --db-path './data/usage.sqlite' \
-  --data-key-path './data/data.key'
+sudo systemctl stop cpamp.service
+sudo ./bin/cpamp restore-pre-migrate --latest \
+  --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm
 ```
 
-该命令要求先停止 Manager Server；它会把密钥加密写入 SQLite，命令输出不会回显密钥。
+- **macOS（`darwin/amd64`、`darwin/arm64`）**：单用户非 root 运行，无需 `sudo`。依次执行 `./cpampctl stop`（若已安装 LaunchAgent 则先卸载）、`./bin/cpamp restore-pre-migrate --latest --db-path "$PWD/data/usage.sqlite" --data-key-path "$PWD/data/data.key" --confirm`（或 `--snapshot-dir <绝对路径>`），确认版本匹配后执行 `./cpampctl start`（或重新加载 LaunchAgent）。
+- **Windows（`windows/amd64`、`windows/arm64`）**：单用户运行。在 PowerShell 依次执行 `.\cpampctl.ps1 stop`、`.\bin\cpamp.exe restore-pre-migrate --latest --db-path .\data\usage.sqlite --data-key-path .\data\data.key --confirm`（或 `--snapshot-dir <绝对路径>`），确认版本匹配后执行 `.\cpampctl.ps1 start`。
 
-连接记录的 authority 规则是：完整的 `manager_config_v1` 权威；它与过期或冲突的旧 `setup` 同时存在时，启动和导入会保留 manager 连接并 canonicalize setup，不需要修复。manager 只有 partial 数据而完整的旧 setup 与其已有字段兼容时，setup 会补全 manager。只有在没有完整 authority 且 partial 记录彼此冲突，或解析器无法判断持久化状态时，上面的命令才会拒绝写入并在错误信息中给出修复方式。确认要以显式提供的连接为准时，追加 `--repair-conflict` 修复：
+恢复完成后，若此前跨越了 SQLite `schema_generation`，需同步将容器镜像或原生包切回匹配该数据库代际的旧版本再启动服务，否则新版本再次启动仍会重新执行前向迁移。该命令同样仅覆盖 SQLite 与 `data.key`，不能替代上文的全卷停机备份。
 
-```bash
-cpa-manager-plus store-cpa-connection \
-  --repair-conflict \
-  --cpa-base-url 'http://cpa:8317' \
-  --management-key-file '/secure/cpa-management-key' \
-  --db-path './data/usage.sqlite' \
-  --data-key-path './data/data.key'
-```
+## 1.x 历史版本（升级前）
 
-`--repair-conflict` 只用于修复解析器无法信任的历史状态：互相冲突的 `manager_config_v1`/`setup` 记录，或与请求冲突且没有权威方的 partial 记录。它把你显式提供的连接在单个事务里同时写入 `manager_config_v1` 与旧 `setup` 镜像（密钥加密存储），并保留采集器设置与其他数据；对完整且一致的已存连接仍然要求输入完全匹配，不会静默改绑。修复完成后再正常启动，连接存储迁移会照常完成。然后再启动新实例并导入其余配置：
-
-```bash
-export NEW_CPAMP_URL='http://new-host:18317'
-export NEW_CPAMP_ADMIN_KEY='cpamp_...'
-
-curl -fsS \
-  -X PUT \
-  -H "Authorization: Bearer ${NEW_CPAMP_ADMIN_KEY}" \
-  -H 'Content-Type: application/json' \
-  --data-binary @manager-config.json \
-  "${NEW_CPAMP_URL}/usage-service/config"
-```
-
-导入时会校验 CPA Management API；成功后检查采集器状态和相关开关。确认恢复完成后安全删除导出文件和临时密钥文件。
-
-如果旧实例仍由环境变量或 secret 文件管理，API 返回的 `source` 为 `env`，连接字段不能通过 API 导入覆盖；应先用上面的离线命令把 CPA 连接写入新 SQLite，或在新实例 setup 中重新填写。管理员登录凭证也不属于 Manager 配置导出：新实例使用新生成或显式设置的 `CPA_MANAGER_ADMIN_KEY`。
+在将 `v1.14.10` 实例离线升级到 v2 前，先停止 1.x 服务并完整备份原 1.x 数据卷/目录（`usage.sqlite`、WAL/SHM、`data.key`、存在时的 `usage-archives/`、配置与 `secrets/`）。1.x（`maint/1.14`）部署的日常备份、恢复与离线 `store-cpa-connection` 步骤请参阅 1.x 历史版本文档：[备份与恢复（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/operations/backup.html)。

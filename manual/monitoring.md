@@ -1,6 +1,6 @@
 ---
 title: CPA 请求监控与失败诊断
-description: 使用 CPA Manager Plus 按账号、调用方 API Key、Provider、模型、Trace、延迟、缓存和状态筛选持久化请求并分析脱敏失败证据。
+description: 使用 CPAMP 按账号、调用方 API Key、Provider、模型、Trace、延迟、缓存和状态筛选持久化请求并分析脱敏失败证据。
 ---
 
 # CPA 请求监控与失败诊断
@@ -9,11 +9,11 @@ description: 使用 CPA Manager Plus 按账号、调用方 API Key、Provider、
 
 账号处理已经拆到 [账号处理队列](./account-actions.md)。这里先专注于请求事件本身。
 
-打开[请求监控演示](https://cpamp-demo.seakee.dev/#/demo/monitoring)可以浏览虚构的账号概览、API Key 汇总和实时请求。
+打开[请求监控演示](https://cpamp-demo.seakee.dev/monitoring)可以浏览虚构的账号概览、API Key 汇总和实时请求。
 
 ## 可用条件
 
-请求监控只在 Manager Server 托管的面板中可用，并且需要开启 CPA 用量发布。CPAMP 轻量面板不连接 Manager Server，也不读取它的 SQLite；需要监控时请打开 `http://<cpamp-host>:18317/management.html`。
+请求监控只在 Manager Server 托管的面板或控制台中可用，并且需要开启 CPA 用量发布。CPAMP 轻量面板不连接 Manager Server，也不读取它的 SQLite；需要监控时请打开完整模式入口：v2 是安装或升级时提交的控制入口前缀（先前已提交 `/console` 的旧实例保持不变），1.x 历史版本是 `http://<cpamp-host>:18317/management.html`。
 
 如果页面提示请求监控未启用，请先到 [配置中心](./configuration.md) 的 Manager Server 配置里启用请求监控。
 
@@ -29,7 +29,7 @@ description: 使用 CPA Manager Plus 按账号、调用方 API Key、Provider、
 
 ## 常用排查流程
 
-1. 先选时间范围。排查刚发生的问题时用较短范围，复盘趋势时再扩大。
+1. 先选时间范围：可见快捷项为 `今天`、`昨天`、`本周`、`本月`、`自定义`（与 [用量分析](./usage-analytics.md) 共用同一套控件）；在 `自定义` 弹窗中可直接点选 `最近 24 小时`、`最近 7 天`、`最近 30 天`、`最近 6 个月` 快速选择范围，或手动输入起止时间。排查刚发生的问题时用较短范围，复盘趋势时再扩大。
 2. 看汇总卡片，确认失败是否集中在某个状态码或模型。
 3. 打开账号概览，查看是否只有少数账号异常。
 4. 打开 API Key 汇总，判断是否某个调用方造成异常流量。

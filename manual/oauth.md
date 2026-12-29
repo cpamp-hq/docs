@@ -2,22 +2,27 @@
 
 OAuth 登录页面用于添加或重新授权账号。它解决的是“如何拿到并保存可用凭证”，账号保存后的启停、批量维护和状态判断请到 [凭证管理](./accounts.md)。
 
+打开 [OAuth 登录演示](https://cpamp-demo.seakee.dev/oauth)可以查看虚构的登录入口、远程回调与 Vertex 导入界面，不会发起真实授权。
+
 ## 支持的入口
 
 页面会根据当前 CPA 和插件能力展示可用登录方式，常见入口包括：
 
-- Codex OAuth
-- Anthropic / Claude OAuth
-- Antigravity OAuth
-- Kimi OAuth
-- xAI OAuth
-- Devin OAuth
-- Muse / Meta OAuth（Device Flow）
-- iFlow OAuth
-- 插件提供的 OAuth
-- Vertex 凭证导入
+- **Codex**
+- **Claude**
+- **Antigravity**
+- **Kimi (`kimi.com`)**
+- **Kimi (`kimi.ai`)**
+- **xAI**
+- **Devin**
+- **Muse (Meta)**
+- **Vertex JSON 登录**（上传 Google 服务账号 JSON 写入 `auth-dir/vertex-<project>.json`）
+- **绑定 SIWC**（为 Codex 凭证绑定 SIWC）
+- **插件提供的 OAuth**
 
 某些入口只在对应运行时能力存在时显示。看不到入口时，先检查 CPA 版本、插件状态和配置。
+
+插件提供的 OAuth 与内置提供商并列展示在统一 OAuth 与设备码网格中（带有插件扩展徽章）：如果插件在 `CPA >= v8.1.29` 上声明了扩展 Manifest，卡片会同步展示 `flow`（`browser` / `device`）、`region`、暗色图标 `logoDark` 以及多语言提示与远程回调占位符；未声明 Manifest 的既有插件仍可按同源兼容模式接入，OAuth 尝试绑定当前插件实例身份（禁用、熔断、升级或吊销会自动中止），且从账号页发起的重认证仅在通过 `sessionStorage` 单次验证（多入口冲突时跳转到 `/oauth` 手动选择）后才自动触发。插件信任模型与开放接入规范见[同源插件页面与信任边界](./plugins.md#同源插件页面与信任边界)与[第三方插件开发与开放接入](../reference/plugin-development.md)。
 
 ## 标准登录流程
 
@@ -28,19 +33,6 @@ OAuth 登录页面用于添加或重新授权账号。它解决的是“如何�
 5. 发一条低成本请求，到 [请求监控](./monitoring.md) 确认请求成功。
 
 OAuth 成功不等于请求一定成功。保存后还要检查提供商配置、认证文件绑定、模型规则和配额状态。
-
-## Muse / Meta Device Flow
-
-Muse / Meta 使用设备授权流程，不依赖浏览器回调到本机：
-
-1. 点击 **Muse (Meta)** 登录入口。
-2. 按页面提示打开验证地址并输入设备码。
-3. 在 Meta 完成授权后返回 CPAMP；面板会轮询认证状态并保存认证文件。
-4. 打开[凭证管理](./accounts.md)确认账号，再按需刷新配额。
-
-Muse / Meta OAuth 保存的是账号认证凭证，其中的 DCA 只用于认证和账号/配额相关流程，**不是** Meta 推理 API Key。不要把 `dca:` 凭证填入 AI Provider 的 API Key 或 `Authorization` Header；模型推理应使用独立的 `meta-api-key` 配置。
-
-当前凭证详情页不提供 Meta 一键重新授权入口；需要重新授权时回到 OAuth 页面重新执行 Device Flow。完整 Muse / Meta 支持需要 CPA `v7.3.4+`。
 
 ## 远程浏览器回调
 

@@ -11,11 +11,8 @@ To add, edit, or test a model service, go directly to [AI Providers](../manual/a
 | OpenAI-compatible | Relays, self-hosted, or compatible services | AI Providers, Model Prices, Usage Analytics |
 | Gemini / Vertex   | Google models and project credentials       | AI Providers, OAuth, Accounts               |
 | xAI / Grok        | API key or OAuth accounts                   | AI Providers, Accounts, Inspection          |
-| Muse / Meta       | Device Flow account or `meta-api-key` inference provider | AI Providers, OAuth, Accounts     |
 
 When adding a provider, confirm four things first: base URL, authentication method, model names used by clients, and the account or auth file binding.
-
-Muse / Meta requires an extra credential distinction: OAuth Device Flow produces a DCA for account authentication and quota reads, while model inference uses a separate `meta-api-key`. Full support requires CPA `v7.3.4+`.
 
 ## When requests fail
 
@@ -34,7 +31,7 @@ Common client interfaces include:
 - `/backend-api/codex/...` for Codex CLI.
 - Provider callback paths for OAuth login.
 
-Model requests must go to CPA, not CPAMP. For same-domain routing, see [Reverse Proxy](../deployment/reverse-proxy.md).
+Routing depends on deployment mode: in **v2 Managed mode**, model requests go through CPAMP Ingress (`:18317<inference-prefix>`, or via a reverse proxy forwarding that prefix unchanged to `:18317`) rather than exposing internal `8317`; in **v2 External mode** and **1.x Legacy**, model requests go directly to CPA rather than CPAMP. For same-domain routing, see [Reverse Proxy](../deployment/reverse-proxy.md).
 
 Model prices affect CPAMP local cost estimates only. They do not change CPA routing or provider billing.
 

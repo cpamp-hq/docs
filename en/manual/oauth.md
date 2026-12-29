@@ -2,22 +2,27 @@
 
 OAuth Login adds or reauthorizes accounts. It answers "how do I get a usable credential saved?" Account enablement, batch maintenance, and status decisions belong in [Accounts](./accounts.md).
 
+Open the [OAuth Login Demo](https://cpamp-demo.seakee.dev/oauth) to inspect fictional login entries, remote callback handling, and Vertex import controls without starting a real authorization.
+
 ## Available entries
 
 The page shows login methods based on CPA and plugin capabilities. Common entries include:
 
-- Codex OAuth
-- Anthropic / Claude OAuth
-- Antigravity OAuth
-- Kimi OAuth
-- xAI OAuth
-- Devin OAuth
-- Muse / Meta OAuth (Device Flow)
-- iFlow OAuth
-- Plugin-provided OAuth
-- Vertex credential import
+- **Codex**
+- **Claude**
+- **Antigravity**
+- **Kimi (`kimi.com`)**
+- **Kimi (`kimi.ai`)**
+- **xAI**
+- **Devin**
+- **Muse (Meta)**
+- **Vertex JSON Login** (upload a Google service account JSON to `auth-dir/vertex-<project>.json`)
+- **Bind SIWC** (bind SIWC to a Codex credential)
+- **Plugin-provided OAuth**
 
 Some entries appear only when the runtime supports them. If an entry is missing, check CPA version, plugin status, and configuration.
+
+Plugin-provided OAuth entries appear alongside built-in providers in the unified OAuth & Device Code grid with an extension badge: when a plugin declares an Extension Manifest on `CPA >= v8.1.29`, its card reflects manifest `flow` (`browser` / `device`), `region`, dark-mode `logoDark`, and localized callback hints/placeholders, while unmodified legacy plugins still work seamlessly; active OAuth attempts are scoped to the live plugin instance identity (auto-canceling on disable, fuse, upgrade, or revocation), and re-authentication launched from Accounts only auto-opens after `sessionStorage` single-use verification (navigating safely to `/oauth` when multiple entries or plugins match). See [Same-Origin Plugin UI & Trust Boundary](./plugins.md#same-origin-plugin-ui-trust-boundary) and [Third-party plugin development](../reference/plugin-development.md) for the trust model and manifest contract.
 
 ## Standard flow
 
@@ -28,19 +33,6 @@ Some entries appear only when the runtime supports them. If an entry is missing,
 5. Send one low-cost request and confirm it in [Monitoring](./monitoring.md).
 
 OAuth success does not guarantee request success. After saving, still check provider configuration, auth-file binding, model rules, and quota state.
-
-## Muse / Meta Device Flow
-
-Muse / Meta uses a device authorization flow and does not require a localhost browser callback:
-
-1. Click the **Muse (Meta)** login entry.
-2. Open the verification page and enter the device code shown by CPAMP.
-3. Complete authorization with Meta, then return to CPAMP; the panel polls the auth state and saves the auth file.
-4. Open [Accounts](./accounts.md) to confirm the account and refresh quota when needed.
-
-Muse / Meta OAuth stores an account credential whose DCA is used only for authentication and account/quota flows. It is **not** a Meta inference API key. Do not place a `dca:` credential in an AI Provider API key or `Authorization` header; model inference uses a separate `meta-api-key` configuration.
-
-Accounts does not currently expose one-click Meta reauthorization. Return to OAuth Login and repeat Device Flow when reauthorization is needed. Full Muse / Meta support requires CPA `v7.3.4+`.
 
 ## Remote browser callback
 

@@ -5,9 +5,9 @@ description: Inspect Codex and xAI accounts locally or on a Manager Server sched
 
 # Account inspection (Codex / xAI)
 
-Account inspection explains why an account cannot reliably serve requests. The route and parts of the UI still use the `Codex Inspection` name, but inspection targets now include Codex and xAI.
+Account inspection explains why an account cannot reliably serve requests. Its primary entry is the **Health Check** tab in Accounts (`/accounts?view=health`), and legacy routes `/codex-inspection` (local) and `/codex-inspection/server` (server) redirect automatically to `/accounts?view=health`. Some internal identifiers still use the `Codex Inspection` name, while inspection targets cover both Codex and xAI.
 
-Open the [Account Inspection Demo](https://cpamp-demo.seakee.dev/#/demo/codex-inspection) to inspect fictional results without contacting a provider.
+Open the [Account Inspection Demo](https://cpamp-demo.seakee.dev/codex-inspection) to inspect fictional results without contacting a provider.
 
 For a single failed request, start with [Monitoring](./monitoring.md). Use inspection after the problem is narrowed to an account, credential, or quota signal.
 
@@ -27,6 +27,16 @@ Before server inspection, confirm the CPA URL, CPA Management Key, auth files, a
 - Recommendations to keep, reauthorize, disable, enable, or delete.
 
 Missing fields remain unknown; they are not converted into healthy or unhealthy states.
+
+### Quota Window Mode (`quotaWindowMode`)
+
+In both local and server Codex inspection settings, **Quota Window Mode** (`quotaWindowMode`) controls which quota window(s) drive disable and recovery decisions:
+
+- `either` (default): **Either window (5h or weekly/monthly)**. Triggers disable when either the 5-hour window or the long (weekly/monthly) window reaches the configured threshold, and recovers only when the observed window(s) fall back below threshold.
+- `five_hour`: **5-hour window only**. Evaluates only the 5-hour quota window for disable and recovery decisions (if 5-hour data is missing, the account is kept as incomplete).
+- `long`: **Long window only (weekly/monthly)**. Evaluates only the weekly/monthly quota window for disable and recovery decisions (if long-window data is missing, the account is kept as incomplete).
+
+Existing configurations without `quotaWindowMode` (or with invalid values) automatically fall back to `either` for backward compatibility.
 
 ## xAI evidence
 

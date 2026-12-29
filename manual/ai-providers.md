@@ -1,13 +1,13 @@
 ---
 title: AI 提供商管理
-description: 在 CPA Manager Plus 中管理 Gemini、Codex、Claude、Vertex、xAI、Meta / Muse 和 OpenAI-compatible Provider，配置优先级、权重、模型、代理、Header 与密钥测试。
+description: 在 CPAMP 中管理 Gemini、Interactions、Codex、Claude、Vertex、xAI 和 OpenAI-compatible Provider，配置优先级、权重、模型、代理、Header 与密钥测试。
 ---
 
 # AI 提供商管理
 
 AI 提供商页面决定 CPA 如何把客户端请求路由到上游模型服务。这里配置的是 CPA Provider，不是 CPAMP 管理员登录，也不是 CPA Management Key。
 
-打开 [AI Providers Demo](https://cpamp-demo.seakee.dev/#/demo/ai-providers) 可以查看虚构配置，不会连接真实 Provider。
+打开 [AI Providers Demo](https://cpamp-demo.seakee.dev/ai-providers) 可以查看虚构配置，不会连接真实 Provider。
 
 ## 最常用流程
 
@@ -20,11 +20,11 @@ AI 提供商页面决定 CPA 如何把客户端请求路由到上游模型服务
 ## 支持的配置类型
 
 - Gemini / AI Studio
+- Interactions（Gemini Interactions API）
 - Codex API Key
 - Claude API Key
 - Vertex
 - xAI API Key
-- Meta API Key (`meta-api-key`)
 - OpenAI-compatible
 - CPA 当前版本暴露的其他兼容配置
 
@@ -39,6 +39,8 @@ AI 提供商页面决定 CPA 如何把客户端请求路由到上游模型服务
 5. 保存后执行低成本密钥测试或真实请求。
 6. 到[请求监控](./monitoring.md)确认请求命中了预期 Provider、模型和账号。
 
+OpenAI-compatible 上游可以不填写 API Key。已从 CPA 读取的无密钥条目会原样保留；清空原本非空的密钥则会移除该条目，即使它仍带有代理或权重（包括 `0`），也不会自动改为无密钥条目。若要新增带代理或权重的无密钥条目，请新增一行并保持密钥为空；完全空白的新增行不会保存。混合列表中删除、清空或重排条目时，其余条目的连接池等配置仍归属于原条目。
+
 ## xAI API Key
 
 当前面板支持管理 CPA `xai-api-key` 配置，包括：
@@ -49,19 +51,6 @@ AI 提供商页面决定 CPA 如何把客户端请求路由到上游模型服务
 - 通过 Provider 测试入口验证密钥和模型访问。
 
 xAI API Key 与 xAI/Grok OAuth 凭证不是同一种凭证。OAuth 登录、billing 证据和账号巡检请分别查看 [OAuth 登录](./oauth.md)、[凭证管理](./accounts.md) 和[账号巡检](./codex-inspection.md)。
-
-## Meta / Muse API Key
-
-当前面板支持管理 CPA `meta-api-key` 配置，用于 Meta 模型推理：
-
-- 默认 Base URL 为 `https://api.meta.ai/v1`。
-- 模型发现与连通性检查使用 `GET /v1/models`。
-- 支持 API Key、代理、自定义 Header、模型映射/排除、优先级、权重、启停、冷却与重试等现有 Provider 能力。
-- Muse / Meta OAuth 的 DCA 凭证与推理 API Key 严格分离。
-
-不要把 `dca:` 或 `Bearer dca:` 凭证填入 API Key 或自定义 `Authorization` Header。CPAMP 会在发起网络请求前拒绝这类混用。账号登录与配额请使用 [OAuth 登录](./oauth.md) 和[凭证管理](./accounts.md)。
-
-完整 Muse / Meta Provider 管理需要 CPA `v7.3.4+`。
 
 ## 优先级、权重与并发保存
 
@@ -76,6 +65,7 @@ Provider 表格支持直接调整优先级。数值只影响 CPA 当前支持的
 ## 模型与密钥测试
 
 - 模型获取会使用当前 Provider 的 Base URL、API Key、Header 和代理配置。
+- 拉取上游 `/models` 成功且返回非空列表时，面板会列出已配置但未出现在本次上游返回清单中的模型；可单独勾选或全选后一键从草稿中移除这些失效模型（其余模型的别名与模态配置将完整保留），核对后点击保存生效（若上游未声明列表完整性，请先确认模型确实已下线后再清理）。
 - OpenAI-compatible、Codex、Claude 和 xAI 等配置可以根据页面能力执行密钥或模型测试。
 - 测试成功只证明当前测试请求成功，不代表所有模型、地区、账号状态和长期配额都可用。
 - 测试失败时完整错误只应在已认证的本地面板中查看，不要把 API Key 或原始凭证贴到 Issue。
