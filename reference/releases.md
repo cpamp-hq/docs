@@ -2,7 +2,7 @@
 
 ## v2 稳定版（GA）发布通道与资产
 
-自 **`v2.0.0` GA** 起，**CPAMP v2** 成为主线稳定发布通道（`releases/latest` 指向 v2 GA；`seakee/cpamp` 与 `ghcr.io/cpamp-hq/cpamp` 中 `:latest` / `:slim` / `:2` / `:2.0` / `:2.0.0` 指向不含内置 CPA 的 `slim` 变体，`:full` / `:2.0.0-full` 指向内置官方 CPA `v8.1.29` 的 `full` 变体）。**1.x**（`maint/1.14`）转入历史维护线（镜像位于 `seakee/cpa-manager-plus` 与 `ghcr.io/seakee/cpa-manager-plus`；`:1` 与 `:1.14` 跟踪 1.x 维护补丁，`:latest` 保持冻结在 1.x 且不会被 v2 覆盖），自 `v2.0.0` GA 起提供 **90 天有限维护窗口**，且上游 CLIProxyAPI 将于 **`2027-01-01 00:00 UTC`** 移除 `/v0/management/*`。请从 [全部 Releases](https://github.com/cpamp-hq/cpamp/releases) 选择已发布的版本下载；不要用单文件轻量面板替换 Embedded Full Web。
+自 **`v2.0.0` GA** 起，**CPAMP v2** 成为主线稳定发布通道（`releases/latest` 指向 v2 GA；`seakee/cpamp` 与 `ghcr.io/cpamp-hq/cpamp` 中 `:latest` / `:slim` / `:2` / `:2.0` / `:2.0.0` 指向不含内置 CPA 的 `slim` 变体，`:full` / `:2.0.0-full` 指向内置官方 CPA `v8.1.29` 的 `full` 变体）。**1.x**（`maint/1.14`）转入历史维护线（镜像位于 `seakee/cpa-manager-plus` 与 `ghcr.io/seakee/cpa-manager-plus`；`:1` 与 `:1.14` 跟踪 1.x 维护补丁，`:latest` 保持冻结在 1.x 且不会被 v2 覆盖），提供 **90 天有限维护窗口（至 `2027-03-30`）**，且上游 CLIProxyAPI 将于 **`2027-01-01 00:00 UTC`** 移除 `/v0/management/*`。请从 [全部 Releases](https://github.com/cpamp-hq/cpamp/releases) 选择已发布的版本下载；不要用单文件轻量面板替换 Embedded Full Web。
 
 v2 的主要镜像仓库为 `seakee/cpamp`（Docker Hub）和 `ghcr.io/cpamp-hq/cpamp`（GHCR）：`:latest` / `:slim` / `:2` / `:2.0` 及无后缀确切版本（如 `:2.0.0`）均指向 **`slim`** 变体，需要内置官方 CPA `v8.1.29` 时请使用 **`:full`** 或 **`:2.0.0-full`**。历史 1.x Docker Hub 仓库 `seakee/cpa-manager-plus` 中 `:1` 与 `:1.14` 跟踪 1.x 维护补丁，`:latest` 保持冻结在 1.x 且不会被 v2 覆盖（请勿将历史 `seakee/cpa-manager-plus:latest` 误作 v2 镜像；早期 Beta 过渡期别名不会覆盖 1.x `:1.14`）。1.x GHCR 仍使用 `ghcr.io/seakee/cpa-manager-plus`。生产环境建议固定版本与摘要，不要依赖未经确认的浮动别名。
 
@@ -112,4 +112,4 @@ cat share/cpamp/provenance.json
 
 ## 1.x 历史版本（`maint/1.14`）
 
-1.x（`maint/1.14`）自 `v2.0.0` GA 起进入 **90 天有限维护窗口**。1.x 历史文档、发布资产与更新指引请参阅：[版本与更新说明（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/reference/releases.html)。
+1.x（`maint/1.14`）进入 **90 天有限维护窗口（至 `2027-03-30`）**。1.x 历史文档、发布资产与更新指引请参阅：[版本与更新说明（1.x 历史版本）](https://cpamp-docs.seakee.dev/v1/reference/releases.html)。

@@ -3,7 +3,7 @@
 Standalone bilingual documentation for [CPAMP](https://github.com/cpamp-hq/cpamp), a CPA / CLIProxyAPI management panel.
 
 - `main`: **v2 (GA)**, published at <https://cpamp-docs.seakee.dev/>.
-- `v1`: **1.x Legacy (`maint/1.14`)**, published at <https://cpamp-docs.seakee.dev/v1/> with `noindex, follow` (excluded from the v2 sitemap). 90-day limited maintenance from `v2.0.0` GA; upstream CLIProxyAPI removes `/v0/management/*` on 2027-01-01 00:00 UTC.
+- `v1`: **1.x Legacy (`maint/1.14`)**, published at <https://cpamp-docs.seakee.dev/v1/> with `noindex, follow` (excluded from the v2 sitemap). 90-day limited maintenance through 2027-03-30; upstream CLIProxyAPI removes `/v0/management/*` on 2027-01-01 00:00 UTC.
 - Chinese is the default language; English lives at `en/` within each channel.
 
 ## Preview and checks
