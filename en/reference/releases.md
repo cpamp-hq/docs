@@ -14,12 +14,13 @@ Each Release lists major features, fixes, downloads, and any required upgrade no
 
 | Tag | Points to |
 | --- | --- |
-| `1` | The newest 1.x maintenance release |
-| `1.14` | The newest 1.14.x release |
+| `1` | The newest 1.x maintenance patch release |
+| `1.14` | The newest 1.14.x maintenance patch release |
+| `latest` | Stays frozen on 1.x and is never overwritten by v2 |
 | `1.14.10`, `v1.14.10` | That exact version, under both spellings |
 | `preview` | Preview builds that are not for production |
 
-Pin an exact version in production so a restart never changes the running image without review. For new v2 GA deployments, use `seakee/cpamp` / `ghcr.io/cpamp-hq/cpamp` (`:latest` / `:slim` / `:full` / `:2` / `:2.0`).
+`:1` and `:1.14` track 1.x maintenance patches, while `seakee/cpa-manager-plus:latest` stays frozen on 1.x and is never overwritten by v2. Pin an exact version in production so a restart never changes the running image without review. For new v2 GA deployments, use `seakee/cpamp` / `ghcr.io/cpamp-hq/cpamp` (`:latest` / `:slim` / `:full` / `:2` / `:2.0`).
 
 The v2 documentation now lives at https://cpamp-docs.seakee.dev/en/ ; this legacy archive lives at https://cpamp-docs.seakee.dev/v1/en/ . In-app 1.x updates only read the 1.x index and never auto-upgrade across major versions to v2; follow the [v2 upgrade guide](https://cpamp-docs.seakee.dev/en/operations/update.html) to migrate.
 

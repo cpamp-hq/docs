@@ -14,12 +14,13 @@
 
 | 标签 | 指向 |
 | --- | --- |
-| `1` | 最新的 1.x 维护版本 |
-| `1.14` | 最新的 1.14.x 版本 |
+| `1` | 最新的 1.x 维护补丁版本 |
+| `1.14` | 最新的 1.14.x 维护补丁版本 |
+| `latest` | 保持冻结在 1.x，不会被 v2 覆盖 |
 | `1.14.10`、`v1.14.10` | 该确切版本，两种写法都可用 |
 | `preview` | 预览构建，不用于生产 |
 
-生产环境请固定确切版本，避免重启后未经确认就换镜像。v2 GA 发布后，新部署请使用 `seakee/cpamp` / `ghcr.io/cpamp-hq/cpamp`（`:latest` / `:slim` / `:full` / `:2` / `:2.0`）。
+`:1` 与 `:1.14` 跟踪 1.x 维护补丁；`seakee/cpa-manager-plus:latest` 保持冻结在 1.x，不会被 v2 覆盖。生产环境请固定确切版本，避免重启后未经确认就换镜像。v2 GA 发布后，新部署请使用 `seakee/cpamp` / `ghcr.io/cpamp-hq/cpamp`（`:latest` / `:slim` / `:full` / `:2` / `:2.0`）。
 
 v2 文档已迁至根路径 https://cpamp-docs.seakee.dev/ ；本归档文档位于 https://cpamp-docs.seakee.dev/v1/ 。1.x 应用内更新仅读取 1.x 索引，不会自动跨主版本升级到 v2；迁移至 v2 请遵循[v2 升级指南](https://cpamp-docs.seakee.dev/operations/update.html)。
 

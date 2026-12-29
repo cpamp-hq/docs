@@ -11,7 +11,7 @@ Most users only need four steps: run the script, choose the install scope, choos
 Download the script, then run it:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/seakee/CPA-Manager-Plus/main/bin/install-cpamp.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/maint/1.14/bin/install-cpamp.sh
 bash install-cpamp.sh
 ```
 
@@ -218,9 +218,9 @@ Common variables:
 | `CPAMP_INSTALL_DIR`         | Install directory. Defaults to `~/cpa-manager-plus`.                                                                 |
 | `CPAMP_PORT`                | Public CPAMP port. Defaults to `18317`.                                                                              |
 | `CPAMP_CPA_PORT`            | Public CPA port for full Docker install. Defaults to `8317`.                                                         |
-| `CPAMP_IMAGE`               | CPAMP Docker image.                                                                                                  |
+| `CPAMP_IMAGE`               | CPAMP Docker image. Defaults to `seakee/cpa-manager-plus:1.14`.                                                      |
 | `CPAMP_CPA_IMAGE`           | CPA Docker image.                                                                                                    |
-| `CPAMP_VERSION`             | Native package version. Defaults to `latest`.                                                                        |
+| `CPAMP_VERSION`             | Native package version. Defaults to `latest` (resolves `channels.stable.version` from the 1.x `update-index.json`).  |
 | `CPAMP_CPA_CONNECTION_MODE` | `setup` or `env`; `env` means one-time import input from the environment/prompt.                                     |
 | `CPAMP_CPA_URL`             | CPA URL for `env` mode.                                                                                              |
 | `CPAMP_CPA_MANAGEMENT_KEY`  | One-time CPA Management Key input for `env` mode; not retained in the final Compose config.                          |

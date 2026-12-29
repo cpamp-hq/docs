@@ -27,7 +27,7 @@ http://<cpa-host>:8317/management.html
 完整模式会运行 Manager Server，提供请求历史、成本分析、服务端巡检和自动化。大多数用户建议使用安装向导：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/seakee/CPA-Manager-Plus/main/bin/install-cpamp.sh
+curl -fsSLO https://raw.githubusercontent.com/cpamp-hq/cpamp/maint/1.14/bin/install-cpamp.sh
 bash install-cpamp.sh
 ```
 

@@ -1,7 +1,7 @@
 name: Deploy documentation
 on:
   push:
-    branches: [main, v1]
+    branches: [main, next]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,32 +15,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          path: primary
+          path: stable
           fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: v1
-          path: legacy
+          ref: next
+          path: beta
           fetch-depth: 0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version-file: primary/.nvmrc
+          node-version-file: stable/.nvmrc
           cache: npm
           cache-dependency-path: |
-            primary/package-lock.json
-            legacy/package-lock.json
-      - name: Check and build v2 (main)
-        working-directory: primary
+            stable/package-lock.json
+            beta/package-lock.json
+      - name: Check and build Stable
+        working-directory: stable
         run: npm ci && npm test && npm run build
-      - name: Check and build 1.x Legacy (v1)
-        working-directory: legacy
+      - name: Check and build Beta
+        working-directory: beta
         run: npm ci && npm test && npm run build
-      - name: Compose v2 primary, 1.x legacy (/v1/), and /next/ redirects
+      - name: Compose both channels
         run: |
-          mkdir -p site/v1
-          cp -R primary/.vitepress/dist/. site/
-          cp -R legacy/.vitepress/dist/. site/v1/
-          node primary/scripts/generate-next-redirects.mjs site
+          mkdir -p site/next
+          cp -R stable/.vitepress/dist/. site/
+          cp -R beta/.vitepress/dist/. site/next/
           touch site/.nojekyll
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
