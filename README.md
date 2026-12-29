@@ -25,7 +25,7 @@ PRs targeting `main`, `v1`, or `next` run content checks and a production build,
 
 ## Coordinating product and docs PRs
 
-Open user-facing documentation changes here, targeting `main` for v2 or `v1` for 1.x maintenance hotfixes (`maint/1.14`). In the product PR's Docs section, link the corresponding `cpamp-hq/docs` PR (or explain why none is needed), and cross-link the product PR from the docs PR. Merge the docs PR before the related release. Product source and release assets live in [cpamp-hq/cpamp](https://github.com/cpamp-hq/cpamp) (legacy 1.x line: `seakee/CPA-Manager-Plus` / `maint/1.14`); this repo owns documentation only. The edit links deliberately point to `cpamp-hq/docs` on the branch for the current channel.
+Open user-facing documentation changes here, targeting `main` for v2 or `v1` for 1.x maintenance hotfixes (`maint/1.14`). In the product PR's Docs section, link the corresponding `cpamp-hq/docs` PR (or explain why none is needed), and cross-link the product PR from the docs PR. Merge the docs PR before the related release. Product source and release assets live in [cpamp-hq/cpamp](https://github.com/cpamp-hq/cpamp) (legacy 1.x line: `cpamp-hq/cpamp` / `maint/1.14`); this repo owns documentation only. The edit links deliberately point to `cpamp-hq/docs` on the branch for the current channel.
 
 ## Imported history
 
