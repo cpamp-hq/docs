@@ -40,6 +40,18 @@ Fields vary by provider, but they generally cover the base URL, credential, mode
 
 OpenAI-compatible upstreams can operate without an API key. Keyless entries loaded from CPA are preserved. Clearing a previously non-empty key removes that entry even if its proxy or weight (including `0`) remains; it does not automatically convert the entry to keyless. To add a keyless entry with a proxy or weight, add a new row and leave its key empty. Completely blank new rows are not saved. Deleting, clearing, or reordering mixed entries keeps the remaining entries' connection-pool and other configuration associated with their original entries.
 
+## Choose a proxy from the directory (experimental)
+
+If the **Proxy Directory** experiment is available in the Full Web Console, turn it on under **Labs → Labs Settings**, then add your proxies under **Labs → Proxy Directory**. Paste a complete URL or enter the fields separately. Supported protocols are `http`, `https`, `socks5`, and `socks5h`; specify a port for each.
+
+In the gateway, Claude, Codex, Gemini, Vertex, OpenAI-compatible, and credential proxy fields, you can type a value, choose a directory entry, or select `direct` to connect without a proxy. You can also clear provider and credential overrides to follow the global proxy. The directory stores proxy credentials encrypted. Entries with inline credentials can be selected for providers and credentials, but not for the global gateway.
+
+Choosing a proxy copies its current value into the form; save the form to apply it. Editing, disabling, or deleting a directory entry, or turning off the experiment, does not change existing configurations. The manual connectivity test checks only the handshake with a public proxy endpoint. It does not contact an upstream site or prove model availability.
+
+![Example: the global gateway picker shows authenticated entries as unavailable](../../images/proxy-directory-gateway-picker.png)
+
+![Example: the Proxy Directory page in the desktop Light theme](../../images/proxy-directory-light.png)
+
 ## xAI API keys
 
 The panel manages CPA `xai-api-key` entries, including:
