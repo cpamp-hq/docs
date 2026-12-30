@@ -28,6 +28,10 @@ If a client fails to request a model, first check whether the model is visible h
 
 A visible model does not guarantee requests will succeed. Auth, quota, upstream state, and routing rules can still fail.
 
+If the initial configuration is still loading when you open **Runtime Status**, the page waits for that request to finish before fetching models. Repeated refresh clicks during this wait trigger just one model request. On the same connection, a failed refresh keeps the previous list visible. A successful empty response means no models are currently available.
+
+When you select **Sync upstream**, the panel fetches the model list again after the upstream sync completes. Switching to the dashboard and back during the same login session does not cancel this request. The success message shows the count from the newly fetched list.
+
 ## Clear login storage
 
 Clear login storage removes saved panel connection information from the current browser. Use it when:
@@ -54,6 +58,8 @@ In Embedded / Managed deployments, Runtime Supervisor handles recovery of the ma
 - **Backoff restarts**: unexpected CPA exits are restarted automatically with exponential backoff (`1s -> 3s -> 10s`, up to 3 attempts) without manual intervention.
 - **Healthy-window budget reset**: once the recovered CPA stays healthy continuously for **5 minutes**, the recovery budget resets to 3 attempts, so intermittent OOMs or occasional exits do not accumulate into permanent `manual_intervention`.
 - **Handling `manual_intervention`**: if repeated rapid crashes exhaust the budget, the runtime enters `manual_intervention` and stops auto-restarts. Confirm the underlying cause in the logs (commonly insufficient memory, a configuration error, or port/data-directory permissions), resolve it, then use **Start gateway** or **Restart gateway** on the Runtime Status page to recover.
+
+If Supervisor cannot report the current state, the gateway shows **Unknown**. A previous ready observation does not confirm that the gateway is still serving. Start, stop, and restart controls return when a current observation confirms those actions are available.
 
 Self-updates in **System Updates** add a readiness gate for Embedded runtimes during the Trial phase: when a managed runtime exists and its desired state is `running`, `cpamp-launcher` verifies Embedded runtime readiness via an internal loopback readiness check before committing the updated slot and automatically rolls back if readiness fails; External mode, installs without a configured managed runtime, and `desired=stopped` are not blocked. For disk and memory guidance on large databases or low-RAM hosts, see [Hardware sizing and memory guardrails](../deployment/docker.md#hardware-sizing-and-memory-guardrails).
 
