@@ -21,6 +21,16 @@ description: 配置 CPAMP 模型价格、service tier、长上下文倍率及 ca
 
 当前同步会映射 models.dev 的 `cost.input`、`cost.output`、`cost.cache_read` 和 `cost.cache_write`，将有效的 `cost.tiers` 上下文阶梯转换为 CPAMP 计费规则，并将 `experimental.modes.fast.cost` 映射为 Fast/Priority 短上下文价格。完整模型对象仍保存在原始元数据中；reasoning、未知实验模式、未知阶梯类型或无法安全验证的规则不会激活自动计费。
 
+### 重新关联 models.dev 模型与固定绑定
+
+当某个已定价模型被自动匹配到不合适的 `models.dev` 条目，或者需要把自定义别名绑定到名称不同的 `models.dev` 模型时，可以在模型价格页对应行点击**重新关联 models.dev 价格**按钮：
+
+- 弹窗支持查看当前模型的候选条目，也可以按供应商或模型 ID 搜索整个 `models.dev` 目录。
+- 保存所选条目后，该模型会标记为**已固定**（`models.dev · 已固定`），并立即切换为该条目的最新价格与计费规则。
+- 后续执行价格同步时，已固定模型只会从其固定的 `models.dev` 条目刷新价格，不会重新触发自动匹配；如果上游条目暂时不可用或已下线，CPAMP 会保留最后有效价格并跳过覆盖，不会自动换绑到其他模型。
+- 在同一弹窗中点击**恢复自动匹配**即可解除固定，下次同步价格时会重新按默认顺序自动匹配。
+- 保存固定关联前会核验所选 `models.dev` 条目的当前目录价格以及本行/价格表版本；如果目录价格已变更或其他标签页已更新价格表，系统会阻止过期写入并提示刷新。
+
 ### 同步失败与最后有效价格
 
 - models.dev 暂时不可用时，CPAMP 会继续尝试 LiteLLM 和 OpenRouter。
