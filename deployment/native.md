@@ -421,6 +421,90 @@ setup 后：
 - CPA Management Key 会在服务端加密保存。
 - 新浏览器不再需要 CPA Management Key。
 
+## Linux 用户级独立 CPA 部署（无 root / sudo / systemd）
+
+在没有 `root`、`sudo`、Docker 或系统级 `systemd` 权限的 Linux 环境中，可以使用显式用户级模式（`--user-mode`）部署 CPAMP v2，并连接已独立运行的 External CPA：
+
+- 仅启动 **Manager + Ingress** 两个进程，不启动 Runtime Supervisor 或内置 CPA，也不占用/修改原 External CPA 的运行端口与配置。
+- 实例配置持久化在私有实例目录的 `.cpamp-user-mode.json`（权限 `0600`），仅允许所属普通账号操作，拒绝 `root` / `sudo` 误启动或向系统安装静默切换。
+- 内置托管 CPA、内置制品下载与在线 Slot 自更新在此模式下不可用；版本检查保留，后续通过离线整包替换升级。
+
+### 全新安装（Fresh External）
+
+解压 Linux 原生发行包至用户可写目录后，以普通用户执行：
+
+```bash
+./cpampctl install --user-mode \
+  --http-addr 127.0.0.1:18317 \
+  --manager-addr 127.0.0.1:18319 \
+  --ingress-control-addr 127.0.0.1:18320
+```
+
+命令会初始化私有数据目录、输出一次性认领引导链接（不写入日志文件）并启动服务。在浏览器打开引导链接，设置管理员密钥与管理前缀，并填写已独立运行的 External CPA 地址与管理密钥即可完成安装。
+
+若一次性认领链接过期，先停止服务再重新签发：
+
+```bash
+./cpampctl stop && ./cpampctl initialize && ./cpampctl start
+```
+
+### 日常启停、状态与访问地址
+
+进入实例目录后直接运行（已持久化用户模式标识的实例会自动识别）：
+
+```bash
+./cpampctl status
+./cpampctl access show
+./cpampctl restart
+./cpampctl stop
+./cpampctl start
+./cpampctl logs 80
+```
+
+停止 CPAMP 用户级实例不会影响或中断外部独立 CPA；同主机运行多个用户级实例时，为每个实例使用独立目录与不冲突的 `--http-addr`、`--manager-addr`、`--ingress-control-addr` 端口即可。
+
+### 从 1.x 原生部署迁移（v1 → v2 User-Mode External）
+
+1. 先执行只读预检（不修改源数据、不停止现有服务）：
+
+```bash
+./cpampctl migrate-from-v1 --user-mode --dry-run \
+  --legacy /path/to/v1-data \
+  --control-base-path /cpamp-admin
+```
+
+2. 停止原 1.x Manager（禁止 1.x 与 v2 同时消费同一 External CPA 用量队列），准备权限为 `0600` 的 External CPA 管理密钥文件后执行确认迁移：
+
+```bash
+./cpampctl migrate-from-v1 --user-mode --confirm \
+  --legacy /path/to/v1-data \
+  --cpa-base-url http://127.0.0.1:8317 \
+  --management-key-file /path/to/cpa-management.key \
+  --control-base-path /cpamp-admin
+```
+
+- 停机切换期间产生的请求可能受 External CPA `redis-usage-queue-retention-seconds` 队列保留时长限制，可能出现采集缺口。
+- 若中途因网络或外部 CPA 不可达中断，修复后重跑相同的 `--confirm` 命令即可断点续跑；若 v1 原库未保存 CPA 连接或连接已变更，命令会自动在 `external-connect` 验证通过后写入加密连接并完成 `verify`。
+
+3. 需要回退至原 1.x 时，先预览差额再执行回滚：
+
+```bash
+./cpampctl migrate-from-v1 --user-mode --rollback --dry-run --legacy /path/to/v1-data
+./cpampctl migrate-from-v1 --user-mode --rollback --legacy /path/to/v1-data
+```
+
+若 v2 迁移后已产生新增用量，回滚会先拒绝并报告新增记录数与 token 差额；确认接受差额（旧 1.x 库不会自动回灌 v2 新增用量）后追加 `--acknowledge-v2-usage`，命令会先完整备份当前 v2 数据目录再停止 v2 并准备回滚。
+
+### 离线整包升级与失败恢复
+
+```bash
+./cpampctl upgrade --user-mode --dry-run --package /path/to/cpamp_vX.Y.Z_linux_amd64.tar.gz
+./cpampctl upgrade --user-mode --package /path/to/cpamp_vX.Y.Z_linux_amd64.tar.gz
+```
+
+- 升级前自动备份原程序与完整数据目录（含 `data.key` 和 `.cpamp-user-mode.json`），仅替换程序文件并保留原运行/停止状态。
+- 若新版本启动失败且数据库未被修改，命令会自动回切旧程序；若数据库（含 WAL）已被新版本写入/迁移，命令会禁止仅降级程序并给出使用匹配备份恢复程序与数据的完整步骤。
+
 ## 后台运行
 
 原生包内置后台控制脚本，可以直接执行 `start`、`status`、`logs`、`restart` 和 `stop`。脚本会写入 PID 记录和日志文件，并对默认运行目录使用私有权限。详见 [原生包后台控制](./native-background-control.md)。

@@ -423,6 +423,90 @@ After setup:
 - CPA Management Key is stored server-side and encrypted.
 - New browsers no longer need the CPA Management Key.
 
+## Linux User-Mode External Deployment (No root / sudo / systemd)
+
+On Linux hosts without `root`, `sudo`, Docker, or system-level `systemd` access, you can explicitly deploy CPAMP v2 in user mode (`--user-mode`) connected to an already running independent External CPA:
+
+- Runs only **Manager + Ingress** (2 processes). Runtime Supervisor and embedded CPA are never started, and your External CPA's configuration and ports are left untouched.
+- Persists instance metadata in `.cpamp-user-mode.json` (`0600`) inside the private instance directory. Operations are restricted to the owning non-root UID; `root`/`sudo` invocation and silent switching from/to system installations are refused.
+- Managed CPA, embedded CPA downloads, and online slot self-updates are disabled in this mode; version checks remain available and upgrades use offline package replacement.
+
+### Fresh External Installation
+
+Extract the Linux native release archive into a user-writable directory and run as your regular user:
+
+```bash
+./cpampctl install --user-mode \
+  --http-addr 127.0.0.1:18317 \
+  --manager-addr 127.0.0.1:18319 \
+  --ingress-control-addr 127.0.0.1:18320
+```
+
+This initializes the private data directory, prints the one-time setup claim URL to stdout (never written to log files), and starts the 2-process service. Open the URL in your browser to set your administrator key, choose your console path prefix, and connect your External CPA.
+
+If the one-time setup link expires before completion, stop the instance and reissue it:
+
+```bash
+./cpampctl stop && ./cpampctl initialize && ./cpampctl start
+```
+
+### Daily Operations
+
+From the instance directory (persisted user-mode instances are detected automatically):
+
+```bash
+./cpampctl status
+./cpampctl access show
+./cpampctl restart
+./cpampctl stop
+./cpampctl start
+./cpampctl logs 80
+```
+
+Stopping the CPAMP user-mode instance does not stop or modify your independent External CPA. To run multiple isolated instances on the same host, use separate directories and distinct `--http-addr`, `--manager-addr`, and `--ingress-control-addr` ports.
+
+### Migrating from 1.x Native (v1 -> v2 User-Mode External)
+
+1. Run a strictly read-only dry-run first (does not modify source data or stop services):
+
+```bash
+./cpampctl migrate-from-v1 --user-mode --dry-run \
+  --legacy /path/to/v1-data \
+  --control-base-path /cpamp-admin
+```
+
+2. Stop your 1.x Manager first (1.x and v2 must never consume the same External CPA usage queue concurrently), place your External CPA management key in a `0600` file, and run `--confirm`:
+
+```bash
+./cpampctl migrate-from-v1 --user-mode --confirm \
+  --legacy /path/to/v1-data \
+  --cpa-base-url http://127.0.0.1:8317 \
+  --management-key-file /path/to/cpa-management.key \
+  --control-base-path /cpamp-admin
+```
+
+- Requests arriving during the cutover downtime may fall outside External CPA's `redis-usage-queue-retention-seconds` window; zero-loss across downtime is not guaranteed.
+- If a step fails (for example, temporary External CPA unreachability), fix the cause and re-run the same `--confirm` command to resume from the last completed stage. If the 1.x database had no saved CPA connection or the endpoint/key changed, the proved connection is sealed automatically before `verify`.
+
+3. To roll back to 1.x, preview the usage delta first and then execute rollback:
+
+```bash
+./cpampctl migrate-from-v1 --user-mode --rollback --dry-run --legacy /path/to/v1-data
+./cpampctl migrate-from-v1 --user-mode --rollback --legacy /path/to/v1-data
+```
+
+If v2 has recorded new usage since migration, rollback refuses by default and reports the exact event and token delta. Pass `--acknowledge-v2-usage` to create a full backup of the v2 data directory first and then stop v2 (new v2 events are not automatically backfilled into 1.x).
+
+### Offline Package Upgrade & Failure Recovery
+
+```bash
+./cpampctl upgrade --user-mode --dry-run --package /path/to/cpamp_vX.Y.Z_linux_amd64.tar.gz
+./cpampctl upgrade --user-mode --package /path/to/cpamp_vX.Y.Z_linux_amd64.tar.gz
+```
+
+- Automatically backs up previous binaries and the full data directory (including `data.key` and `.cpamp-user-mode.json`), replaces only program files, and preserves the prior running/stopped state.
+- If the upgraded instance fails to start and the database was not modified, the previous binaries are restored automatically. If the database (including WAL) was modified during startup, direct binary-only downgrade is refused and exact instructions are printed to restore both binaries and the matching pre-upgrade data backup.
+
 ## Running in the background
 
 Native packages include background control scripts for `start`, `status`, `logs`, `restart`, and `stop`. The scripts write PID records and log files, and protect the default runtime directories with private permissions. See [Native Background Control](./native-background-control.md).
