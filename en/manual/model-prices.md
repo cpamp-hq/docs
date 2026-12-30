@@ -21,6 +21,16 @@ Automatic matching runs strictly in models.dev, LiteLLM, then OpenRouter order. 
 
 The current sync maps models.dev `cost.input`, `cost.output`, `cost.cache_read`, and `cost.cache_write`, converts valid `cost.tiers` context tiers into CPAMP billing rules, and maps `experimental.modes.fast.cost` to short-context Fast/Priority prices. The complete model object remains available in raw metadata; reasoning prices, unknown experimental modes, unknown tier types, and rules that cannot be validated safely do not activate automatic billing.
 
+### Re-associating models.dev entries and pinned bindings
+
+When an already-priced model was matched to the wrong `models.dev` entry, or when a custom alias needs to follow a differently named `models.dev` model, click **Re-associate models.dev price** on that row in Model Prices:
+
+- The dialog lists candidate entries for the model and lets you search the `models.dev` catalog by provider or model ID.
+- Saving a selected entry marks the model as **Pinned** (`models.dev · Pinned`) and updates it to that entry's current rates and billing rules.
+- Subsequent price syncs refresh a pinned model strictly from its pinned `models.dev` entry instead of re-running automatic matching. If the upstream entry is temporarily unavailable or removed, CPAMP preserves the last-known-good price rather than rebinding it to another model.
+- Click **Restore automatic matching** in the same dialog to return a pinned model to automatic matching, which resumes on the next price sync.
+- Before saving, CPAMP validates that the selected `models.dev` entry still matches the current catalog rates and checks row/table revisions so stale candidates or concurrent edits from another tab cannot silently overwrite newer prices.
+
 ### Sync failures and last-known-good prices
 
 - When models.dev is temporarily unavailable, CPAMP continues with LiteLLM and OpenRouter.
