@@ -40,7 +40,7 @@ The Plugin Store page layers CPAMP ecosystem projection and source controls on t
   - **Private H1 profile**: Displays a read-only unavailable notice and rejects write requests with `409`.
   - **Panel Lite direct mode**: Makes no Manager control-plane requests and renders only the sources returned by the target CPA.
 - **Shelf ordering and filters**: Entries are sorted across **CPAMP Official → CPA Official → CPAMP Community → Custom Sources** before pagination, with source filters (All / CPAMP Store / CPA Official / Custom Sources) and adaptation filters (All / CPAMP Adapted / CPAMP Native).
-- **Tiered installation confirmation**: Only `cpamp-hq/*` repositories from the CPAMP store and `router-for-me/*` repositories from CPA's official store use light confirmation; CPAMP Community, third-party repositories in CPA's official store, and custom sources require the full confirmation modal with typed plugin ID.
+- **Tiered installation confirmation**: Only `cpamp-hq/*` repositories from the CPAMP store and `router-for-me/*` repositories from CPA's official store use light confirmation; CPAMP Community, third-party repositories in CPA's official store, and custom sources require the confirmation modal with the repository or subproject identifier (`direct` subproject entries such as `owner/repo/tree/main/plugins/<name>` preserve the full subpath instead of collapsing to `owner/repo`).
 - **Two-layer adaptation badges**:
   - **Plugin Store (before install)**: Manager caches and validates `adapted.json` (short TTL, bounded response, graceful fallback when offline) and displays **CPAMP Native** (with Tier 2 capability pills) or **CPAMP Adapted** (Tier 1 verified) strictly on exact `(id, repository)` match rather than untrusted source `tags`.
   - **Installed Plugins (after install)**: Displays live **CPAMP Native** and active capability pills (Native UI, Drawer Tabs, OAuth) directly from the runtime-validated `cpamp-ext/<id>/manifest` (`schemaVersion: 1`), working fully offline.
@@ -62,6 +62,18 @@ Before installing or upgrading:
 3. Persist the plugin directory.
 4. Use prereleases only when the environment accepts compatibility risk.
 
+## Install source consistency and clean reinstall
+
+When multiple plugin store sources are configured—or when a plugin was installed manually or on an older CPA release without source metadata—**Installed Plugins** and **Plugin Store** use one shared source-resolution rule set:
+
+- **Uniquely matched source**: Store updates, clean reinstall, and store-side deletion are enabled only when a local plugin uniquely matches one store entry (consistent source ID and repository/subpath identity with no conflicting siblings). Failures in unrelated store sources do not block operations on a confirmed target.
+- **ID conflict, assumed source, and unverified source**: When multiple sources list the same plugin ID, source fields conflict, the original source is offline or removed, the plugin was installed manually, or an older CPA omits source fields, the store card shows the corresponding status badge, blocks cross-source replacement or deletion, and never downgrades the installation to "Not installed". Local management, configuration editing, and standalone uninstall remain available on the **Installed** tab without automatic source switching.
+- **Update vs. clean reinstall**:
+  - **Update**: Installs a pinned target version directly from the confirmed source (manual tags reject empty values and bare `v`/`V`) without deleting CPA plugin configuration first.
+  - **Clean reinstall**: A destructive delete-then-install flow rather than a lossless repair. Before running, the confirmation modal lists the plugin name/ID, confirmed source, target source, repository path, and version change. It deletes the current plugin file and CPA-saved plugin configuration before reinstalling from the confirmed original source. Reinstallation may fail after deletion (CPA validates version and host-architecture package availability only during install); on failure it never falls back to another source, settings may need to be re-entered, and recovery of plugin-private data is not guaranteed.
+- **Disabled plugins**: Current CPA enables plugins automatically during store install and update. To avoid enabling a plugin unexpectedly, store updates and clean reinstall are disabled while the plugin is disabled; enable it first on the Installed tab or uninstall and maintain it manually.
+- **State re-checks and restart notices**: If the connection, permissions, source provenance, target repository/version, or local plugin state changes between opening confirmation and submitting, the confirmation expires without writing. Reinstallation stops if deletion fails, local files/records remain after deletion, or a restart is required; if CPA reports that a loaded plugin is locked and requires a restart, restart CPA before retrying.
+
 ## Installed plugin actions
 
 - Enable or disable a plugin.
@@ -69,7 +81,8 @@ Before installing or upgrading:
 - Change priority.
 - Start plugin-provided OAuth.
 - Open plugin page resources.
-- Remove plugin configuration or files.
+- Run a clean reinstall from the confirmed original source (removes plugin files and CPA configuration first).
+- Remove plugin configuration or files independently (remains available even when the original store source is offline, conflicted, or unverified).
 
 If the UI says a restart is required, restart CPA or Manager Server for the deployment mode; a browser refresh is not enough.
 ## Same-Origin Plugin UI & Trust Boundary
