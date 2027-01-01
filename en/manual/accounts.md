@@ -90,6 +90,14 @@ For example, if you used $1,200 before a refill and $200 after it, with an estim
 
 If requests arrive after a quota reading, CPAMP estimates capacity using usage up to that reading. Later requests still increase recorded usage and reduce the estimated remainder. After a refill, the forecast usually shows “Calibrating” until usage advances by at least one percentage point. Missing boundaries, model scope or usage history may also prevent a forecast. A missing forecast does not mean the quota is exhausted. You can refresh quota after further use.
 
+### Quota cycle history and per-1% yield
+
+Open the **Cycles** tab in credential details—or open quota history from credential rows and the Entity Detail Drawer in [Usage Analytics](./usage-analytics.md)—to browse paginated historical quota cycles per window, inspect the remaining-percentage curve and drop segments, and view estimated requests, tokens, and cost yield per 1% of quota:
+
+- Cost yield is computed only when all consumed token components are covered by configured model prices; partial price cards are never turned into `$0` estimates.
+- Cross-generation history respects credential lineage boundaries and active link state so observations from other providers or past cutoff intervals are not mixed in.
+- Clicking a cycle or drop segment drills down into [Request Monitoring](./monitoring.md) with exact millisecond bounds.
+
 ## Quota cooldown and account actions
 
 When quota cooldown is enabled and a supported account reaches a strict exhaustion signal, CPAMP can temporarily disable the related credential and restore it after recovery. Auto-restore only affects credentials disabled by that cooldown record; it does not override manual, inspection-owned, or authentication-failure disables.
