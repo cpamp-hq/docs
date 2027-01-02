@@ -39,6 +39,7 @@ Failure summaries are sanitized. Raw failure bodies stay in local SQLite and are
 ## Filters
 
 - **Status**: split successful, failed, and unusual status codes.
+- **HTTP failure status**: quickly exclude `429` or exclude/focus on one or more real HTTP failure status codes (`100`–`599`).
 - **Provider and model**: find upstream or model-alias mistakes.
 - **Account and auth file**: inspect one account over time with `auth_index`.
 - **API Key**: find the caller behind traffic or cost spikes.
@@ -48,6 +49,16 @@ Failure summaries are sanitized. Raw failure bodies stay in local SQLite and are
 Filters should lead to the next action. Cost issues go to [Usage Analytics](./usage-analytics.md). Auth issues go to [Account Action Queue](./account-actions.md).
 
 Caller API keys remain masked. Copy appears only when the key still exists in the current configuration and can be read safely; historical or deleted keys are not restored.
+
+## Filtering by HTTP failure status code
+
+When expected upstream rate-limit failures (such as HTTP `429`) drown out failure metrics, filter by real HTTP failure status codes directly in the Monitoring filter bar:
+
+- **Quick toggle and custom codes**: click `Exclude 429` for a one-click toggle, or enter one or more comma-separated integer status codes from `100` to `599` (up to 64 codes, deduplicated and sorted). Switch between `Exclude` and `Only` to omit matching failures or focus exclusively on them. Invalid input shows an inline error and keeps the previous valid filter without silently widening the query.
+- **Real HTTP status matching only**: matching uses only the persisted HTTP `fail_status_code` on failed events and never guesses from business error codes, header error codes, or error text. `Exclude` keeps successful requests and failures without an HTTP status code; `Only` keeps only failed events matching the selected status codes.
+- **Consistent metrics and rows**: the same filter scope drives Monitoring KPI cards (calls, success count, failure count, success rate, latency, tokens, and cost), Account Overview, API Key Summary, Realtime Requests, and pagination. Clear the active filter chip or click `Clear` at any time to restore the unfiltered view.
+- **View-only scope**: this filter only affects the active Request Monitoring view. It does not modify raw events, Dashboard, Usage Analytics, alerts, routing or retries, 429 cooldowns, credential health, or quota accounting.
+- **URL parameters and persistence**: filters accept `failure_status_codes` and `failure_status_code_mode` (`exclude` / `include`) URL parameters and stay visible in the filter bar across reloads. Malformed URL parameters display an error and suspend the query until corrected or cleared.
 
 ## Empty monitoring
 
@@ -68,3 +79,5 @@ See [Request Monitoring Troubleshooting](../troubleshooting/request-monitoring.m
 - Multiple Manager Servers consuming one CPA queue can cause missing data.
 - Cost is estimated from model prices, not provider billing.
 - Sanitized summaries are useful for troubleshooting, but do not share tokens, management keys, or auth files.
+- Archived time ranges whose raw events have been pruned do not retain HTTP status code dimensions. When HTTP failure status filtering is active, coverage is limited to retained raw events and the page displays an explicit coverage notice rather than estimating archived splits.
+- If the panel connects to an older Manager Server version that does not support server-side HTTP status filtering, the page displays a compatibility warning: summary KPIs, Account Overview, and API Key Summary remain unfiltered while only loaded Realtime rows are filtered locally. Upgrade Manager Server for consistent statistics.
