@@ -66,7 +66,7 @@ After a successful xAI OAuth quota refresh, CPAMP queries `/user?include=subscri
 
 | Provider        | Possible evidence                                                              | Boundary                                                                                            |
 | --------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Codex           | Five-hour/weekly windows, reset, Headers, workspace, and inspection state      | Fields depend on plan and API responses.                                                            |
+| Codex           | Five-hour/weekly windows, isolated image generation quota, reset, Headers, workspace, and inspection state | Fields depend on plan and API responses; image quota is observed passively from `imagegen_premium` Headers without active probing. |
 | Claude          | Base quota, weekly quota, and model-scoped limits                              | Scoped limits can be duplicated, missing, or inactive; CPAMP groups them by identity and freshness. |
 | xAI/Grok OAuth  | CLI billing weekly/monthly data, official API identity, and request exhaustion | Official API identity does not provide queryable cost or remaining percentages.                     |
 | Other providers | CPA credential metadata or recent response Headers                             | No common active quota API is assumed.                                                              |
@@ -76,6 +76,8 @@ After a successful xAI OAuth quota refresh, CPAMP queries `/user?include=subscri
 The bar shows the last remaining percentage reported by the provider. Blue figures show usage recorded by CPAMP in this period. Purple figures estimate **total capacity for the period**, not what is left. Dollar amounts use model prices, not subscription charges. Open **Quota** in credential details for the forecast basis and estimated remaining capacity.
 
 Model limits appear together by model group. For example, **Gemini · 5-hour limit** and **Gemini · Weekly limit** are separate windows. Any countdown in the note beside the title reflects the last check, not the current time. After an early reset, the previous window shows the interval used for the usage figures. If the original schedule differs, use the info icon to see it.
+
+Codex image generation quota (displayed as **Image generation quota (24h)** when the upstream reports a 24-hour cycle, or with its actual reported duration) keeps an independent lifecycle and usage attribution separate from the 5-hour and weekly text windows. Image response Headers do not overwrite text windows, text quota refreshes do not remove active image windows, and confirmed image-pool `429` limits do not mark the credential globally limited or trigger credential-wide cooldown. Text-window usage and forecasts exclude confirmed image-pool consumption, while requests with missing or conflicting pool evidence remain in account totals without fabricating per-window attribution.
 
 For Codex, Claude, and Antigravity, **Previous window** shows the latest confirmed, independently closed period. You can see the usage recorded for that period even if it ended early or there was a gap before the current period. Showing a period does not make it a forecast basis. A refill within the same period keeps both portions in that period's totals; it does not make the portion before the refill a previous window.
 
